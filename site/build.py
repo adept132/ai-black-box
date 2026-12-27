@@ -151,7 +151,7 @@ def render_page(lang, slug, base, repo, release, report):
                     + f'<a href="https://github.com/{repo}/releases/tag/{release}">{t("Release notes and SHA-256", "Описание выпуска и SHA-256")}</a>'
                 )
             else:
-                body += f'<p class="notice">{t("Preview build. No public Windows download is linked yet.", "Предварительная версия. Публичная загрузка Windows пока недоступна.")}</p>'
+                body += f'<p class="notice">{t("No public Windows download is linked in this preview.", "В этом варианте сайта нет ссылки на публичную загрузку Windows.")}</p>'
         for row in COPY["chapters"][slug]:
             q, a = row[0:2] if en else row[2:4]
             if slug == "faq":

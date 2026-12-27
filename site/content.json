@@ -60,9 +60,9 @@
       ],
       [
         "Windows x64",
-        "Get the ZIP and SHA-256 list from the same trusted release. Compare all 64 characters for the ZIP. If they differ, stop. The current candidate is unsigned. Do not disable Windows protections. Extract the entire archive and keep _internal next to the EXE. In 64-bit PowerShell run ./CHECK-RUNTIME.ps1 before starting the EXE. Microsoft Visual C++ Redistributable v14 x64 version 14.44.35211.0 or later is required. Install or repair it from Microsoft if needed.",
+        "Get the ZIP and SHA-256 list from the same trusted release. Compare all 64 characters for the ZIP. If they differ, stop. The Windows EXE is unsigned. Do not disable Windows protections. Extract the entire archive and keep _internal next to the EXE. In 64-bit PowerShell run ./CHECK-RUNTIME.ps1 before starting the EXE. Microsoft Visual C++ Redistributable v14 x64 version 14.44.35211.0 or later is required. Install or repair it from Microsoft if needed.",
         "Windows x64",
-        "Возьмите ZIP и список SHA-256 из одного доверенного выпуска. Сравните все 64 символа суммы ZIP. При расхождении остановитесь. Кандидат не подписан. Не отключайте защиту Windows. Распакуйте весь архив, оставьте _internal рядом с EXE и откройте 64-разрядный PowerShell в этой папке. Перед запуском выполните ./CHECK-RUNTIME.ps1. Нужен Microsoft Visual C++ Redistributable v14 x64 версии 14.44.35211.0 или новее. При необходимости установите или восстановите пакет с сайта Microsoft.",
+        "Возьмите ZIP и список SHA-256 из одного доверенного выпуска. Сравните все 64 символа суммы ZIP. При расхождении остановитесь. Windows EXE без цифровой подписи. Не отключайте защиту Windows. Распакуйте весь архив, оставьте _internal рядом с EXE и откройте 64-разрядный PowerShell в этой папке. Перед запуском выполните ./CHECK-RUNTIME.ps1. Нужен Microsoft Visual C++ Redistributable v14 x64 версии 14.44.35211.0 или новее. При необходимости установите или восстановите пакет с сайта Microsoft.",
         ".\\ai-black-box.exe doctor --json\n.\\ai-black-box.exe demo --lang {lang} --out example.html --open"
       ],
       [
@@ -186,9 +186,9 @@
       ],
       [
         "Where is the Windows download?",
-        "Public packages are linked from GitHub Releases once published. Check the SHA-256 file before running the EXE. You can also build from source with Python 3.12 or 3.13 and uv.",
+        "Look for the Windows x64 ZIP and checksum list in GitHub Releases. Check the SHA-256 file before running the EXE. You can also build from source with Python 3.12 or 3.13 and uv.",
         "Где скачать версию для Windows?",
-        "После публикации пакеты появятся в GitHub Releases. До запуска EXE проверьте SHA-256. Можно также использовать исходники с Python 3.12 или 3.13 и uv."
+        "Ищите ZIP для Windows x64 и список контрольных сумм в GitHub Releases. До запуска EXE проверьте SHA-256. Можно также использовать исходники с Python 3.12 или 3.13 и uv."
       ]
     ]
   }

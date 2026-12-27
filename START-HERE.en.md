@@ -1,14 +1,14 @@
-# First run · AI Black Box 0.1.0-rc.8 for Windows x64
+# First run · AI Black Box 0.1.0 for Windows x64
 
 [Русский](START-HERE.md) · [English overview](README.md)
 
 ## Check the download
 
-This is an unsigned local candidate. Use a trusted copy of the checksum file. Keep it beside the ZIP and run these commands in PowerShell.
+The Windows EXE is unsigned. Use a trusted copy of the checksum file. Keep it beside the ZIP and run these commands in PowerShell.
 
 ~~~powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\AI-Black-Box-v0.1.0-rc.8-Windows-x64.zip
-Get-Content .\AI-Black-Box-v0.1.0-rc.8-SHA256SUMS.txt
+Get-FileHash -Algorithm SHA256 -LiteralPath .\AI-Black-Box-v0.1.0-Windows-x64.zip
+Get-Content .\AI-Black-Box-v0.1.0-SHA256SUMS.txt
 ~~~
 
 Compare all 64 hexadecimal digits with the Windows ZIP entry. Stop on any difference. A matching digest checks integrity. It does not identify the publisher. If Windows blocks the download or the source is uncertain, keep the protections enabled and verify the source. See THIRD-PARTY.md and licenses/ for bundled components.
@@ -27,7 +27,7 @@ In the extracted ai-black-box folder, open PowerShell and run
 .\ai-black-box.exe demo --lang en --out example.html --open
 ~~~
 
-Expect 0.1.0rc8 in the CLI, status ok in doctor and 1,620 calls in the demo. Select Inspect to see the peak of 138,000 uncached input tokens. The full sample has 33,379,519 uncached input tokens. Choose a fresh filename for each run. If the browser does not open, open the saved HTML manually.
+Expect 0.1.0 in the CLI, status ok in doctor and 1,620 calls in the demo. Select Inspect to see the peak of 138,000 uncached input tokens. The full sample has 33,379,519 uncached input tokens. Choose a fresh filename for each run. If the browser does not open, open the saved HTML manually.
 
 ## Scan your own sessions
 

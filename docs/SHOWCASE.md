@@ -1,6 +1,6 @@
 # GitHub · AI Black Box
 
-Предлагаемые настройки для публикации. Удалённый репозиторий не задан. [Сборка и публикация сайта](PAGES.md) выполняются отдельно.
+Предлагаемые настройки для публикации. [Репозиторий на GitHub](https://github.com/adept132/ai-black-box). [Сборка и публикация сайта](PAGES.md) выполняются отдельно.
 
 - Repository — ai-black-box
 - About — Explore Codex token usage, cache misses and subagent activity by project in a local, interactive HTML report.
