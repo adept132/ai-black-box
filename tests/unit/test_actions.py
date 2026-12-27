@@ -33,7 +33,8 @@ def sandbox(monkeypatch, capsys):
             assert len(out.encode()) <= 8192 and "PRIVATE_" not in out
             return json.loads(out)
 
-        yield project, cli
+        # Assertions about storage and link guards use the same canonical root as the CLI.
+        yield project.resolve(), cli
 
 
 def test_preview(sandbox):

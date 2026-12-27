@@ -68,7 +68,7 @@ def test_handoff(root):
     journal(root, "before", amount=150000)
     journal(root, "after", amount=500, offset=1500)
     b = Ledger([root], START, START + 2000, "UTC")
-    after = measure(b, root, START + 1000, START + 2000)
+    after = measure(b, root.resolve(), START + 1000, START + 2000)
     assert after["tasks"] == 1 and after["median_u"] == 500
     assert (
         compare("handoff", after, after, 700000000, "same")["status"] == "insufficient"
