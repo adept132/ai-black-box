@@ -1,0 +1,54 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>AI Black Box · Локальный отчёт</title><style>/*CSS*/</style>
+<a class="skip" href="#lead">К главному выводу</a><header><div><b><svg aria-hidden="true" focusable="false" viewBox="0 0 48 48" width="32" height="32"><path fill="#97F9DF" d="M24 1 45 12 24 23 3 12Z"/><path fill="#21A893" d="M26 26 46 15V36L26 47Z"/><path fill="#55E6C5" d="M2 15 7 18V39L2 36ZM10 23 15 26V43L10 40ZM18 32 22 34V47L18 45Z"/></svg> AI Black Box</b><span id="scope"></span><a id="language" href="?lang=en">English</a></div></header>
+<main><div class="line"><h1>Обзор расхода</h1><span id="period"></span></div>
+<details><summary id="health"></summary><div id="coverage"></div>
+<div id="repeat" hidden><label for="rangeArgs">Границы сканирования для повторной проверки</label>
+<textarea id="rangeArgs" rows="3" readonly></textarea>
+<p>Скопируйте параметры в команду scan вместо --days. Используйте тот же источник и новое имя отчёта. Конец интервала исключён. Фильтры страницы не учитываются. При изменении журналов результат может отличаться.</p></div></details>
+<div id="units">Вход вне кеша (U) = вход − кеш. Это объём в токенах, по нему нельзя определить списание подписки.</div>
+<div id="activeScope"></div><section id="cards"></section>
+<section id="lead" tabindex="-1" aria-live="polite"></section>
+<form id="filters"></form>
+<div id="dateError" role="alert"></div>
+<div class="line" id="repair" hidden><button id="swap" hidden>Поменять даты местами</button><button id="clearDates">Сбросить только даты</button></div>
+<div id="conflict" hidden><span id="conflictText"></span> <button id="clearGroup">Сбросить только диалог</button></div>
+<div class="line"><div id="selection" role="status"></div>
+<nav id="jump" aria-label="Разделы выборки"><a href="#intelligence">Проекты</a><a href="#dialogs">Диалоги</a><a href="#weekly">Недели</a><a href="#calls">Вызовы</a></nav></div>
+<div id="analysis">
+<div class="grid"><section id="daily">
+<h2 id="dailyTitle">Вход вне кеша · по дням</h2>
+<div id="range"></div>
+<div id="chart" role="toolbar" aria-labelledby="dailyTitle" aria-describedby="dayHelp"></div>
+<div class="line"><strong id="activeDay"></strong><button id="restoreDays" hidden>Вернуть период</button></div>
+<small id="dayHelp">Прокрутите график по горизонтали или смените день стрелками влево и вправо. Enter или нажатие на столбец оставляют один день. Штриховка означает отсутствие наблюдений. Звёздочка отмечает неполные сутки.</small>
+<details id="dailyValues"><summary>Значения по дням</summary><div id="dayRows" role="region" aria-label="Значения входа по дням" tabindex="0" class="scroll"></div></details>
+</section>
+<section><h2>Эпизоды · доля входа вне кеша</h2><div id="classes"></div></section></div>
+<section id="intelligence">
+<div class="line"><h2>Проекты <small id="projectCount"></small></h2><button id="compareProjects">Сравнить проекты</button></div>
+<small id="projectScope"></small><details><summary>Как определён проект</summary><p>Каталог хода уточняет проект. При его отсутствии используются данные сеанса или родительского потока. P — метка проекта в рейтинге, не код предпросмотра CLI.</p><div id="resolution"></div></details>
+<div id="projectGrid"><div id="projectList"></div><div id="projectDetail"></div></div>
+</section>
+<dialog id="comparison" aria-labelledby="comparisonTitle"><div class="line"><h2 id="comparisonTitle">Завершённые задачи одного проекта</h2><button onclick="this.closest('dialog').close()">Закрыть</button></div>
+<p id="windowDates"></p><div class="scroll" id="projectWeeks" role="region" aria-label="Динамика по проектам" tabindex="0"></div><p>Для оценки изменения нужны 10 задач в каждой неделе. Исключены незавершённые задачи, задачи за границами недели и задачи нескольких проектов. Число исключённых задач указано отдельно для каждой недели. Вызовы без ключа задачи подсчитаны отдельно. Изменение состава работ может влиять на результат.</p>
+<h2>Эксперименты</h2><p id="snapshot"></p><div id="checks" role="region" aria-label="Последние проверки" tabindex="0" class="scroll"></div></dialog>
+<div class="grid"><section id="dialogs"><h2>Диалоги и субагенты</h2><p>Кнопка выбирает весь диалог G со всеми потоками L. Остальные фильтры сохраняются.</p><div id="tree" role="region" aria-label="Диалоги и потоки" tabindex="0" class="scroll"></div></section>
+<section><h2>После паузы</h2><p>Первые вызовы новых ходов с входом от 100 000 без сжатия. Низкий кеш — менее 25%.</p><div class="scroll" id="pauses" role="region" aria-label="После паузы" tabindex="0"></div></section></div>
+<section id="weekly"><div class="line"><h2>Наблюдаемые задачи в выборке</h2><label>Подвижная граница <input type="date" id="border"></label></div><p>Здесь учитываются и незавершённые задачи. Период фильтра, класс и метка не действуют. Изменение границы влияет только на эту таблицу.</p><p id="weekScope" role="status"></p><div id="weeks" role="region" aria-label="Наблюдаемые задачи по неделям" tabindex="0" class="scroll"></div></section>
+<section id="calls"><div class="line"><h2 id="count"></h2><span><select id="sort" aria-label="Сортировка"><option value="uncached">Вне кеша по убыванию</option><option value="timestamp_ms">Сначала новые</option><option value="output">Выход по убыванию</option><option value="tool_chars">Вывод по убыванию</option></select> <button id="csv" aria-describedby="csvScope">Скачать CSV</button></span></div><p id="csvScope">CSV включает точное время и все строки выборки, включая другие страницы. Для обсуждения отдельного вызова <button id="previewCard">посмотрите карточку Markdown</button>.</p><div class="scroll" id="table" role="region" aria-label="Вызовы" tabindex="0"></div><div class="line"><button id="back">Назад</button><span id="page" role="status" aria-atomic="true"></span><button id="next">Далее</button></div></section>
+</div>
+<footer>Личный отчёт · Даже числовая сводка раскрывает ритм работы. Не публикуйте файл целиком.</footer></main>
+<dialog id="panel" aria-labelledby="title">
+<div class="line"><h2 id="title"></h2><button id="close" autofocus>Закрыть</button></div>
+<div id="episodeStatus" role="status" aria-atomic="true"></div>
+<div id="trio" role="group" aria-label="Вход вне кеша в соседних вызовах того же потока"></div>
+<details id="fullCalls"><summary>Все показатели вызовов</summary>
+<p id="scrollHint">Для просмотра остальных столбцов прокрутите таблицу по горизонтали. На клавиатуре перейдите к таблице по Tab и используйте стрелки.</p>
+<div id="neighbors" role="region" aria-label="Показатели соседних вызовов" tabindex="0" class="scroll" aria-describedby="scrollHint"></div></details>
+<div id="facts"></div>
+<div class="line" id="peakNav"><button id="earlier">Предыдущий по U</button><button id="later">Следующий по U</button><button id="group">Показать диалог</button></div>
+<div id="action"></div><details><summary>Карточка Markdown</summary><p>Перед передачей проверьте числа и интервалы. Даты, модель и названия проектов скрыты.</p><textarea readonly id="md" aria-label="Карточка"></textarea><button id="copy">Скопировать сводку</button> <button id="download">Скачать .md</button></details></dialog>
+<script>const D=/*DATA*/;
+/*JS*/</script></html>

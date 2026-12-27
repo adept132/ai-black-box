@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI Black Box"
+  short_description: "Диагностика расхода Codex и проверка рекомендаций"
+  default_prompt: "Используй $ai-black-box для диагностики этой сессии и предложи одно изменение без правок файлов."

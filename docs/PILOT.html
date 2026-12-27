@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Пилот · AI Black Box</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5f6;color:#152d39;font:1rem/1.5 system-ui;margin:auto;padding:1rem;max-width:62rem}
+header{color:#166151;font-weight:bold}h1{margin:.4rem 0}h2{margin:0;font-size:1.25rem}
+section,details{background:white;padding:1rem;border:1px solid #b8cbd1;border-radius:.6rem;margin:.8rem 0}
+summary{cursor:pointer;font-weight:650;padding:.45rem}label{display:flex;flex-direction:column;justify-content:end;gap:.4rem;min-width:0}
+.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));margin-top:1rem}
+button,input,select{font:inherit;color:inherit;border:1px solid #647883;background:white;border-radius:.4rem;padding:.55rem;width:100%;min-height:44px}
+button{cursor:pointer;color:white;background:#125b51}button:hover{background:#09453d}
+:focus-visible{outline:3px solid #a13b00;outline-offset:3px}li{margin:.35rem 0}ul{padding-left:1.2rem}strong{color:#125b51}#notice{font-weight:bold}
+</style>
+<main>
+<header>AI Black Box · 0.1.0-rc.1</header>
+<h1>Журнал пилота</h1>
+<p>Только для ведущего. Одна карточка на человека. Пропуск означает, что данных пока нет. Имена и журналы не нужны.</p>
+<section aria-live="polite"><h2 id="status"></h2><ul id="scores"></ul></section>
+<div id="cards"></div>
+<section><h2>Локальная копия</h2>
+<p>Перед закрытием страницы сохраните JSON. При следующем сеансе откройте его здесь. Данные не отправляются и не сохраняются автоматически.</p>
+<div class="grid"><label>Загрузить журнал<input id="load" type="file" accept=".json"></label>
+<label>Все пять карточек<button id="save">Скачать JSON</button></label></div>
+<p id="notice" role="status"></p></section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const labels=["Нашёл крупнейший эпизод и назвал метрику без подсказок","Время поиска в секундах","Нашёл подходящую рекомендацию и объяснил ограничения","Сам выбрал и применил правило","Прошло не менее 168 часов с начала участия","Добровольно повторил сканирование за первую неделю","Вернулся к проверке эксперимента через неделю","Основная причина отказа или затруднения"];
+const metrics=["Эпизод за 120 секунд","Рекомендация и ограничения","Самостоятельное применение","Повторный скан за неделю","Проверка эксперимента через неделю"];
+const targets=[4,3,3,2,2];
+const reasons=["Нет данных","Без затруднений","Установка","Навигация","Метрика непонятна","Нет подходящего правила","Приватность","Нет согласия на изменение","Ошибка применения","Ошибка проверки","Нет времени","Другое"];
+const version="abb-pilot-rc1";
+let dirty=false;
+const cards=Array.from({length:5},(_,i)=>{
+ const panel=document.createElement("details"),summary=document.createElement("summary"),grid=document.createElement("div");
+ panel.append(summary,grid);grid.className="grid";$("cards").append(panel);
+ const fields=labels.map((title,k)=>{
+  const label=document.createElement("label"),el=document.createElement(k===1?"input":"select");
+  label.textContent=title;label.append(el);grid.append(label);
+  if(k===1){el.type="number";el.min=0;el.max=86400;el.placeholder="Не измерено"}
+  else (k===7?reasons:["Нет данных","Да","Нет"]).forEach((t,j)=>el.add(new Option(t,String(j))));
+  el.oninput=()=>{dirty=true;$("notice").textContent="Есть несохранённые изменения";update()};
+  return el;
+ });
+ return {summary,fields};
+});
+function values(){return cards.map(c=>c.fields.map((e,k)=>k===1&&e.value===""?null:Number(e.value)))}
+function valid(rows){
+ return Array.isArray(rows)&&rows.length===5&&rows.every(r=>Array.isArray(r)&&r.length===8&&r.every((n,k)=>
+  (k===1&&n===null)||(Number.isInteger(n)&&n>=0&&n<=(k===1?86400:k===7?reasons.length-1:2)))&&
+  (r[4]===1||(!r[5]&&!r[6])));
+}
+function update(){
+ cards.forEach(({fields})=>{for(const k of [5,6]){fields[k].disabled=fields[4].value!=="1";if(fields[k].disabled)fields[k].value="0"}});
+ const rows=values(),counts=targets.map(()=>0),known=targets.map(()=>0);
+ rows.forEach((r,i)=>{
+  const result=[r[0]===1?(r[1]===null||!cards[i].fields[1].checkValidity()?0:r[1]<=120?1:2):r[0],r[2],r[3],r[5],r[6]];
+  result.forEach((v,j)=>{if(v)known[j]++;if(v===1)counts[j]++});
+  cards[i].summary.textContent="Участник 0"+(i+1)+" · "+(result.every(Boolean)?"заполнено":!result.slice(0,3).every(Boolean)?"первый сеанс":"недельное наблюдение");
+ });
+ const complete=known.every(n=>n===5);
+ $("status").textContent=!complete?"Сбор данных не завершён":counts.every((n,j)=>n>=targets[j])?"Все пять целей достигнуты":"Часть целей не достигнута";
+ $("scores").replaceChildren(...metrics.map((t,j)=>{
+  const li=document.createElement("li");
+  li.textContent=t+" — "+counts[j]+" из 5 · цель "+targets[j]+" · нет данных "+(5-known[j]);return li;
+ }));
+}
+$("save").onclick=()=>{
+ for(const c of cards)if(!c.fields[1].checkValidity()){c.summary.parentElement.open=true;c.fields[1].reportValidity();return}
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({version,rows:values()})],{type:"application/json"}));
+ a.download="abb-pilot-rc1.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ $("notice").textContent="Загрузка запрошена. Проверьте наличие файла перед закрытием.";dirty=false;
+};
+$("load").onchange=async e=>{
+ const file=e.target.files[0];e.target.value="";if(!file)return;
+ try{
+  if(file.size>4096)throw Error();
+  const obj=JSON.parse(await file.text());
+  if(obj.version!==version||Object.keys(obj).length!==2||!valid(obj.rows))throw Error();
+  if(dirty&&!confirm("Заменить несохранённые данные?"))return;
+  cards.forEach((c,i)=>c.fields.forEach((el,k)=>el.value=obj.rows[i][k]??""));
+  dirty=false;update();$("notice").textContent="Журнал загружен";
+ }catch{$("notice").textContent="Файл не подходит. Карточки сохранены без изменений."}
+};
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}};
+update();
+</script></html>

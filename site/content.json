@@ -1,0 +1,195 @@
+{
+  "pages": [
+    [
+      "",
+      "See where your Codex tokens go",
+      "Track uncached input, inspect cache misses and compare projects in a local HTML report. Your session logs stay on your machine.",
+      "Узнайте, на что уходят токены Codex",
+      "Найдите пики входа вне кеша, сравните проекты и проверьте соседние вызовы в локальном HTML-отчёте. Журналы остаются на вашем компьютере."
+    ],
+    [
+      "getting-started",
+      "Get started",
+      "Open a synthetic report first, then scan your own sessions when you are ready.",
+      "Первый запуск",
+      "Начните с синтетического примера. Когда освоитесь, создайте отчёт по своим сеансам."
+    ],
+    [
+      "docs",
+      "Read a report",
+      "Follow a peak from the overview to its project, conversation and neighboring calls.",
+      "Как читать отчёт",
+      "Пройдите от пика на обзорном экране до проекта, диалога и соседних вызовов."
+    ],
+    [
+      "methodology",
+      "How usage is counted",
+      "Understand what the counters measure and when a comparison is meaningful.",
+      "Методика расчёта",
+      "Разберитесь, что показывают счётчики и когда два периода можно сравнивать."
+    ],
+    [
+      "privacy",
+      "Privacy",
+      "Know what stays on your machine and what becomes visible when you share a result.",
+      "Приватность",
+      "Какие данные остаются на компьютере и что увидит получатель вашего отчёта."
+    ],
+    [
+      "faq",
+      "Common questions",
+      "Answers about missing data, cache behavior, exports and project changes.",
+      "Частые вопросы",
+      "Ответы о пропусках в данных, работе кеша, экспорте и изменениях проекта."
+    ],
+    [
+      "demo",
+      "Interactive demo",
+      "Explore 1,620 synthetic calls without loading any personal logs.",
+      "Интерактивное демо",
+      "Изучите 1 620 синтетических вызовов без загрузки личных журналов."
+    ]
+  ],
+  "chapters": {
+    "getting-started": [
+      [
+        "Start with the demo",
+        "The browser demo uses made-up sessions. It runs without installation or access to your files. Choose Inspect to compare three calls, then press Escape to return.",
+        "Откройте демо",
+        "В браузерном примере используются вымышленные сеансы. Установка и доступ к вашим файлам не нужны. Нажмите «Проверить», сравните три вызова и вернитесь клавишей Escape."
+      ],
+      [
+        "Windows x64",
+        "Get the ZIP and SHA-256 list from the same trusted release. Compare all 64 characters for the ZIP. If they differ, stop. The current candidate is unsigned. Do not disable Windows protections. Extract the entire archive and keep _internal next to the EXE. In 64-bit PowerShell run ./CHECK-RUNTIME.ps1 before starting the EXE. Microsoft Visual C++ Redistributable v14 x64 version 14.44.35211.0 or later is required. Install or repair it from Microsoft if needed.",
+        "Windows x64",
+        "Возьмите ZIP и список SHA-256 из одного доверенного выпуска. Сравните все 64 символа суммы ZIP. При расхождении остановитесь. Кандидат не подписан. Не отключайте защиту Windows. Распакуйте весь архив, оставьте _internal рядом с EXE и откройте 64-разрядный PowerShell в этой папке. Перед запуском выполните ./CHECK-RUNTIME.ps1. Нужен Microsoft Visual C++ Redistributable v14 x64 версии 14.44.35211.0 или новее. При необходимости установите или восстановите пакет с сайта Microsoft.",
+        ".\\ai-black-box.exe doctor --json\n.\\ai-black-box.exe demo --lang {lang} --out example.html --open"
+      ],
+      [
+        "From source",
+        "Install uv and Python 3.12 or 3.13. In the source folder, sync the locked dependencies and create a demo. The Windows package already includes its runtime.",
+        "Из исходников",
+        "Установите uv и Python 3.12 или 3.13. В каталоге исходников установите зависимости и создайте демо. В комплект Windows уже включена среда выполнения.",
+        "uv sync --locked --no-dev\nuv run --locked --no-dev ai-black-box demo --lang {lang} --out example.html --open"
+      ],
+      [
+        "Scan 30 days",
+        "Run the command below from the Windows application folder. It reads sessions and archived_sessions in CODEX_HOME or ~/.codex. Use --input for a specific folder or log. From source replace .\\ai-black-box.exe with uv run --locked --no-dev ai-black-box. Choose a new filename for each report.",
+        "Проверка за 30 дней",
+        "В папке приложения Windows выполните команду ниже. Она читает sessions и archived_sessions в CODEX_HOME или ~/.codex. Для отдельной папки или файла укажите --input. При работе из исходников замените .\\ai-black-box.exe на uv run --locked --no-dev ai-black-box. Для каждого отчёта задавайте новое имя.",
+        ".\\ai-black-box.exe scan --days 30 --lang {lang} --out report.html --open"
+      ]
+    ],
+    "docs": [
+      [
+        "Start with coverage",
+        "Expand Coverage details before interpreting totals. Exit code 3 means the report is partial. Check rejected records, unknown timestamps and unreadable files. The exact scan boundaries let you repeat a window with unchanged sources.",
+        "Сначала проверьте охват",
+        "Раскройте диагностику покрытия. Код 3 означает неполный отчёт. Проверьте отклонённые записи, неизвестные даты и ошибки чтения. При неизменных журналах можно повторить расчёт с теми же границами."
+      ],
+      [
+        "Inspect a peak",
+        "Choose Inspect. In the demo, call 15 in stream L003 jumps from 5,973 to 138,000 uncached tokens. The next call has 110,892. The card shows adjacent calls in the same stream, even when a neighbor falls outside the filters.",
+        "Проверьте пик",
+        "Нажмите «Проверить». В демо на вызове 15 потока L003 вход вне кеша вырос с 5 973 до 138 000 токенов. Следующий вызов дал 110 892. Карточка показывает соседей по потоку, даже если их скрывают фильтры."
+      ],
+      [
+        "Narrow the selection",
+        "P identifies a project by Git root or directory, G a conversation and L a stream. P00 means the directory could not be resolved. Aliases can change between scans. Select a chart bar with Enter or a tap. Reset restores the full selection.",
+        "Сузьте выборку",
+        "P обозначает проект по корню Git или каталогу, G — диалог, L — поток. P00 означает неизвестный каталог. Псевдонимы могут измениться между снимками. Выберите столбец графика клавишей Enter или касанием. Сброс вернёт всю выборку."
+      ],
+      [
+        "Review an action",
+        "Action Center suggests a check. For an optional Codex skill, copy skills/ai-black-box into .agents/skills/ai-black-box in the intended project and make the CLI available on PATH. Review the exact project and block before approving. To check a previously approved experiment, replace E_ID with its ID.",
+        "Оцените рекомендацию",
+        "Action Center предлагает проверку. Для навыка Codex скопируйте skills/ai-black-box в .agents/skills/ai-black-box нужного проекта и добавьте CLI в PATH. До согласия проверьте проект и точный блок. Для ранее одобренного эксперимента подставьте его ID вместо E_ID.",
+        "ai-black-box experiment list --project . --json\nai-black-box experiment check E_ID --project . --json"
+      ]
+    ],
+    "methodology": [
+      [
+        "Uncached input",
+        "U equals input tokens minus cached input tokens. For example, 138,000 input tokens with 132,027 cached leave 5,973 uncached. Output is counted separately. Reasoning is already part of output. These numbers do not determine subscription charges.",
+        "Вход вне кеша",
+        "U — входные токены минус кешированные. Например, при входе 138 000 и кеше 132 027 получаем 5 973 токена вне кеша. Выход учитывается отдельно. Токены рассуждений уже входят в выход. По этим числам нельзя определить списание подписки."
+      ],
+      [
+        "What counts as a call",
+        "Detailed usage comes from token_usage_record in JSONL or JSONL.ZST. Cumulative token_count counters are not added to these calls. Duplicate and inherited records are excluded. A child stream contributes its own calls once.",
+        "Что считается вызовом",
+        "Для расчётов нужны token_usage_record в JSONL или JSONL.ZST. Суммарные token_count не прибавляются к вызовам. Дубли и унаследованные записи исключаются. Собственные вызовы дочернего потока учитываются один раз."
+      ],
+      [
+        "Classes A–D",
+        "A marks peaks after a pause, B after compaction, C other peaks and D the remaining calls. Flags such as a large tool output can coexist with a class. Timing alone does not explain a cache decision.",
+        "Классы A–D",
+        "A отмечает пики после паузы, B — после сжатия, C — другие пики, D — остальные вызовы. Метки вроде крупного вывода могут сочетаться с классом. По совпадению во времени нельзя установить причину промаха кеша."
+      ],
+      [
+        "Comparing weeks",
+        "Project comparisons use completed single-project tasks in two full seven-day windows. An experiment uses 168 hours on each side of adoption. Check for at least 10 completed tasks per window, adequate coverage and comparable work. Review quality separately. A change in the median cannot establish causality.",
+        "Сравнение недель",
+        "Для сравнения проектов берутся завершённые задачи одного проекта за две полные недели. У эксперимента окна по 168 часов до и после применения. Проверьте наличие хотя бы 10 завершённых задач в каждом окне, полноту данных и сопоставимость работ. Оцените качество отдельно. Изменение медианы не доказывает причинную связь."
+      ]
+    ],
+    "privacy": [
+      [
+        "Local analysis",
+        "The CLI reads local logs. There is no telemetry or automatic upload. Personal HTML reports work offline. A scan writes its requested outputs. The website demo is built from synthetic data only and has no upload form.",
+        "Локальный анализ",
+        "CLI читает локальные журналы. Телеметрии и автоматической отправки нет. Личный HTML работает без сети. Сканирование записывает выбранные результаты. Демо сайта построено только на синтетических данных, формы загрузки файлов нет."
+      ],
+      [
+        "Before sharing",
+        "Timestamps and token counts can reveal work patterns. CSV includes all filtered rows. --local-names adds names to HTML, --local-map writes sensitive mappings, and --include-experiments includes experiment history. Keep these files private. Use a synthetic example for bug reports.",
+        "Перед отправкой",
+        "Время и объём работы могут раскрыть распорядок. CSV включает все строки выборки. --local-names добавляет названия в HTML, --local-map создаёт чувствительную карту, --include-experiments включает историю опытов. Храните их локально. Для сообщения об ошибке используйте синтетический пример."
+      ],
+      [
+        "Optional Codex skill",
+        "Codex sees any prompt you submit and the compact result when it invokes the CLI. You can use the local report without installing the skill. Preview and approval are separate steps.",
+        "Навык Codex",
+        "Codex видит отправленный вами запрос и компактный ответ при вызове CLI. Локальный отчёт работает без установки навыка. Предпросмотр и согласие на изменение — отдельные действия."
+      ],
+      [
+        "Site hosting",
+        "This site uses local assets, no analytics and no external fonts. On GitHub Pages, GitHub logs and stores visitor IP addresses for security purposes. This hosting behavior is separate from opening a downloaded report offline.",
+        "Хостинг сайта",
+        "Сайт использует собственные материалы без аналитики и внешних шрифтов. При посещении GitHub Pages GitHub регистрирует и хранит IP-адреса посетителей для безопасности. При открытии скачанного отчёта без сети обращений к хостингу нет."
+      ]
+    ],
+    "faq": [
+      [
+        "Do I need a Codex account to try it?",
+        "No. The demo is synthetic. To analyze your own usage, point the CLI at supported local session files.",
+        "Нужен ли аккаунт Codex для демо?",
+        "Нет. Для демо используются синтетические данные. Для своего отчёта укажите CLI путь к поддерживаемым локальным журналам."
+      ],
+      [
+        "Why is my report empty?",
+        "Check the selected time range, source folder and coverage. Older logs containing only token_count cannot supply call-level usage. Missing information is not evidence of zero usage.",
+        "Почему отчёт пустой?",
+        "Проверьте период, папку и диагностику покрытия. В старых журналах только с token_count нет подробных данных по вызовам. Отсутствие информации не означает нулевой расход."
+      ],
+      [
+        "Can I change the language?",
+        "Use EN or RU at the top of the report. This reopens the snapshot and resets page filters. Pass --lang en or --lang ru to demo or scan to set the initial language. Existing files from older releases need to be regenerated.",
+        "Можно ли сменить язык?",
+        "Нажмите EN или RU в шапке отчёта. Снимок откроется заново, фильтры сбросятся. Задайте --lang en или --lang ru для demo или scan, чтобы выбрать язык при открытии. Отчёты старых версий нужно создать заново."
+      ],
+      [
+        "Will this change my project?",
+        "Opening a report does not edit your project. Permanent rules need a separate CLI preview and approval. Review the exact text, including its language. Never approve a block you have not checked.",
+        "Изменится ли мой проект?",
+        "Открытие отчёта не меняет проект. Для постоянного правила нужны отдельный предпросмотр CLI и согласие. Перед одобрением проверьте точный текст блока, включая язык."
+      ],
+      [
+        "Where is the Windows download?",
+        "Public packages are linked from GitHub Releases once published. Check the SHA-256 file before running the EXE. You can also build from source with Python 3.12 or 3.13 and uv.",
+        "Где скачать версию для Windows?",
+        "После публикации пакеты появятся в GitHub Releases. До запуска EXE проверьте SHA-256. Можно также использовать исходники с Python 3.12 или 3.13 и uv."
+      ]
+    ]
+  }
+}

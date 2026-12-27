@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.zst binary
+tests/fixtures/* -text
+docs/SPEC.md -text
+tests/fixtures/* whitespace=cr-at-eol
+docs/SPEC.md whitespace=cr-at-eol

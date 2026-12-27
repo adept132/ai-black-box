@@ -1,0 +1,63 @@
+name: Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a GitHub Release for the selected existing version tag
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"
+      - run: uv sync --locked --managed-python --python 3.13.18
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked pytest -q
+      - run: uv build --out-dir build/python
+      - run: uv run --locked python tools/verify_python_package.py build/python
+      - run: ./tools/build.ps1
+      - name: Prepare archive set from this commit
+        run: |
+          $tag = uv run --locked python tools/prepare_release.py dist build/release
+          if ($LASTEXITCODE) { throw 'Packaging failed' }
+          ./tools/verify-package.ps1 -Zip "build/release/AI-Black-Box-$tag-Windows-x64.zip" -Checksum "build/release/AI-Black-Box-$tag-SHA256SUMS.txt" -Destination build/verified
+          if ('${{ inputs.publish }}' -eq 'true') {
+            if ($env:GITHUB_REF -cne "refs/tags/$tag") { throw 'Select the matching version tag' }
+            if (Select-String -Quiet -SimpleMatch 'REVIEW REQUIRED' build/verified/ai-black-box/THIRD-PARTY.md) { throw 'Review bundled libraries' }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-release
+          path: build/release/
+          if-no-files-found: error
+  publish:
+    if: inputs.publish && github.ref_type == 'tag'
+    needs: check
+    runs-on: ubuntu-latest
+    environment: github-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-release
+          path: packages
+      - name: Publish verified assets
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum --check "AI-Black-Box-$GITHUB_REF_NAME-SHA256SUMS.txt"
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}" ./*.zip ./*.txt

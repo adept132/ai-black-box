@@ -1,0 +1,1543 @@
+"use strict";
+const messages = /*EN*/;
+const root = document.documentElement;
+const requested = new URLSearchParams(location.search).get("lang");
+const language = !root.hasAttribute("data-site") && ["en", "ru"].includes(requested)
+  ? requested : root.lang;
+root.lang = language;
+
+// Translate only trusted UI strings, before adding any report data to the DOM.
+function tr(source) {
+  if (language === "ru") return source;
+  const key = source.trim();
+  if (!Object.hasOwn(messages, key)) return source;
+  return source.replace(key, () => messages[key]);
+}
+if (D.demo)
+  document.querySelector("footer").textContent = "Демо · Использованы только синтетические данные.";
+if (language === "en") {
+  document.title = tr(document.title);
+  const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (nodes.nextNode()) {
+    const node = nodes.currentNode;
+    if (node.parentNode.tagName !== "SCRIPT") node.data = tr(node.data);
+  }
+  for (const el of document.querySelectorAll("[aria-label]"))
+    el.setAttribute("aria-label", tr(el.getAttribute("aria-label")));
+}
+const changeLanguage = document.getElementById("language");
+const nextLanguage = language === "ru" ? "en" : "ru";
+changeLanguage.textContent = nextLanguage.toUpperCase();
+changeLanguage.setAttribute("aria-label", nextLanguage === "en" ? "EN — English" : "RU — Русский");
+changeLanguage.hreflang = changeLanguage.lang = nextLanguage;
+changeLanguage.title = tr("Смена языка сбрасывает фильтры");
+if (!root.hasAttribute("data-site")) changeLanguage.href = "?lang=" + nextLanguage;
+
+const $ = (id) => document.getElementById(id),
+  fmt = new Intl.NumberFormat(language),
+  n = (x) => (x == null ? "—" : fmt.format(x)),
+  pct = (a, b) =>
+    b ? ((100 * a) / b).toFixed(1).replace(".", language === "ru" ? "," : ".") + "%" : "—",
+  sum = (v, k = "uncached") => v.reduce((a, x) => a + x[k], 0),
+  med = (a) => {
+    if (!a.length) return null;
+    a.sort((a, b) => a - b);
+    return (
+      (a[Math.floor(a.length / 2)] + a[Math.floor((a.length - 1) / 2)]) / 2
+    );
+  };
+const df = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: D.timezone,
+    dateStyle: "short",
+    timeStyle: "medium",
+  }),
+  date = (t) => df.format(t).slice(0, 10),
+  shift = (d, i) =>
+    new Date(Date.parse(d) + 86400000 * i).toISOString().slice(0, 10);
+let allIndex = 0;
+const logs = {},
+  days = new Map(),
+  all = D.calls.map((a) => {
+    let x = { action: D.recommendations[allIndex++] };
+    D.columns.forEach((k, i) => (x[k] = a[i]));
+    (logs[x.log_alias] ??= []).push(x);
+    let m = Math.floor(x.timestamp_ms / 60000);
+    if (!days.has(m)) days.set(m, date(x.timestamp_ms));
+    x.day = days.get(m);
+    x.role = x.child ? tr("Субагент") : tr("Основной");
+    return x;
+  });
+const [start, end] = D.period,
+  first = date(start),
+  last = date(end - 1),
+  fullStart = date(start - 1) !== first ? first : shift(first, 1),
+  fullEnd = date(end),
+  names = {
+    A: tr("После паузы"),
+    B: tr("После сжатия"),
+    C: tr("Другие пики"),
+    D: tr("Остальные"),
+  },
+  labels = { quick_zero: tr("Быстрый промах"), large_tool: tr("Крупный вывод") };
+let view = [],
+  page = 0,
+  peaks = [],
+  current;
+const tbl = (heads, rows) =>
+  "<table><thead><tr>" +
+  heads.map((x) => "<th>" + x + "</th>").join("") +
+  "</tr></thead><tbody>" +
+  rows
+    .map((r) => "<tr>" + r.map((x) => "<td>" + x + "</td>").join("") + "</tr>")
+    .join("") +
+  "</tbody></table>";
+$("scope").textContent =
+  (D.demo
+    ? tr("ДЕМО · Синтетические данные")
+    : tr("Личный отчёт · ") +
+      (Object.keys(D.project_names).length
+        ? tr("содержит названия проектов")
+        : tr("псевдонимы проектов")) +
+      tr(" · точное время") +
+      (D.experiments ? tr(" · история экспериментов включена") : "")) +
+  tr("  /  Правила v") +
+  D.rules_version;
+$("period").textContent = first + " — " + last + " · " + D.timezone;
+if (!D.demo) {
+  const iso = (ms) => new Date(ms).toISOString();
+  $("rangeArgs").value =
+    "--from " + iso(start) + " --to " + iso(end) + " --tz " + D.timezone;
+  $("repeat").hidden = false;
+}
+const coverage = D.coverage,
+  partial = D.warnings.length > 0 && !D.archive_only,
+  unavailable = partial && !all.length;
+const coverageStatus = D.archive_only
+  ? tr("Предупреждения только за пределами периода")
+  : unavailable
+    ? tr("Детализация недоступна")
+    : partial
+      ? tr("Неполные данные · По доступным вызовам")
+      : tr("Диагностика покрытия");
+$("health").textContent =
+  tr("Прочитано файлов ") +
+  coverage.files_read +
+  tr(" из ") +
+  coverage.files_seen +
+  " · " +
+  coverageStatus +
+  (coverage.unsupported ? tr(" · схема без per-response usage") : "");
+$("health").classList.toggle("warning", partial);
+const diagnostics = $("coverage");
+element(
+  diagnostics,
+  "p",
+  tr("Охват всего снимка · ") +
+    first +
+    " — " +
+    last +
+    tr(". Фильтры его не меняют. Один файл со старой схемой учитывается один раз. Число пропущенных вызовов неизвестно."),
+);
+for (const [key, title] of [
+  ["inside", tr("В периоде")],
+  ["outside", tr("Только вне периода")],
+  ["unknown", tr("Время не определено")],
+]) {
+  element(diagnostics, "h3", title);
+  element(
+    diagnostics,
+    "div",
+    tr("Файлов только с token_count · ") +
+      n(coverage["unsupported_" + key]) +
+      tr(" · Отклонённых записей расхода · ") +
+      n(coverage["rejected_" + key]),
+  );
+}
+element(
+  diagnostics,
+  "p",
+  tr("Без надёжной даты · повреждённых строк ") +
+    n(coverage.invalid_lines) +
+    tr(", слишком длинных строк ") +
+    n(coverage.oversize) +
+    tr(", незавершённых концов файлов ") +
+    n(coverage.incomplete_tail) +
+    tr(". Для ошибок чтения и конфликтов влияние на период неизвестно."),
+);
+element(diagnostics, "h3", tr("Счётчики всего сканирования"));
+element(
+  diagnostics,
+  "small",
+  tr("Включают причины отклонения записей выше. Не складывайте эти показатели."),
+);
+const counters = {
+  files_seen: tr("Найдено файлов"),
+  files_read: tr("Прочитано файлов"),
+  compressed: tr("Сжатых файлов"),
+  unsupported: tr("Файлов без детализации"),
+  unreadable: tr("Ошибок доступа"),
+  broken_archive: tr("Повреждённых архивов"),
+  invalid_lines: tr("Повреждённых строк"),
+  oversize: tr("Слишком длинных строк"),
+  incomplete_tail: tr("Незавершённых концов файлов"),
+  records: tr("Записей расхода в периоде до проверки"),
+  invalid_usage: tr("Записей с ошибками расхода или времени"),
+  missing_fields: tr("Событий с недостающими данными"),
+  unknown_owner: tr("Записей без владельца"),
+  conflicts: tr("Конфликтов идентификаторов"),
+  duplicate: tr("Дубликатов"),
+  inherited: tr("Унаследованных записей"),
+  unknown_events: tr("Неизвестных событий"),
+  active_threads: tr("Активных потоков"),
+  empty_threads: tr("Потоков без вызовов"),
+  mixed_threads: tr("Потоков со сменой проекта"),
+  project_unknown: tr("Вызовов без проекта"),
+  cwd_overrides: tr("Уточнений проекта по каталогу хода"),
+  orphans: tr("Потоков без найденного родителя"),
+  cycles: tr("Циклов в связях потоков"),
+  control_difference: tr("Расхождений с контрольной записью"),
+  out_of_order: tr("Нарушений порядка событий"),
+};
+const counts = element(diagnostics, "dl", "");
+for (const [key, label] of Object.entries(counters)) {
+  if (coverage[key] == null) continue;
+  element(counts, "dt", label);
+  element(counts, "dd", n(coverage[key]));
+}
+const actionNames = {
+  handoff: tr("Передать контекст"),
+  "split-work": tr("Разделить работу"),
+  "trim-output": tr("Сократить вывод"),
+  checkpoints: tr("Добавить контрольные точки"),
+  "issue-draft": tr("Подготовить описание проблемы"),
+};
+const address = (x) =>
+  tr("Проект ") +
+  x.project_alias +
+  tr(" · диалог ") +
+  x.group_alias +
+  tr(" · поток ") +
+  x.log_alias +
+  tr(" · вызов ") +
+  x.call_index;
+const options = {
+  project_alias: tr("Проект"),
+  group_alias: tr("Диалог"),
+  model: tr("Модель"),
+  role: tr("Роль"),
+  class: tr("Класс"),
+  flags: tr("Метка"),
+};
+$("filters").innerHTML =
+  Object.entries(options)
+    .map(
+      ([k, title]) =>
+        "<label>" +
+        title +
+        '<select id="f' +
+        k +
+        tr('"><option value="">Все</option>') +
+        [...new Set(all.flatMap((x) => x[k]))]
+          .sort()
+          .map(
+            (v) =>
+              '<option value="' + v + '">' + (labels[v] || v) + "</option>",
+          )
+          .join("") +
+        "</select></label>",
+    )
+    .join("") +
+  [tr("С"), tr("По")]
+    .map(
+      (t, i) =>
+        "<label>" +
+        t +
+        '<input type="date" id="d' +
+        i +
+        '" min="' +
+        first +
+        '" max="' +
+        last +
+        '"></label>',
+    )
+    .join("") +
+  tr('<button type="button" id="reset">Сбросить</button>');
+$("border").value = shift(fullEnd, -7);
+function compare(base) {
+  const b = $("border").value;
+  $("weekScope").textContent = "";
+  if (!b || shift(b, -7) < fullStart || shift(b, 7) > fullEnd) {
+    $("weeks").textContent = tr("Нужны два полных окна по семь дней");
+    return;
+  }
+  const applied = ["project_alias", "group_alias", "model", "role"].map((k) => {
+    const field = $("f" + k);
+    return options[k] + " · " + field.selectedOptions[0].textContent;
+  });
+  $("weekScope").textContent =
+    shift(b, -7) +
+    " — " +
+    shift(b, -1) +
+    tr(" и ") +
+    b +
+    " — " +
+    shift(b, 6) +
+    ". " +
+    applied.join(" / ");
+  const bins = [
+    base.filter((x) => x.day >= shift(b, -7) && x.day < b),
+    base.filter((x) => x.day >= b && x.day < shift(b, 7)),
+  ];
+  const keys = new Set(bins[0].map((x) => x.task_alias)),
+    cross = new Set(
+      bins[1].map((x) => x.task_alias).filter((t) => t && keys.has(t)),
+    );
+  let rates = [];
+  const r = bins.map((v, i) => {
+    let tasks = new Map();
+    for (let x of v)
+      if (x.task_alias && !cross.has(x.task_alias)) {
+        if (!tasks.has(x.task_alias)) tasks.set(x.task_alias, []);
+        tasks.get(x.task_alias).push(x);
+      }
+    let a = v.filter((x) => x.pause_bin >= 2),
+      low = a.filter((x) => x.low).length;
+    rates.push(a.length >= 10 ? low / a.length : null);
+    return [
+      i ? tr("После") : tr("До"),
+      low + "/" + a.length,
+      pct(low, a.length),
+      n(med(a.map((x) => x.uncached))),
+      a.length + "/" + v.filter((x) => x.new_turn).length,
+      tasks.size,
+      ...["uncached", "output"].map((k) =>
+        n(med([...tasks.values()].map((v) => sum(v, k)))),
+      ),
+    ];
+  });
+  $("weeks").innerHTML =
+    tbl(
+      [
+        tr("Окно"),
+        tr("Низкий кеш ≥30 мин"),
+        tr("Доля"),
+        tr("Медиана U"),
+        tr("Из новых ходов"),
+        tr("Задачи"),
+        tr("U / задача"),
+        tr("Выход / задача"),
+      ],
+      r,
+    ) +
+    "<p>" +
+    (rates.includes(null)
+      ? tr("Мало данных · нужно по 10 наблюдений")
+      : n(Number(((rates[1] - rates[0]) * 100).toFixed(1)) || 0) + tr(" п. п.")) +
+    tr(" · Исключено общих задач ") +
+    cross.size +
+    tr(". Крайние задачи могут быть неполными. Вызовов без ключа задачи ") +
+    bins.flat().filter((x) => !x.task_alias).length +
+    ".</p>";
+}
+let savedPeriod = null;
+const chart = $("chart");
+function markDay(button) {
+  const previous = chart.querySelector('[tabindex="0"]');
+  if (previous && previous !== button) previous.tabIndex = -1;
+  button.tabIndex = 0;
+  $("activeDay").textContent = button.getAttribute("aria-label");
+}
+function drawDays(byDay, a, b) {
+  const mx = Math.max(1, ...byDay.values()),
+    rows = [];
+  chart.replaceChildren();
+  for (let d = a; d <= b && rows.length < 366; d = shift(d, 1)) {
+    const value = byDay.get(d),
+      partialDay = d < fullStart || d >= fullEnd;
+    const day = d + (partialDay ? tr(" · неполные сутки") : "");
+    const amount = value == null ? tr("Нет наблюдений") : n(value);
+    rows.push([day, amount]);
+    const button = element(chart, "button", "");
+    button.tabIndex = -1;
+    button.dataset.day = d;
+    button.setAttribute(
+      "aria-label",
+      day + " · " + (value == null ? amount : tr("Вне кеша ") + amount),
+    );
+    if (value == null) button.setAttribute("aria-disabled", "true");
+    const bar = element(button, "span", "");
+    bar.style.height = Math.max(3, ((value || 0) * 80) / mx) + "%";
+    const tick = element(button, "span", d.slice(-2) + (partialDay ? "*" : ""));
+    tick.setAttribute("aria-hidden", "true");
+  }
+  const lastDay = chart.lastElementChild.dataset.day;
+  $("range").textContent =
+    a + " — " + lastDay + (lastDay < b ? tr(" · первые 366 дней") : "");
+  $("dayRows").innerHTML = tbl([tr("Дата"), tr("Вне кеша")], rows);
+  $("restoreDays").hidden = a !== b;
+  const initial = chart.firstElementChild;
+  markDay(initial);
+  chart.scrollLeft = 0;
+  $("dayRows").scrollTop = 0;
+}
+chart.addEventListener("focusin", (e) => markDay(e.target));
+chart.onkeydown = (e) => {
+  const button = e.target;
+  const target = {
+    ArrowRight: button.nextElementSibling,
+    ArrowLeft: button.previousElementSibling,
+    Home: chart.firstElementChild,
+    End: chart.lastElementChild,
+  };
+  if (!Object.hasOwn(target, e.key)) return;
+  e.preventDefault();
+  target[e.key]?.focus();
+};
+chart.onclick = (e) => {
+  const button = e.target.closest("button[data-day]");
+  if (!button) return;
+  markDay(button);
+  if (button.getAttribute("aria-disabled") === "true") return;
+  const day = button.dataset.day;
+  if (chart.childElementCount === 1) return;
+  savedPeriod = [$("d0").value, $("d1").value, day];
+  $("d0").value = $("d1").value = day;
+  draw();
+  chart.firstElementChild.focus({ preventScroll: true });
+};
+$("restoreDays").onclick = () => {
+  const [from, to, day] = savedPeriod || ["", "", $("d0").value];
+  savedPeriod = null;
+  $("d0").value = from;
+  $("d1").value = to;
+  draw();
+  const previous = Array.from(chart.children).find(
+    (el) => el.dataset.day === day,
+  );
+  (previous || chart.firstElementChild).focus();
+};
+const byU = (x, y) =>
+  y.uncached - x.uncached || x.timestamp_ms - y.timestamp_ms;
+let selectionMs = 0,
+  weeklyKey,
+  weeklyRows,
+  renderedProject,
+  renderedPage,
+  renderedRows = [];
+
+// Calls are immutable within a report. Only these four filters affect the weekly comparison.
+function selectRows(a, b) {
+  const project = $("fproject_alias").value,
+    group = $("fgroup_alias").value,
+    model = $("fmodel").value,
+    role = $("frole").value,
+    kind = $("fclass").value,
+    flag = $("fflags").value,
+    order = $("sort").value;
+  const key = JSON.stringify([project, group, model, role, all.length]);
+  const startTime = performance.now();
+  if (key !== weeklyKey) {
+    weeklyRows = all.filter(
+      (x) =>
+        (!project || x.project_alias === project) &&
+        (!group || x.group_alias === group) &&
+        (!model || x.model === model) &&
+        (!role || x.role === role),
+    );
+    weeklyKey = key;
+  }
+  const classes = Object.fromEntries(
+    Object.keys(names).map((k) => [k, { k, v: [], u: 0 }]),
+  );
+  const byDay = new Map(),
+    groups = new Map(),
+    pauses = [[], [], [], []];
+  let u = 0,
+    input = 0,
+    cached = 0,
+    output = 0;
+  view = [];
+  let primary;
+  for (const x of weeklyRows) {
+    if (
+      (kind && x.class !== kind) ||
+      (flag && !x.flags.includes(flag)) ||
+      x.day < a ||
+      x.day > b
+    )
+      continue;
+    view.push(x);
+    if (!primary || byU(x, primary) < 0) primary = x;
+    u += x.uncached;
+    input += x.input;
+    cached += x.cached;
+    output += x.output;
+    classes[x.class].v.push(x);
+    classes[x.class].u += x.uncached;
+    if (x.pause_bin != null) pauses[x.pause_bin].push(x);
+    byDay.set(x.day, (byDay.get(x.day) || 0) + x.uncached);
+    if (!groups.has(x.log_alias)) groups.set(x.log_alias, []);
+    groups.get(x.log_alias).push(x);
+  }
+  if (order !== "uncached")
+    peaks = view.filter((x) => x.class !== "D" || x.flags.length).sort(byU);
+  view.sort(
+    order === "uncached"
+      ? byU
+      : (x, y) => y[order] - x[order] || x.timestamp_ms - y.timestamp_ms,
+  );
+  if (order === "uncached")
+    peaks = view.filter((x) => x.class !== "D" || x.flags.length);
+  selectionMs = performance.now() - startTime;
+  return {
+    u,
+    input,
+    cached,
+    output,
+    primary,
+    cats: Object.values(classes),
+    byDay,
+    groups,
+    pauses,
+  };
+}
+
+function draw() {
+  const a = $("d0").value || first,
+    b = $("d1").value || last;
+  const { u, input, cached, output, primary, cats, byDay, groups, pauses } =
+    selectRows(a, b);
+  const dates = [$("d0"), $("d1")];
+  const outside = dates.some((d) => !d.validity.valid);
+  const reversed = !outside && a > b;
+  const invalid = outside || reversed;
+  const message = outside
+    ? tr("Укажите даты в пределах снимка ") + first + " — " + last + "."
+    : reversed
+      ? tr("Дата начала позже даты окончания. Выберите более раннюю дату начала.")
+      : "";
+  $("dateError").textContent = message;
+  for (const d of dates) {
+    d.setAttribute("aria-describedby", "dateError");
+    d.setAttribute("aria-invalid", String(reversed || !d.validity.valid));
+  }
+  $("repair").hidden = !invalid;
+  $("swap").hidden = !reversed;
+  $("csv").disabled = invalid || !view.length;
+  const project = $("fproject_alias").value,
+    group = $("fgroup_alias").value;
+  const conflict =
+    project &&
+    group &&
+    !projectList.find((p) => p.alias === project)?.groups.includes(group);
+  $("conflict").hidden = !conflict;
+  $("conflictText").textContent = conflict
+    ? tr("Диалог ") + group + tr(" не относится к проекту ") + project + "."
+    : "";
+  $("selection").textContent =
+    !invalid && all.length
+      ? (a === b ? tr("Один день · ") + a : tr("Выборка · ") + a + " — " + b) +
+        tr(" · Вызовов ") +
+        n(view.length)
+      : "";
+
+  const empty = invalid || !view.length;
+  const limits = Object.keys(options)
+    .map((k) => $("f" + k))
+    .filter((el) => el.value)
+    .map(
+      (el) =>
+        options[el.id.slice(1)] + " · " + el.selectedOptions[0].textContent,
+    );
+  if ($("d0").value || $("d1").value) limits.unshift(a + " — " + b);
+  $("activeScope").textContent =
+    empty || !limits.length ? "" : tr("В выборке · ") + limits.join(" / ");
+  $("filters").hidden = !all.length;
+  $("jump").hidden = empty;
+  $("analysis").hidden = empty;
+  $("cards").hidden = invalid || (!view.length && !!all.length);
+  $("cards").innerHTML = [
+    tr("Вызовы"),
+    tr("Весь вход"),
+    tr("Доля кеша"),
+    tr("Вне кеша · U"),
+    tr("Выход"),
+  ]
+    .map(
+      (k, i) =>
+        "<div>" +
+        k +
+        "<strong>" +
+        (unavailable
+          ? "—"
+          : [n(view.length), n(input), pct(cached, input), n(u), n(output)][
+              i
+            ]) +
+        "</strong></div>",
+    )
+    .join("");
+  if (empty) {
+    peaks = [];
+    $("lead").textContent = invalid
+      ? tr("Исправьте период в фильтрах.")
+      : all.length
+        ? tr("Нет совпадений по фильтрам. Измените условия или нажмите «Сбросить».")
+        : unavailable
+          ? tr("Детализация недоступна. ") +
+            (coverage.unsupported_inside || coverage.unsupported_unknown
+              ? tr("Для token_count нельзя определить расход отдельных вызовов. Выберите журналы с token_usage_record.")
+              : tr("Есть пропуски при чтении. Проверьте диагностику покрытия и повторите сканирование."))
+          : tr("Нет событий с расходом в этом периоде. Попробуйте другой период сканирования.");
+    view = [];
+    return;
+  }
+  updateProject();
+  $("classes").innerHTML = cats
+    .map(
+      ({ k, v, u: q }) =>
+        '<div class="line"><span>' +
+        k +
+        " · " +
+        names[k] +
+        "</span><span>" +
+        n(v.length) +
+        " × · " +
+        n(q) +
+        " · " +
+        pct(q, u) +
+        '</span></div><div class="bar"><div style="width:' +
+        (u ? (100 * q) / u : 0) +
+        '%"></div></div>',
+    )
+    .join("");
+  const top = cats
+    .slice(0, 3)
+    .filter((x) => x.v.length)
+    .sort((a, b) => b.u - a.u)[0];
+  const largest = (rows) =>
+    rows.reduce((best, x) => (byU(x, best) < 0 ? x : best));
+
+  $("previewCard").textContent =
+    tr("посмотрите Markdown для максимума · ") +
+    primary.log_alias +
+    " / " +
+    primary.call_index;
+  $("previewCard").onclick = () => {
+    openRow(primary);
+    $("md").parentElement.open = true;
+    $("md").focus();
+  };
+  const lead = $("lead");
+  lead.replaceChildren();
+  const peak = element(lead, "div", "", "line");
+  const summary = element(peak, "span", "", "peakSummary");
+  element(summary, "span", tr("Крупнейший вход вне кеша"));
+  element(summary, "b", n(primary.uncached));
+  element(summary, "span", address(primary), "peakLocation");
+  const stream = groups.get(primary.log_alias);
+  if (stream.length > 1 && primary.uncached > 0) {
+    const start = Math.max(0, Math.min(stream.indexOf(primary) - 17, stream.length - 35));
+    const rows = stream.slice(start, start + 35);
+    const trace = element(peak, "div", "", "trace");
+    const plot = element(trace, "div", "", "plot");
+    plot.setAttribute("aria-hidden", "true");
+    for (const row of rows) {
+      const bar = element(plot, "i", "");
+      bar.style.height = (100 * row.uncached / primary.uncached) + "%";
+      if (row === primary) bar.className = "peakBar";
+    }
+    element(trace, "span", primary.log_alias + tr(" · вход вне кеша у пика"));
+    trace.setAttribute("role", "img");
+    trace.setAttribute("aria-label", tr("Вход вне кеша в потоке ") + primary.log_alias +
+      tr(" по порядку, вызовов на графике ") + rows.length +
+      tr(". Максимум ") + n(primary.uncached) + tr(" в вызове ") + primary.call_index);
+  }
+  const inspect = element(peak, "button", tr("Проверить"));
+  inspect.id = "inspect";
+  inspect.onclick = () => openRow(primary);
+  if (primary.action) {
+    const button = element(peak, "button", "Action Center");
+    button.id = "center";
+    button.onclick = () => {
+      openRow(primary);
+      $("action").scrollIntoView({ block: "nearest" });
+    };
+  }
+  const contribution = element(lead, "div", "", "line");
+  if (top) {
+    const label = element(
+      contribution,
+      "span",
+      tr("Наибольшая сумма среди A–C · "),
+    );
+    element(label, "b", top.k + " · " + names[top.k]);
+    label.append(
+      tr(" · Эпизодов ") +
+        n(top.v.length) +
+        " · " +
+        pct(top.u, u) +
+        tr(" входа вне кеша"),
+    );
+    const inspectClass = element(
+      contribution,
+      "button",
+      tr("Проверить пик класса ") + top.k,
+    );
+    inspectClass.id = "inspectClass";
+    inspectClass.onclick = () => openRow(largest(top.v));
+  } else {
+    contribution.textContent = tr("Нет совпадений A–C по выбранным условиям");
+  }
+  drawDays(byDay, a, b);
+  const nodes = new Map(
+    D.groups.map((g) => [
+      g.log_alias,
+      { ...g, own: sum(groups.get(g.log_alias) || []), kids: [], total: 0 },
+    ]),
+  );
+  for (let g of nodes.values()) if (g.parent) nodes.get(g.parent).kids.push(g);
+  let tree = [];
+  function visit(g, level) {
+    let v = groups.get(g.log_alias) || [],
+      line = [
+        (level
+          ? tr("Дочерний поток ") + g.log_alias
+          : '<button data-g="' +
+            g.group_alias +
+            tr('">Весь диалог ') +
+            g.group_alias +
+            tr("</button> · Поток ") +
+            g.log_alias) + (g.orphan ? tr(" · Родительский поток не найден") : ""),
+        n(g.own),
+      ];
+    let at = tree.length;
+    tree.push(line);
+    let kids = g.kids.reduce((s, k) => s + visit(k, level + 1), 0);
+    if (!v.length && !kids) tree.splice(at, 1);
+    const episodes = v.filter((x) => x.class !== "D");
+    line.push(n(kids), episodes.length + " / " + n(sum(episodes)));
+    return kids + g.own;
+  }
+  for (let g of [...nodes.values()]
+    .filter((g) => !g.parent)
+    .sort((a, b) => a.group_alias.localeCompare(b.group_alias)))
+    visit(g, 0);
+  $("tree").innerHTML = tbl(
+    [tr("Диалог и поток"), tr("Свой U"), tr("Потомки"), "A–C / U"],
+    tree,
+  );
+  $("pauses").innerHTML = tbl(
+    [tr("Минуты"), tr("Случаи"), tr("Доля"), tr("Медиана U")],
+    ["< 5", "5 – 30", "30 – 60", "≥ 60"].map((k, i) => {
+      let v = pauses[i],
+        l = v.filter((x) => x.low).length;
+      return [
+        k,
+        l + "/" + v.length,
+        pct(l, v.length),
+        n(med(v.map((x) => x.uncached))),
+      ];
+    }),
+  );
+  const weeks = $("weeks");
+  if (weeks.dataset.filter !== weeklyKey) {
+    compare(weeklyRows);
+    weeks.dataset.filter = weeklyKey;
+  }
+  page = 0;
+  show();
+}
+function sortTable() {
+  page = 0;
+  let k = $("sort").value;
+  view.sort((a, b) => b[k] - a[k] || a.timestamp_ms - b.timestamp_ms);
+  show();
+}
+function show() {
+  const rows = view.slice(page * 100, page * 100 + 100);
+  const changed =
+    page !== renderedPage ||
+    rows.length !== renderedRows.length ||
+    rows.some((row, index) => row !== renderedRows[index]);
+  $("count").textContent = tr("Вызовы · ") + n(view.length);
+  if (changed) {
+    renderedPage = page;
+    renderedRows = rows;
+    $("table").scrollTo(0, 0);
+    $("table").innerHTML = tbl(
+      [
+        tr("Диалог"),
+        tr("Время"),
+        tr("Класс"),
+        tr("Модель"),
+        tr("Вход"),
+        tr("Кеш"),
+        tr("Вне кеша"),
+        tr("Выход"),
+        tr("Символы"),
+        tr("Метки"),
+      ],
+      rows.map((x, i) => [
+        '<button data-row="' +
+          (page * 100 + i) +
+          '">' +
+          x.group_alias +
+          " / " +
+          x.log_alias +
+          " #" +
+          x.call_index +
+          "</button>",
+        df.format(x.timestamp_ms),
+        x.class,
+        x.model,
+        n(x.input),
+        n(x.cached),
+        n(x.uncached),
+        n(x.output),
+        n(x.tool_chars),
+        x.flags.map((f) => labels[f]).join(", "),
+      ]),
+    );
+  }
+  $("page").textContent =
+    tr("Строки ") +
+    n(page * 100 + 1) +
+    "–" +
+    n(Math.min(view.length, (page + 1) * 100)) +
+    tr(" из ") +
+    n(view.length);
+  $("back").disabled = !page;
+  $("next").disabled = (page + 1) * 100 >= view.length;
+}
+function openRow(x) {
+  current = x;
+  let a = logs[x.log_alias],
+    i = x.call_index - 1,
+    v = a.slice(Math.max(0, i - 1), i + 2);
+  const panel = $("panel");
+  $("title").textContent = address(x);
+  if (!panel.open) {
+    $("fullCalls").open = window.matchMedia("(min-width: 851px)").matches;
+  }
+  const trio = $("trio");
+  trio.replaceChildren();
+  for (const [offset, label] of [
+    [-1, tr("До")],
+    [0, tr("Выбрано")],
+    [1, tr("После")],
+  ]) {
+    const y = a[i + offset];
+    const cell = element(trio, "div", "");
+    element(cell, "span", label);
+    element(cell, "strong", n(y?.uncached));
+    if (!y) element(cell, "small", tr("Нет вызова"));
+    else if (y !== x && !view.includes(y))
+      element(cell, "small", tr("Вне фильтра"));
+  }
+  $("neighbors").scrollLeft = 0;
+  $("neighbors").innerHTML = tbl(
+    [
+      tr("Сосед"),
+      tr("Время"),
+      tr("Пауза, с"),
+      tr("Вход"),
+      tr("Кеш"),
+      "U",
+      tr("Выход"),
+      tr("Модель"),
+      tr("Ход"),
+      tr("Задача"),
+      tr("Метки"),
+    ],
+    v.map((y) => [
+      (y === x ? tr("Выбран") : y.call_index < i + 1 ? tr("До") : tr("После")) +
+        (view.includes(y) ? "" : tr(" · скрыт")),
+      df.format(y.timestamp_ms),
+      y.gap_ms == null ? "—" : n(y.gap_ms / 1000),
+      n(y.input),
+      n(y.cached),
+      n(y.uncached),
+      n(y.output),
+      y.model,
+      y.new_turn == null ? "—" : y.new_turn ? tr("Новый") : tr("Тот же"),
+      y.task_alias || "—",
+      y.class + " " + y.flags.map((f) => labels[f]).join(", "),
+    ]),
+  );
+  $("facts").innerHTML =
+    tr("<p><b>Факт</b> · ") +
+    names[x.class] +
+    tr(". Вне кеша ") +
+    n(x.uncached) +
+    ". " +
+    (i
+      ? tr("Изменение входа ") + n(x.input - a[i - 1].input) + ". "
+      : tr("Нет предыдущего вызова. ")) +
+    (a[i + 1] ? "" : tr("Следующего вызова в окне нет.")) +
+    tr("</p><p><b>Что известно</b> · Журнал не объясняет решение сервера о кеше. Совпадение во времени не доказывает причину.</p>");
+  $("md").value = [
+    "## AI Black Box · v" + D.rules_version,
+    "",
+    tr("Δt (мс) | Вход | Кеш | U | Выход | Класс | Метки"),
+    "---|---|---|---|---|---|---",
+    ...v.map((y) =>
+      [
+        y.timestamp_ms - x.timestamp_ms,
+        y.input,
+        y.cached,
+        y.uncached,
+        y.output,
+        y.class,
+        y.flags.join(","),
+      ].join(" | "),
+    ),
+  ].join("\n");
+  const fromButton = document.activeElement;
+  const j = peaks.indexOf(x);
+  const position =
+    j < 0
+      ? tr("Вне рейтинга пиков")
+      : tr("Пик ") + n(j + 1) + tr(" из ") + n(peaks.length) + tr(" по убыванию U");
+  $("episodeStatus").textContent =
+    tr("Поток ") +
+    x.log_alias +
+    tr(" · вызов ") +
+    n(x.call_index) +
+    tr(" · Вне кеша ") +
+    n(x.uncached) +
+    " · " +
+    position;
+  $("later").textContent = j < 0 ? tr("К первому пику по U") : tr("Следующий по U");
+  $("earlier").disabled = j < 1;
+  $("later").disabled = j + 1 >= peaks.length;
+  $("earlier").onclick = () => openRow(peaks[j - 1]);
+  $("later").onclick = () => openRow(peaks[j + 1]);
+  actions(x);
+  if (!panel.open) {
+    panel.showModal();
+    panel.scrollTop = 0;
+  } else if (fromButton === $("earlier") && fromButton.disabled) {
+    $("later").focus();
+  } else if (fromButton === $("later") && fromButton.disabled) {
+    ($("earlier").disabled ? $("close") : $("earlier")).focus();
+  } else if (!panel.contains(document.activeElement)) {
+    $("close").focus();
+  }
+}
+function actions(x) {
+  $("md").parentElement.open = false;
+  $("md").parentElement.querySelector(".copyStatus").textContent = "";
+  const a = x.action,
+    el = $("action");
+  if (!a) {
+    el.textContent =
+      tr("Нет рекомендации для этого вызова. Можно проверить соседние пики.");
+    return;
+  }
+  let [rule, metric] = D.rules[a].map(tr),
+    issue = a === "issue-draft";
+  el.innerHTML =
+    "<h2>Action Center · " +
+    actionNames[a] +
+    "</h2><p>" +
+    rule +
+    "</p><p>" +
+    metric +
+    " · " +
+    (issue
+      ? tr("Файлы проекта не меняются.")
+      : a === "handoff"
+        ? tr("Ручное наблюдение.")
+        : tr("Временно в задаче или в AGENTS.md после одобрения. Отмена по ID опыта.")) +
+    tr("</p><p>Альтернатива — сохранить карточку и сопоставить с другим эпизодом.</p>") +
+    (issue
+      ? ""
+      : (D.demo
+          ? tr("<p><b>Демо.</b> Запрос можно посмотреть. Копирование запроса и применение отключены.</p>")
+          : "") +
+        tr('<button id="rule">Показать правило</button> <button id="transfer">Подготовить запрос для Codex</button> ')) +
+    tr('<button id="skip">Пропустить</button><div id="prompt"></div>');
+  el.querySelector("h2").append(" · " + $("title").textContent);
+  const technical = element(el, "details", "");
+  element(technical, "summary", tr("Код действия для CLI"));
+  element(technical, "code", a);
+  $("skip").onclick = () => $("panel").close();
+  if (issue) {
+    $("md").parentElement.open = true;
+    return;
+  }
+  if (language === "en" && !D.demo && a !== "handoff")
+    element(el, "p", tr("Перевод для ознакомления. Перед изменением проверьте точный текст правила в локальном предпросмотре CLI."));
+  const show = (transfer) => {
+    $("prompt").innerHTML =
+      (D.demo
+        ? ""
+        : tr("<p>При отправке в Codex будет виден текст запроса, а после запуска CLI — краткая диагностика. Копирование не меняет файлы и не запускает наблюдение.</p>")) +
+      "<label for='request'>" +
+      (transfer ? tr("Запрос для Codex") : tr("Текст правила")) +
+      tr("</label><textarea readonly id='request'></textarea><button id='clip'>Скопировать запрос</button>");
+    $("request").value = transfer
+      ? tr("$ai-black-box Проверь применимость ") +
+        a +
+        tr(" в открытом проекте. Объясни сигнал и ограничения. ") +
+        previewRequest(a)
+      : rule;
+    const request = $("request");
+    request.style.height =
+      Math.min(request.scrollHeight + 2, innerHeight * 0.55) + "px";
+    request.setSelectionRange(0, 0);
+    request.focus();
+    request.scrollTop = 0;
+    $("clip").disabled = D.demo;
+    if (!transfer) $("clip").textContent = tr("Скопировать правило");
+    copyControl($("request"), $("clip"), transfer);
+  };
+  $("rule").onclick = () => show(false);
+  $("transfer").onclick = () => show(true);
+}
+function download(name, data) {
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([data], { type: "text/plain;charset=utf-8" }),
+  );
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function previewRequest(action) {
+  const safe = tr(" Не применяй изменения и не запускай эксперимент.");
+  if (action === "handoff")
+    return tr("Предложи ручную передачу контекста без записи файлов.") + safe;
+  if (action === "split-work")
+    return (
+      tr("Сначала уточни, дублируют ли агенты работу. До подтверждения не создавай предпросмотр.") +
+      safe
+    );
+  return (
+    tr("Если применимо, покажи корень проекта, точный добавляемый блок AGENTS.md, срок и метрику через action preview.") +
+    safe
+  );
+}
+function copyControl(field, button, request = false) {
+  const status = element(button.parentElement, "div", "", "copyStatus");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  button.onclick = async () => {
+    const text = field.value;
+    status.textContent = "";
+    try {
+      await navigator.clipboard.writeText(text);
+      if (field.value === text)
+        status.textContent = request
+          ? tr("Скопировано. Вставьте в нужный проект в Codex и проверьте текст перед отправкой.")
+          : tr("Скопировано. Файлы проекта не изменены.");
+    } catch {
+      if (
+        !field.isConnected ||
+        field.value !== text ||
+        !field.getClientRects().length
+      )
+        return;
+      field.focus();
+      field.select();
+      status.textContent =
+        tr("Текст выделен. Нажмите Ctrl+C или выберите «Копировать».");
+    }
+  };
+}
+copyControl($("md"), $("copy"));
+$("download").onclick = () => download("episode.md", $("md").value);
+$("csv").onclick = () =>
+  download(
+    "calls.csv",
+    D.columns.join(",").replace("timestamp_ms", "timestamp_iso") +
+      "\n" +
+      view
+        .map((x) =>
+          D.columns
+            .map((k) =>
+              k === "timestamp_ms"
+                ? new Date(x[k]).toISOString()
+                : k === "flags"
+                  ? x[k].join("|")
+                  : x[k],
+            )
+            .join(","),
+        )
+        .join("\n"),
+  );
+$("swap").onclick = () => {
+  savedPeriod = null;
+  const a = $("d0"),
+    b = $("d1");
+  [a.value, b.value] = [b.value, a.value];
+  draw();
+  a.focus();
+};
+$("clearDates").onclick = () => {
+  savedPeriod = null;
+  $("d0").value = $("d1").value = "";
+  draw();
+  $("d0").focus();
+};
+$("clearGroup").onclick = () => {
+  $("fgroup_alias").value = "";
+  draw();
+  $("fgroup_alias").focus();
+};
+$("filters").onchange = (e) => {
+  if (e.target.type === "date") savedPeriod = null;
+  draw();
+};
+$("reset").onclick = () => {
+  savedPeriod = null;
+  HTMLFormElement.prototype.reset.call($("filters"));
+  draw();
+};
+$("sort").onchange = sortTable;
+$("border").onchange = () => compare(weeklyRows);
+$("back").onclick = () => {
+  page--;
+  show();
+};
+$("next").onclick = () => {
+  page++;
+  show();
+};
+$("close").onclick = () => $("panel").close();
+$("group").onclick = () => {
+  $("panel").close();
+  $("fgroup_alias").value = current.group_alias;
+  draw();
+};
+document.addEventListener("click", (e) => {
+  const { g, row } = e.target.dataset;
+  if (g) {
+    $("fgroup_alias").value = g;
+    draw();
+  }
+  if (row != null) openRow(view[+row]);
+});
+const profiles = {
+  development: tr("Разработка"),
+  research: tr("Исследования"),
+  analytics: tr("Аналитика"),
+  unknown: tr("Профиль не определён"),
+};
+const hints = {
+  development:
+    tr("Укажите версию, затронутые модули, результаты сборки и открытые ошибки. Сохраните обязательные тесты."),
+  research:
+    tr("Фиксируйте тезис, источники, точные ссылки и нерешённые вопросы. Проверяйте цитаты по оригиналам."),
+  analytics:
+    tr("Фиксируйте версию данных, фильтры, размеры выборок и ссылки на расчёты. Проверяйте выбросы отдельно."),
+  unknown: tr("Сохраните исходные материалы и критерии проверки результата."),
+};
+const projectName = (p) =>
+  p.alias === "P00" ? tr("Не определено") : D.project_names[p.alias] || p.alias;
+const label = (p) =>
+  projectName(p) === p.alias ? p.alias : p.alias + " · " + projectName(p);
+const projectList = D.projects;
+const fixed = projectList.filter((p) => p.alias !== "P00");
+$("projectCount").textContent = " / " + fixed.length;
+$("projectScope").textContent =
+  tr("Весь снимок без фильтров") +
+  (partial ? tr(" · Только доступные вызовы") : "") +
+  (Object.keys(D.project_names).length
+    ? tr(" · Личный HTML с названиями")
+    : tr(" · Названия скрыты"));
+$("resolution").textContent =
+  tr("Вызовов без привязки ") +
+  n(coverage.project_unknown) +
+  tr(" · Потоков со сменой проекта ") +
+  n(coverage.mixed_threads) +
+  tr(" · Уточнений по каталогу хода ") +
+  n(coverage.cwd_overrides);
+function element(parent, tag, text, cls) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (cls) node.className = cls;
+  parent.append(node);
+  return node;
+}
+function selectProject(p) {
+  $("fproject_alias").value = p.alias;
+  draw();
+  if (!view.length) $("filters").scrollIntoView();
+}
+for (let p of projectList) {
+  const option = [...$("fproject_alias").options].find(
+    (x) => x.value === p.alias,
+  );
+  if (option) option.textContent = label(p);
+  const button = element($("projectList"), "button", "", "projectRow");
+  button.dataset.project = p.alias;
+  const line = element(button, "div", "", "line");
+  element(line, "b", label(p));
+  element(
+    line,
+    "span",
+    n(p.uncached) + " · " + pct(p.uncached, D.totals.uncached),
+  );
+  const bar = element(button, "div", "", "bar");
+  element(bar, "div", "").style.width =
+    (100 * p.uncached) / Math.max(1, D.totals.uncached) + "%";
+  element(
+    button,
+    "small",
+    profiles[p.profile] +
+      tr(" · Групп ") +
+      p.groups.length +
+      tr(" · Вызовов ") +
+      n(p.calls),
+  );
+  button.onclick = () => selectProject(p);
+}
+function updateProject() {
+  const id = $("fproject_alias").value;
+  if (renderedProject === id) return;
+  renderedProject = id;
+  const p = projectList.find((p) => p.alias === id) || projectList[0];
+  const box = $("projectDetail");
+  box.replaceChildren();
+  if (!p) {
+    box.textContent = tr("Нет вызовов в окне");
+    return;
+  }
+  for (let el of $("projectList").children)
+    el.setAttribute("aria-pressed", String(el.dataset.project === id));
+  element(box, "small", id ? tr("ВЫБРАННЫЙ ПРОЕКТ") : tr("ПЕРВАЯ СТРОКА РЕЙТИНГА"));
+  element(box, "h2", label(p));
+  element(
+    box,
+    "small",
+    profiles[p.profile] +
+      " · " +
+      p.groups.slice(0, 8).join(", ") +
+      (p.groups.length > 8 ? " …" : ""),
+  );
+  element(
+    box,
+    "p",
+    tr("Эпизодов после паузы — ") +
+      n(p.counts.A || 0) +
+      tr(", их доля — ") +
+      pct(p.volumes.A || 0, p.uncached) +
+      tr(" входа вне кеша. Эпизодов после сжатия — ") +
+      n(p.counts.B || 0) +
+      tr(". Доля субагентов — ") +
+      pct(p.child, p.uncached) +
+      tr(". Крупный вывод — ") +
+      n(p.large) +
+      tr(" из ") +
+      n(p.eligible) +
+      ".",
+  );
+  const a = p.action;
+  const why = {
+    "split-work": tr("На субагентов приходится не менее 35% входа вне кеша."),
+    handoff: tr("Повторные входы после пауз составляют значительную часть U."),
+    "trim-output":
+      tr("Крупный вывод встречается минимум в 5% подходящих переходов."),
+    checkpoints: tr("В журнале повторяются сжатия."),
+    "issue-draft": tr("Есть пики без установленной причины."),
+  };
+  if (a) {
+    element(box, "b", actionNames[a] + " · " + why[a]);
+    element(box, "p", tr(D.rules[a][0]) + " " + hints[p.profile]);
+    if (a !== "issue-draft") {
+      const draft = element(box, "details", "");
+      element(draft, "summary", tr("Заметка для ручного использования"));
+      const field = element(draft, "textarea", "");
+      field.readOnly = true;
+      field.setAttribute("aria-label", tr("Заметка для ручного использования"));
+      field.value =
+        "## " +
+        profiles[p.profile] +
+        "\n\n" +
+        tr(D.rules[a][0]) +
+        " " +
+        hints[p.profile];
+      element(
+        draft,
+        "small",
+        tr("Показатель · ") + tr(D.rules[a][1]) + tr(". Только текст. Файлы не меняются."),
+      );
+      const btn = element(draft, "button", tr("Скопировать"));
+      copyControl(field, btn);
+      if (a === "handoff") {
+        element(
+          box,
+          "p",
+          tr("Передача контекста выполняется вручную. AGENTS.md не меняется."),
+        );
+      } else {
+        const preview = element(box, "details", "");
+        element(preview, "summary", tr("Предпросмотр изменения AGENTS.md"));
+        element(
+          preview,
+          "p",
+          tr("В правку входит стандартное правило с границами блока. Совет по профилю остаётся в ручной заметке."),
+        );
+        element(preview, "blockquote", tr(D.rules[a][0]));
+        if (language === "en")
+          element(preview, "p", tr("Точный блок AGENTS.md будет на русском языке."));
+        if (D.demo) {
+          element(
+            preview,
+            "p",
+            tr("Демо. Показан пример правила. Для точного предпросмотра нужен локальный проект."),
+          );
+        } else {
+          element(
+            preview,
+            "p",
+            tr("В терминале нужного проекта проверьте корень и точный блок. Команда сохраняет только локальный предпросмотр на 30 минут. Правка требует отдельного согласия."),
+          );
+          if (a === "split-work")
+            element(
+              preview,
+              "p",
+              tr("Используйте --confirm-overlap только после подтверждения дублирования работы."),
+            );
+          element(
+            preview,
+            "code",
+            "ai-black-box action preview " +
+              a +
+              " --project . --local-preview" +
+              (language === "en" ? " --lang en" : "") +
+              (a === "split-work" ? " --confirm-overlap" : ""),
+          );
+          element(
+            preview,
+            "p",
+            p.alias +
+              tr(" — метка снимка. Для применения нужен ключ предпросмотра P с 16 знаками. После изменения файла повторите предпросмотр."),
+          );
+        }
+      }
+    }
+  } else
+    element(
+      box,
+      "p",
+      p.alias === "P00"
+        ? tr("Не удалось надёжно определить каталог. Эти вызовы сохранены в общих суммах.")
+        : tr("Недостаточно сигналов для изменения правил."),
+    );
+  element(
+    box,
+    "small",
+    tr("Источники привязки · ход ") +
+      n(p.sources.turn || 0) +
+      tr(" · заголовок ") +
+      n(p.sources.session || 0) +
+      tr(" · родитель ") +
+      n(p.sources.parent || 0),
+  );
+  const focus = element(box, "button", tr("К выборке проекта"), "primary");
+  focus.onclick = () => {
+    selectProject(p);
+    if (view.length) {
+      $("lead").focus();
+      $("lead").scrollIntoView();
+    }
+  };
+}
+function showHistory() {
+  const box = $("checks"),
+    history = D.experiments;
+  box.replaceChildren();
+  $("snapshot").textContent =
+    tr("Снимок создан ") +
+    df.format(D.generated_ms) +
+    " · " +
+    D.timezone +
+    tr(". Данные обновляются при новом сканировании.");
+  if (!history) {
+    element(
+      box,
+      "p",
+      D.demo
+        ? tr("Демо. Личная история не загружается.")
+        : tr("История не включена. При следующем сканировании добавьте --include-experiments."),
+    );
+    return;
+  }
+  const states = {
+    decreased: tr("Снизилось"),
+    increased: tr("Выросло"),
+    unchanged: tr("Без изменений"),
+    quality_warning: tr("Качество хуже"),
+    insufficient: tr("Мало данных"),
+  };
+  const quality = {
+    unknown: tr("Нет оценки"),
+    better: tr("Лучше"),
+    same: tr("Без изменений"),
+    worse: tr("Хуже"),
+  };
+  const active = fixed.filter((p) => history.active[p.alias]);
+  for (const p of active) {
+    const x = history.active[p.alias];
+    element(
+      box,
+      "p",
+      label(p) +
+        " · " +
+        actionNames[x.action] +
+        " · " +
+        (D.generated_ms >= x.due ? tr("Пора проверить") : tr("Проверить после")) +
+        " " +
+        df.format(x.due) +
+        " · " +
+        D.timezone,
+    );
+  }
+  if (history.incompatible.length)
+    element(
+      box,
+      "p",
+      tr("Есть несовместимые замеры. Изменилась версия правил или привязки проекта. Нужна новая база."),
+    );
+  const checked = fixed.filter((p) => history.finished[p.alias]);
+  if (!checked.length)
+    element(box, "p", tr("Нет завершённых проверок для проектов этого снимка."));
+  else {
+    const table = element(box, "div", "");
+    table.innerHTML = tbl(
+      [
+        tr("Проект"),
+        tr("Действие"),
+        tr("Задач до / после"),
+        tr("Переходов до / после"),
+        tr("Изменение"),
+        tr("Итог"),
+        tr("Качество"),
+      ],
+      checked.map((p) => {
+        const x = history.finished[p.alias],
+          trim = x.action === "trim-output";
+        const counts = (k) => x.samples.map((v) => n(v[k])).join(" / ");
+        const partial = x.samples.some((v) => v.partial);
+        const missing = x.samples.some(
+          (v) => v.tasks == null || (trim && v.eligible == null),
+        );
+        const small = x.samples.some(
+          (v) => v.tasks < 10 || (trim && v.eligible < 10),
+        );
+        const reason = missing
+          ? tr("Повторите проверку для размера выборки")
+          : partial
+            ? tr("Неполное покрытие")
+            : small || x.status === "insufficient"
+              ? tr("Мало данных")
+              : null;
+        const unit = trim
+          ? tr(" п. п.")
+          : x.action === "checkpoints"
+            ? tr(" сжатий на 100 задач")
+            : tr(" токенов вне кеша на задачу");
+        return [
+          p.alias,
+          actionNames[x.action],
+          counts("tasks"),
+          trim ? counts("eligible") : "—",
+          reason || x.delta == null ? "—" : n(x.delta) + unit,
+          reason || states[x.status],
+          quality[x.quality],
+        ];
+      }),
+    );
+    element(
+      box,
+      "p",
+      tr("Показана последняя проверка каждого проекта. Нужны 10 завершённых задач в каждом окне и для сокращения вывода ещё по 10 подходящих переходов. Разница не доказывает экономию подписки. Учитывайте качество работы."),
+    );
+  }
+  element(
+    box,
+    "p",
+    tr("В терминале соответствующего проекта найдите ID опыта и подставьте его вместо E_ID. Используйте тот же источник журналов."),
+  );
+  for (const op of ["list", "check E_ID"])
+    element(
+      box,
+      "code",
+      "ai-black-box experiment " + op + " --project . --json",
+    );
+}
+$("compareProjects").onclick = () => {
+  const [lo, mid, hi] = D.comparisons.bounds;
+  // Count distinct observed task IDs per project and week before completion checks.
+  const observed = new Map(fixed.map((p) => [p.alias, [new Set(), new Set()]]));
+  const unkeyed = [0, 0];
+  const complete = [lo >= start, mid >= start];
+  for (const x of all) {
+    const t = x.timestamp_ms,
+      pair = observed.get(x.project_alias);
+    if (!pair || t < lo || t >= hi) continue;
+    const i = t < mid ? 0 : 1;
+    if (x.task_alias) pair[i].add(x.task_alias);
+    else unkeyed[i]++;
+  }
+  $("windowDates").textContent =
+    tr("Фиксированные недели · Медиана U на задачу · ") +
+    date(lo) +
+    " – " +
+    shift(date(mid), -1) +
+    tr(" и ") +
+    date(mid) +
+    " – " +
+    shift(date(hi), -1) +
+    tr(". Все определённые проекты без фильтров. Вызовов без ключа задачи до / после · ") +
+    unkeyed.map((v, i) => (complete[i] ? n(v) : "—")).join(" / ") +
+    ".";
+  $("projectWeeks").innerHTML = tbl(
+    [
+      tr("Проект"),
+      tr("До · задач"),
+      tr("U до"),
+      tr("После · задач"),
+      tr("U после"),
+      tr("Изменение"),
+      tr("Исключено задач до / после"),
+    ],
+    fixed.map((p) => {
+      const [a, b] = p.weeks;
+      const delta =
+        a.n >= 10 && b.n >= 10
+          ? a.median
+            ? ((b.median / a.median - 1) * 100).toFixed(1).replace(".", language === "ru" ? "," : ".") +
+              "%"
+            : n(b.median - a.median) + " U"
+          : tr("Мало данных");
+      const excluded = observed
+        .get(p.alias)
+        .map((v, i) => (complete[i] ? n(v.size - p.weeks[i].n) : "—"));
+      return [
+        p.alias,
+        complete[0] ? a.n : "—",
+        n(a.median),
+        complete[1] ? b.n : "—",
+        n(b.median),
+        delta,
+        excluded.join(" / "),
+      ];
+    }),
+  );
+  if (lo < start) {
+    $("windowDates").textContent +=
+      tr(" Снимок короче 14 полных дней. Для полного сравнения расширьте период сканирования.");
+    $("projectWeeks").setAttribute("aria-label", tr("Неполные недели"));
+  }
+  showHistory();
+  for (const table of document.querySelectorAll("#comparison tbody"))
+    for (const row of table.rows) {
+      const p = fixed.find((p) => p.alias === row.cells[0].textContent);
+      row.cells[0].textContent = label(p);
+    }
+  $("comparison").showModal();
+};
+draw();

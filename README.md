@@ -1,0 +1,89 @@
+# <img src="assets/brand/logo.svg" width="40" height="40" alt=""> AI Black Box
+
+**English** · [Русский](README.ru.md) · 0.1.0-rc.8
+
+[![Apache 2.0](assets/brand/license.svg)](LICENSE) ![Python 3.12–3.13](assets/brand/python.svg) ![Windows x64](assets/brand/platform.svg)
+
+**See where your Codex tokens go.** Find the largest uncached input, compare adjacent calls and inspect how much work came from subagents. AI Black Box reads local sessions and builds a self-contained HTML report.
+
+[Run the demo](#run-the-demo) · [Watch the walkthrough](assets/animations/walkthrough.gif) · [Mobile view](assets/screenshots/mobile.png)
+
+![Synthetic Codex report with an uncached input peak of 138,000 tokens](assets/screenshots/overview.png)
+
+In the demo, choose **Inspect**. Call 15 in stream L003 has 138,000 uncached input tokens. The preceding call has 5,973 and the next has 110,892. Open **Action Center** to see what the logs can explain. A cache miss alone does not identify its cause.
+
+[Inspect a call](assets/screenshots/episode.png) · [Explore projects](assets/screenshots/projects.png) · [Brand guide](assets/brand/BRAND.md)
+
+## Run the demo
+
+The current candidate is local and unsigned. Use `--lang en` with `demo` or `scan` for English. Russian is the default. Switching languages in the report reopens the same data offline and resets filters. The proposed AGENTS.md text remains in Russian. [Website build guide](docs/PAGES.md). The demo uses synthetic data and works without a Codex account.
+
+**Windows x64.** [First run and SHA-256 verification](START-HERE.en.md). Verify the ZIP against the external SHA-256 file from a trusted source. Extract the entire archive, keep `_internal` beside the executable and open `demo-en.html` in Edge. Before starting the EXE, run `./CHECK-RUNTIME.ps1` in 64-bit PowerShell. Requires [Microsoft Visual C++ Redistributable v14 x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170) version 14.44.35211.0 or later. If missing or outdated, install or repair the x64 package from Microsoft, then repeat the check. The script makes no changes. If scripts are blocked, keep Windows protections enabled and check Installed apps or contact your administrator. The HTML demo needs no runtime.
+
+To generate a fresh example, run these commands from the extracted application folder.
+
+```powershell
+.\ai-black-box.exe doctor --json
+.\ai-black-box.exe demo --lang en --out example.html --open
+```
+
+**From source.** Install uv and Python 3.12 or 3.13. In the source checkout, run the following commands.
+
+```powershell
+uv sync --locked --no-dev
+uv run --locked --no-dev ai-black-box demo --lang en --out example.html --open
+```
+
+The demo contains 1,620 calls and 33,379,519 uncached input tokens. Choose a new output name if the file already exists.
+
+Exit code 3 indicates partial coverage, 4 means there are no readable logs and 5 calls for checking configuration or the output location. Use `scan --lang en --help` for options. English is available for CLI help and private previews with `--lang en`. JSON keys and the exact Russian AGENTS.md block are unchanged.
+
+## Scan local sessions
+
+```powershell
+.\ai-black-box.exe scan --lang en --days 30 --out report.html --open
+```
+
+The CLI checks `sessions` and `archived_sessions` under `--home`, `CODEX_HOME` or `~/.codex`. Use `--input` for a specific directory, JSONL file or JSONL.ZST archive. Detailed usage requires `token_usage_record`. A log with only `token_count` cannot provide individual calls.
+
+For a repeatable window, copy the exact arguments from the coverage section of your personal report. The start is inclusive and the end is exclusive. A day in `--days` is 24 hours.
+
+```powershell
+.\ai-black-box.exe scan --lang en --input D:\Logs --from 2026-01-01T00:00:00Z --to 2026-02-01T00:00:00Z --tz Europe/Moscow --out month.html --json month.json
+```
+
+| Scan exit | Meaning |
+|---|---|
+| 0 | Completed, including a valid empty window |
+| 2 | Invalid arguments |
+| 3 | Partial report saved. Check coverage before drawing conclusions |
+| 4 | No readable sources |
+| 5 | Export failed or destination rejected |
+
+## Read the report
+
+- **Uncached input (U)** equals input minus cached input. It does not tell you how much of a subscription was charged.
+- **Projects** groups calls by Git root or working directory. A conversation can span projects. P00 indicates an unknown directory. Aliases can change between scans. Project comparisons use completed tasks in two full seven-day windows.
+- **Conversations** shows parent and child streams. Use the class filter to investigate peaks after pauses (A), after compaction (B) or other peaks (C). D covers the remaining calls.
+- **Daily chart.** Use arrow keys and Enter to select a day. Hatching marks missing observations. Escape closes dialogs. The table and CSV follow the current filters.
+- **Action Center** shows evidence, limitations and a suggested next step. Review the exact change before applying it. The report does not edit your project.
+
+## Privacy and optional Codex skill
+
+The CLI processes logs locally without telemetry. Even pseudonymous reports include exact times and usage. Keep logs, HTML, CSV, JSON, private maps and screenshots of your own sessions private. `--local-names` adds names to HTML. `--local-map` writes a separate sensitive mapping. `--include-experiments` adds experiment history. `--force` permits replacing existing output files.
+
+To use the optional skill, copy `skills/ai-black-box` to `.agents/skills/ai-black-box` in the intended project. Check for an existing installation first. Put the CLI on PATH and start a new Codex chat. The compact result becomes visible to Codex. Try `$ai-black-box Diagnose this project without editing files.`
+
+From a project directory with the CLI on PATH, start with a read-only check.
+
+```powershell
+ai-black-box diagnose --project . --json
+```
+
+For an applicable rule, use `ai-black-box action preview trim-output --project . --local-preview --lang en`. Only an approved preview should be applied. An experiment compares two fixed 168-hour windows. Run `ai-black-box experiment list --project . --json` to find the ID and `ai-black-box experiment check E_ID --project . --json` to check it. Replace E_ID with your ID. There is no background monitor. Check task quality and cohort size before interpreting changes. Use `experiment revert` only for an explicitly requested rollback.
+
+## Project information
+
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Release checks](docs/versions/v0.1.0-rc.8.md)
+
+AI Black Box is licensed under [Apache 2.0](LICENSE). [Third-party terms](NOTICE.md) apply to the corresponding components. Use synthetic examples when reporting problems.

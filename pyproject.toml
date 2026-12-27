@@ -1,0 +1,39 @@
+[project]
+name = "ai-black-box"
+version = "0.1.0rc8"
+description = "Local diagnostics for Codex session logs"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE.md"]
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "filelock>=4.7.0",
+    "orjson>=3.13.0",
+    "platformdirs>=4.16.0",
+    "tzdata>=2026.6",
+    "tzlocal>=5.4.5",
+    "zstandard>=0.26.0",
+]
+
+[project.scripts]
+ai-black-box = "ai_black_box.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.179.0",
+    "playwright>=1.66.1",
+    "psutil>=7.2.2",
+    "pyinstaller>=6.22.3",
+    "pytest>=8,<10",
+    "ruff>=0.11,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I", "UP", "B"]

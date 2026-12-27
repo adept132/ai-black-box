@@ -1,0 +1,356 @@
+"""Private ledger. Only report() returns exportable fields."""
+
+from collections import defaultdict
+
+from . import projects
+from .detectors import classify, comparisons
+from .scanner import ERRORS, instant, scan
+
+
+def text(v):
+    return v if isinstance(v, str) and v else None
+
+
+def obj(v):
+    return v if isinstance(v, dict) else {}
+
+
+def result_size(out):
+    parts = out if isinstance(out, list) else [out]
+    image = any(
+        obj(p).get("type") in ("input_image", "image", "output_image", "image_url")
+        for p in parts
+    )
+    s = "\n".join(
+        t for p in parts if (t := text(p) or text(obj(p).get("text"))) is not None
+    )
+    if "Output:" in s[:280]:
+        s = s.split("Output:", 1)[1].lstrip()
+    return len(s), image
+
+
+def counts(u):
+    values = [
+        u.get(k) for k in ("input_tokens", "cached_input_tokens", "output_tokens")
+    ]
+    values.append(u.get("reasoning_output_tokens", 0))
+    if any(type(x) is not int or x < 0 for x in values):
+        return None
+    i, k, o, r = values
+    return (i, k, o, r) if k <= i and r <= o else None
+
+
+def reset(s):
+    s.update(chars=0, image=False, compact=False)
+
+
+class Ledger:
+    def __init__(self, paths, start, end, zone, progress=False):
+        self.start, self.end, self.zone = start, end, str(zone)
+        self.parents = {}
+        self.cwd = {}
+        self.done = {}
+        self.started = {}
+        self.ambiguous = set()
+        self.records = {}
+        self.banned = set()
+        self.c, self.code = scan(paths, start, end, self.consume, progress)
+        self.forest()
+        self.rows = defaultdict(list)
+        for rid, rec in self.records.items():
+            if rid not in self.banned and start <= rec["time"] < end:
+                self.rows[rec["owner"]].append(rec)
+        for rows in self.rows.values():
+            rows.sort(key=lambda r: (r["time"], r["line"], r["id"]))
+            for pos, rec in enumerate(rows):
+                rec["position"] = pos
+        projects.assign(self)
+        self.c.update(
+            active_threads=len(self.rows),
+            empty_threads=len(self.parents) - len(self.rows),
+        )
+        if self.c["cycles"] or self.c["orphans"] or self.c["out_of_order"]:
+            self.code = self.code or 3
+
+    def consume(self, s, e, line, c):
+        if e is None:
+            s["broken"] = True
+            s["context_cwd"] = ""
+            reset(s)
+            return
+        p = e.get("payload", {})
+        kind = e.get("type")
+        owner = s.get("owner")
+        if kind == "session_meta" and not owner and (owner := text(p.get("id"))):
+            s["owner"] = owner
+            spawn = obj(obj(obj(p.get("source")).get("subagent")).get("thread_spawn"))
+            parent = text(p.get("parent_thread_id")) or text(
+                spawn.get("parent_thread_id")
+            )
+            if self.parents.get(owner, parent) != parent or self.cwd.get(
+                owner, text(p.get("cwd"))
+            ) != text(p.get("cwd")):
+                self.ambiguous.add(owner)
+                c["conflicts"] += 1
+            self.parents.setdefault(owner, parent)
+            self.cwd.setdefault(owner, text(p.get("cwd")))
+            reset(s)
+        elif kind == "turn_context":
+            s["model"] = text(p.get("model"))
+            s["context_turn"] = text(p.get("turn_id"))
+            s["context_cwd"] = (text(p.get("cwd")) or "") if "cwd" in p else None
+            s["pending_context"] = True
+        elif kind == "event_msg":
+            if p.get("type") == "task_started":
+                reset(s)
+                if not s.get("pending_context") or s.get("context_turn") not in (
+                    None,
+                    text(p.get("turn_id")),
+                ):
+                    s["context_cwd"] = None
+                s.update(turn=text(p.get("turn_id")), task=text(p.get("root_turn_id")))
+                task = s["task"] or s["turn"]
+                if task and owner:
+                    try:
+                        self.started[owner, task] = instant(e.get("timestamp"))
+                    except (ValueError, OSError, OverflowError):
+                        c["missing_fields"] += 1
+            elif p.get("type") == "task_complete" and owner:
+                turn = (
+                    text(p.get("root_turn_id"))
+                    or text(p.get("turn_id"))
+                    or s.get("turn")
+                )
+                try:
+                    self.done[owner, turn] = instant(e.get("timestamp"))
+                except (ValueError, OSError, OverflowError):
+                    c["missing_fields"] += 1
+            elif p.get("type") == "token_count":
+                control = counts(obj(obj(p.get("info")).get("last_token_usage")))
+                if control and control != s.get("last"):
+                    c["control_difference"] += 1
+        elif kind == "compacted":
+            s["compact"] = True
+        elif kind == "response_item" and p.get("type") in (
+            "function_call_output",
+            "custom_tool_call_output",
+        ):
+            n, img = result_size(p.get("output"))
+            s.update(chars=s.get("chars", 0) + n, image=s.get("image", False) or img)
+        elif kind == "token_usage_record":
+            t = instant(e["timestamp"])
+            bucket = (
+                "rejected_inside" if self.start <= t < self.end else "rejected_outside"
+            )
+            if not owner:
+                c[bucket] += 1
+                c["unknown_owner"] += 1
+                return
+            if not text(p.get("thread_id")):
+                c[bucket] += 1
+                c["missing_fields"] += 1
+                s["broken"] = True
+                return
+            if p["thread_id"] != owner:
+                c["inherited"] += 1
+                return
+            rid = text(p.get("response_id"))
+            usage = counts(obj(p.get("usage")))
+            if not rid or not usage:
+                c[bucket] += 1
+                c["invalid_usage" if rid else "missing_fields"] += 1
+                s["broken"] = True
+                reset(s)
+                return
+            if rid in self.records:
+                prev = self.records[rid]
+                if (owner, usage) != (prev["owner"], prev["usage"]):
+                    c["conflicts"] += int(rid not in self.banned)
+                    self.banned.add(rid)
+                    s["broken"] = True
+                else:
+                    c["duplicate"] += 1
+                return
+            turn = text(p.get("turn_id")) or s.get("turn")
+            task = text(p.get("root_turn_id")) or (
+                s.get("task") if s.get("turn") == turn else None
+            )
+            if not task and not self.parents[owner]:
+                task = turn
+            same = not s.get("turn") or s["turn"] == turn
+            broken = s.get("broken", False) or t < s.get("time", t)
+            if t < s.get("time", t):
+                c["out_of_order"] += 1
+            context = s.get("context_cwd")
+            if s.get("context_turn") not in (None, turn) or (
+                not same and not s.get("pending_context")
+            ):
+                context = None
+                s["context_cwd"] = None
+            s["pending_context"] = False
+            self.records[rid] = dict(
+                cwd=context if context is not None else self.cwd[owner],
+                origin="turn" if context is not None else "session",
+                owner=owner,
+                id=rid,
+                time=t,
+                line=line,
+                usage=usage,
+                turn=turn,
+                task=task,
+                model=s.get("model"),
+                broken=broken,
+                compact=same and s["compact"],
+                chars=s["chars"] if same else 0,
+                image=same and s["image"],
+            )
+            s.update(last=usage, time=t, broken=False, turn=turn, task=task)
+            reset(s)
+
+    def forest(self):
+        self.root = {}
+        self.orphans = set()
+        for node in sorted(self.parents):
+            trail = {}
+            while node not in self.root:
+                if node in trail:
+                    node = min(list(trail)[trail[node] :])
+                    self.parents[node] = None
+                    self.c["cycles"] += 1
+                    break
+                trail[node] = len(trail)
+                parent = self.parents[node]
+                if not parent:
+                    break
+                if parent not in self.parents:
+                    self.orphans.add(node)
+                    self.parents[node] = None
+                    self.c["orphans"] += 1
+                    break
+                node = parent
+            for x in trail:
+                self.root[x] = self.root.get(node, node)
+            self.root.setdefault(node, node)
+
+    def scope(self, project):
+        return {
+            node: selected
+            for node, items in self.rows.items()
+            if (selected := [r for r in items if r["project"] == project])
+        }
+
+    def report(self, scope=None, config=None):
+        rows = (
+            scope
+            if isinstance(scope, dict)
+            else {k: v for k, v in self.rows.items() if scope is None or k in scope}
+        )
+        self.project_aliases = projects.aliases(rows)
+        nodes = sorted(rows)
+        own = {x: sum(r["usage"][0] - r["usage"][1] for r in rows[x]) for x in nodes}
+        sums = defaultdict(int)
+        for x in nodes:
+            cur = x
+            while cur:
+                sums[cur] += own[x]
+                cur = self.parents[cur]
+        roots = sorted({self.root[x] for x in nodes}, key=lambda x: (-sums[x], x))
+        groups = {x: f"G{i:02}" for i, x in enumerate(roots, 1)}
+        logs = {x: f"L{i:03}" for i, x in enumerate(sorted(sums), 1)}
+        self.aliases = logs
+        tree = [
+            dict(
+                log_alias=logs[x],
+                parent=logs.get(self.parents[x]),
+                group_alias=groups[self.root[x]],
+                own=own.get(x, 0),
+                children=sums[x] - own.get(x, 0),
+                orphan=x in self.orphans,
+            )
+            for x in logs
+        ]
+        tasks = {}
+        models = {}
+        calls = []
+        for node in nodes:
+            prev = None
+            for index, r in enumerate(rows[node], 1):
+                i, k, o, b = r["usage"]
+                task = (
+                    tasks.setdefault((self.root[node], r["task"]), f"T{len(tasks) + 1}")
+                    if r["task"]
+                    else None
+                )
+                m = r["model"]
+                model = models.setdefault(m, f"M{len(models) + 1}") if m else "unknown"
+                linked = (
+                    prev
+                    and not r["broken"]
+                    and not prev["broken"]
+                    and r["project"] == prev["project"]
+                    and r["position"] == prev["position"] + 1
+                )
+                gap = r["time"] - prev["time"] if linked else None
+                new = (
+                    prev["turn"] != r["turn"]
+                    if linked and prev["turn"] and r["turn"]
+                    else None
+                )
+                call = dict(
+                    project_alias=self.project_aliases[r["project"]],
+                    project_source=r["origin"] if r["project"] else "unknown",
+                    log_alias=logs[node],
+                    group_alias=groups[self.root[node]],
+                    call_index=index,
+                    task_alias=task,
+                    timestamp_ms=r["time"],
+                    model=model,
+                    input=i,
+                    cached=k,
+                    uncached=i - k,
+                    output=o,
+                    reasoning=b,
+                    gap_ms=gap,
+                    new_turn=new,
+                    compacted=r["compact"] and not r["broken"],
+                    tool_chars=r["chars"],
+                    has_image=r["image"],
+                    child=bool(self.parents[node]),
+                )
+                classify(call)
+                calls.append(call)
+                prev = r
+        self.tasks = tasks
+        totals = {
+            key: sum(row[key] for row in calls)
+            for key in ("input", "cached", "uncached", "output", "reasoning")
+        }
+        totals.update(
+            calls=len(calls),
+            root_turns=len(tasks),
+            child_uncached=sum(x["uncached"] for x in calls if x["child"]),
+        )
+        if max(totals.values()) > 2**53 - 1:
+            raise OverflowError
+        comparison = comparisons(calls, self.start, self.end, self.zone)
+        # Errors without a reliable time (including conflicting IDs) remain global.
+        outside = self.c["unsupported_outside"] + self.c["rejected_outside"]
+        return dict(
+            schema_version=2,
+            projects=projects.summarize(
+                self, calls, comparison["bounds"], config or {}
+            ),
+            rules_version=1,
+            tool_version=1,
+            period=[self.start, self.end],
+            timezone=self.zone,
+            coverage=self.c,
+            totals=totals,
+            groups=tree,
+            calls=calls,
+            comparisons=comparison,
+            warnings=["partial"] if self.code else [],
+            archive_only=bool(outside)
+            and sum(self.c[k] for k in ERRORS + ["cycles", "orphans", "out_of_order"])
+            == outside,
+        )

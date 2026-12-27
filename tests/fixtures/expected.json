@@ -1,0 +1,44 @@
+{
+  "interval_utc": [
+    "2026-01-01T00:00:00Z",
+    "2026-01-01T01:00:00Z"
+  ],
+  "calls": 7,
+  "input": 594000,
+  "cached": 277999,
+  "uncached": 316001,
+  "output": 650,
+  "reasoning_subset": 70,
+  "root_turns": 2,
+  "child_uncached": 1000,
+  "classes": {
+    "A": [
+      1,
+      90001
+    ],
+    "B": [
+      1,
+      50000
+    ],
+    "C": [
+      2,
+      171000
+    ],
+    "D": [
+      3,
+      5000
+    ]
+  },
+  "quick_zero": [
+    "r3"
+  ],
+  "large_tool": [
+    "r5"
+  ],
+  "excluded": {
+    "foreign": 1,
+    "duplicate": 1,
+    "invalid_usage": 1,
+    "malformed_line": 1
+  }
+}

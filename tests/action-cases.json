@@ -1,0 +1,107 @@
+[
+  {
+    "case": "early",
+    "elapsed_days": 3,
+    "action": "trim-output",
+    "before": {
+      "tasks": 10,
+      "large": 20,
+      "eligible": 100
+    },
+    "after": {
+      "tasks": 10,
+      "large": 12,
+      "eligible": 120
+    },
+    "quality": "unknown",
+    "expected": {
+      "status": "observing",
+      "delta_pp": -10,
+      "relative_pct": -50
+    }
+  },
+  {
+    "case": "small",
+    "elapsed_days": 7,
+    "action": "trim-output",
+    "before": {
+      "tasks": 10,
+      "large": 20,
+      "eligible": 100
+    },
+    "after": {
+      "tasks": 9,
+      "large": 12,
+      "eligible": 120
+    },
+    "quality": "same",
+    "expected": {
+      "status": "insufficient",
+      "delta_pp": -10,
+      "relative_pct": -50
+    }
+  },
+  {
+    "case": "complete",
+    "elapsed_days": 7,
+    "action": "trim-output",
+    "before": {
+      "tasks": 10,
+      "large": 20,
+      "eligible": 100
+    },
+    "after": {
+      "tasks": 10,
+      "large": 12,
+      "eligible": 120
+    },
+    "quality": "same",
+    "expected": {
+      "status": "decreased",
+      "delta_pp": -10,
+      "relative_pct": -50
+    }
+  },
+  {
+    "case": "zero",
+    "elapsed_days": 7,
+    "action": "trim-output",
+    "before": {
+      "tasks": 10,
+      "large": 0,
+      "eligible": 100
+    },
+    "after": {
+      "tasks": 10,
+      "large": 12,
+      "eligible": 120
+    },
+    "quality": "same",
+    "expected": {
+      "status": "increased",
+      "delta_pp": 10,
+      "relative_pct": null
+    }
+  },
+  {
+    "case": "quality",
+    "elapsed_days": 7,
+    "action": "trim-output",
+    "before": {
+      "tasks": 10,
+      "large": 20,
+      "eligible": 100
+    },
+    "after": {
+      "tasks": 10,
+      "large": 12,
+      "eligible": 120
+    },
+    "quality": "worse",
+    "expected": {
+      "status": "quality_warning",
+      "delta_pp": -10,
+      "relative_pct": -50
+    }
+  }
+]
