@@ -206,3 +206,19 @@ def test_symlink_instructions(sandbox):
         raise
     assert cli("action", "preview", "trim-output")["status"] == "conflict"
     assert external.read_bytes() == b"keep original"
+
+
+def test_short_windows_project_path(sandbox):
+    import os
+
+    from ai_black_box.projects import directory
+
+    project, _ = sandbox
+    assert directory(str(project)) == project.resolve()
+    if os.name == "nt":
+        import ctypes
+
+        buf = ctypes.create_unicode_buffer(32768)
+        length = ctypes.windll.kernel32.GetShortPathNameW(str(project), buf, len(buf))
+        if 0 < length < len(buf):
+            assert directory(buf.value) == project.resolve()

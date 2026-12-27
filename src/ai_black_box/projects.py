@@ -45,8 +45,9 @@ def directory(raw):
         for part in [p, *p.parents]:
             git = part / ".git"
             if not linked(git) and git.exists():
-                return part
-        return p
+                # Match actions.location even when Windows gives TEMP an 8.3 alias.
+                return part.resolve(strict=True)
+        return p.resolve(strict=True)
     except (OSError, ValueError, RuntimeError):
         return None
 

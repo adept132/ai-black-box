@@ -13,11 +13,18 @@ def run_cli(*args, **kwargs):
     return subprocess.run(
         [sys.executable, "-m", "ai_black_box", *args],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         timeout=10,
         check=False,
         **kwargs,
     )
+
+
+def test_redirected_russian_with_legacy_codepage():
+    result = run_cli(
+        "--lang", "ru", "--help", env={**os.environ, "PYTHONIOENCODING": "cp1252"}
+    )
+    assert result.returncode == 0 and "Параметры" in result.stdout
 
 
 def test_version():

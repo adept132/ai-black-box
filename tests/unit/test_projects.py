@@ -20,7 +20,7 @@ DAY = 86400000
 @pytest.fixture
 def workspace():
     with TemporaryDirectory() as tmp:
-        base = Path(tmp)
+        base = Path(tmp).resolve()
         for name in ("PRIVATE_Alpha", "PRIVATE_research", "logs"):
             (base / name).mkdir()
         a = base / "PRIVATE_Alpha"

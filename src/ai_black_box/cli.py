@@ -239,6 +239,14 @@ def destinations(args, paths):
     return [validate_output(name, protected, args.force) for name in names]
 
 
+def entrypoint():
+    # Windows pipes may use a legacy code page without Cyrillic support.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and not stream.isatty():
+            stream.reconfigure(encoding="utf-8")
+    return main()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     # Select the language before argparse handles --help or invalid arguments.
     tokens = list(sys.argv[1:] if argv is None else argv)
