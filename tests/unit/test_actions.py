@@ -65,7 +65,16 @@ def test_lifecycle(sandbox):
         eid = cli("action", "apply", key)["data"]["experiment_id"]
     assert path.read_bytes().count(eid.encode()) == 2
     assert len(cli("experiment", "list")["data"]["experiments"]) == 1
-    assert cli("experiment", "check", eid)["status"] == "observing"
+    interim = cli("experiment", "check", eid)
+    assert interim["status"] == "observing"
+    assert "early" in interim["data"]["reasons"] and interim["data"]["delta"] is None
+    assert "baseline_profile" not in interim["data"]
+    stored = actions.read(actions.storage(project), eid, "E")
+    assert (
+        stored["status"] == "active"
+        and "checked" in stored
+        and "observed_profile" in stored
+    )
     path.write_bytes(path.read_bytes() + b"after")
     assert cli("experiment", "revert", eid)["status"] == "cancelled"
     assert path.read_bytes() == b"otherafter"

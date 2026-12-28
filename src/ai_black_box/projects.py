@@ -281,27 +281,38 @@ def _calendar_entry(item, alias, now):
             row["cancelled"] = stop
         return row
     if state == "active":
+        checked = item.get("checked")
+        if type(checked) is int and start <= checked < due and checked <= now:
+            row["checked"] = checked
+            row["progress"] = _sample_size(item.get("after", {}))
         return row
 
     quality = item.get("quality")
     if quality not in ("better", "worse", "same", "unknown"):
         quality = "unknown"
-    row.update(quality=quality, status="insufficient", delta=None)
+    row.update(
+        quality=quality, status="insufficient", delta=None, reasons=["missing_metric"]
+    )
     samples = [item.get(k, {}) for k in ("before", "after")]
     row["samples"] = [_sample_size(x) for x in samples]
     checked = item.get("checked", due)
     if now < due or type(checked) is not int or not due <= checked <= now:
         row["status"] = "observing"
         return row
+    if any(v["tasks"] is None for v in row["samples"]):
+        row["reasons"] = ["few_tasks"]
+        return row
+    if any(v["partial"] for v in row["samples"]):
+        row["reasons"] = ["partial"]
+        return row
     required = {
         "trim-output": ("eligible", "large"),
         "checkpoints": ("compactions",),
     }.get(action, ("median_u",))
-    for sample, size in zip(samples, row["samples"], strict=True):
+    for sample in samples:
         coverage = sample.get("coverage")
         if (
-            size["tasks"] is None
-            or sample.get("partial") is not False
+            sample.get("partial") is not False
             or type(coverage) not in (int, float)
             or not 0 <= coverage <= 1
         ):
@@ -314,8 +325,26 @@ def _calendar_entry(item, alias, now):
                 return row
         if action == "trim-output" and sample["large"] > sample["eligible"]:
             return row
-    result = compare(action, *samples, now - start, quality)
-    if result["status"] == "insufficient" or item.get("outcome") not in (
+    profiles = (item.get("baseline_profile"), item.get("observed_profile"))
+    legacy = all(p is None for p in profiles)
+    result = compare(
+        action, *samples, now - start, quality, profiles=None if legacy else profiles
+    )
+    row["legacy"] = legacy
+    row["reasons"] = result["reasons"]
+    for k in ("models_pp", "sizes_pp"):
+        if k in result:
+            row[k] = result[k]
+    for sample, size in zip(samples, row["samples"], strict=True):
+        for field in ("median_u", "median_output", "child_share", "excluded_tasks"):
+            number = sample.get(field)
+            maximum = 1 if field == "child_share" else 2**53 - 1
+            if type(number) in (int, float) and 0 <= number <= maximum:
+                size[field] = number
+    if result["status"] in ("insufficient", "incomparable"):
+        row["status"] = result["status"]
+        return row
+    if item.get("outcome") not in (
         "increased",
         "decreased",
         "unchanged",
@@ -326,6 +355,7 @@ def _calendar_entry(item, alias, now):
     row["status"] = result["status"]
     if row["status"] != "quality_warning":
         row["delta"] = result["delta"]
+        row["relative_pct"] = result["relative_pct"]
     return row
 
 

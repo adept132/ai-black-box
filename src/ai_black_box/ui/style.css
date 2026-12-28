@@ -784,3 +784,4 @@ header a:focus-visible {outline-color: var(--peak)}
 #timeline p, #scenarioResult p {margin:6px 0}
 #timeline .experimentFields > div, #scenarioResult {padding:12px;border-radius:8px;background:var(--paper)}
 #scenarioResult {background:var(--canvas);border:1px dashed var(--slate);overflow-wrap:anywhere}
+.checkWarning { color:var(--warning);font-weight:600 }

@@ -945,7 +945,18 @@ def test_calendar_and_scenarios(page, folder, lang, width):
     )
     page.goto(out.as_uri())
     page.click("#calendar summary")
-    assert page.locator("#timeline li").count() == 4
+    assert page.locator("#timeline li").count() == 5
+    assert (
+        "Interim check" if lang == "en" else "Промежуточный замер"
+    ) in page.inner_text("#timeline")
+    page.select_option("#calendarProject", "P03")
+    text = page.inner_text("#timeline")
+    assert ("Not comparable" if lang == "en" else "Несопоставимо") in text
+    assert ("Model mix changed" if lang == "en" else "Изменился состав моделей") in text
+    assert "-4" not in text
+    page.click("#timeline details summary")
+    assert "75" in page.inner_text("#timeline")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.select_option("#calendarProject", "P01")
     assert page.locator("#timeline li").count() == 2
     page.select_option("#calendarState", "finished")

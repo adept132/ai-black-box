@@ -228,7 +228,15 @@ def demo_calendar():
 
     def sample_metrics(u):
         return dict(
-            tasks=16, eligible=40, large=u, median_u=u * 1000, coverage=1, partial=False
+            tasks=16,
+            eligible=40,
+            large=u,
+            median_u=u * 1000,
+            median_output=u * 120,
+            child_share=0.2,
+            excluded_tasks=1,
+            coverage=1,
+            partial=False,
         )
 
     rows = []
@@ -237,6 +245,7 @@ def demo_calendar():
         ("P02", "checkpoints", "cancelled", now - WEEK),
         ("P01", "handoff", "finished", now - 2 * WEEK),
         ("P02", "trim-output", "finished", now - 3 * WEEK),
+        ("P03", "handoff", "finished", now - 2 * WEEK),
     ]:
         item = dict(
             action=action,
@@ -245,8 +254,20 @@ def demo_calendar():
             cancelled=start + WEEK // 2,
             quality="same",
             outcome="decreased",
+            checked=now - 3600000 if state == "active" else start + WEEK,
+            baseline_profile=dict(
+                version=1, models={"a": 60, "b": 20}, sizes=[4, 6, 4, 2]
+            ),
+            observed_profile=dict(
+                version=1, models={"a": 55, "b": 25}, sizes=[4, 5, 5, 2]
+            ),
             before=sample_metrics(12),
-            after=sample_metrics(8),
+            after=sample_metrics(8)
+            if state != "active"
+            else dict(tasks=5, eligible=13, partial=False),
         )
+        if project == "P03":
+            item["observed_profile"]["models"] = {"b": 80}
+            item["outcome"] = "incomparable"
         rows.append(_calendar_entry(item, project, now))
     return calendar_history(rows)

@@ -348,3 +348,87 @@ def test_calendar_measurement_guards():
         after=dict(after, compactions=3),
     )
     assert _calendar_entry(points, "P01", now)["delta"] == 20
+
+
+def test_profiles_are_local_and_scan_aliases_cannot_hide_model_change(workspace):
+    from ai_black_box.experiments import compare
+
+    base, a, _ = workspace
+    journal(base, "one", a, [(str(i), None, 100) for i in range(10)])
+    book = ledger(base)
+
+    def collect(name):
+        for row in book.rows["one"]:
+            row["model"] = name
+        profile = {}
+        result = measure(
+            book,
+            a,
+            START,
+            START + 14 * DAY,
+            profile=profile,
+            experiment_id="experiment",
+        )
+        return result, profile
+
+    before, left = collect("PRIVATE_A")
+    after, right = collect("PRIVATE_B")
+    assert before["models"] == after["models"]
+    check = compare(
+        "handoff", before, after, actions.WEEK, "same", profiles=(left, right)
+    )
+    assert check["reasons"] == ["model_mix"] and check["models_pp"] == 100
+    assert check["status"] == "incomparable" and check["delta"] is None
+    assert "PRIVATE_" not in json.dumps([left, right, check])
+    assert next(iter(left["models"])) not in json.dumps(check)
+
+
+def test_profile_boundaries_and_progress():
+    from ai_black_box.experiments import compare
+    from ai_black_box.projects import _calendar_entry
+
+    profile = dict(version=1, models={"a": 100}, sizes=[12, 0, 0, 0])
+    sample = dict(tasks=12, median_u=100, coverage=1, partial=False)
+
+    def check(other, elapsed=actions.WEEK, **kw):
+        return compare(
+            "handoff",
+            sample,
+            dict(sample, **kw),
+            elapsed,
+            "same",
+            profiles=(profile, other),
+        )
+
+    assert (
+        check(dict(profile, models={"a": 75, "b": 25}, sizes=[9, 3, 0, 0]))["status"]
+        == "unchanged"
+    )
+    assert check(dict(profile, models={"a": 74, "b": 26}))["reasons"] == ["model_mix"]
+    assert check(dict(profile, sizes=[8, 4, 0, 0]))["reasons"] == ["task_mix"]
+    assert check(dict(profile, models={"a": 89, "unknown": 11}))["reasons"] == [
+        "unknown_models"
+    ]
+    assert check(dict(profile, sizes=[24, 0, 0, 0]), tasks=24)["status"] == "unchanged"
+    assert check(dict(profile, sizes=[25, 0, 0, 0]), tasks=25)["reasons"] == [
+        "intensity"
+    ]
+    assert check(None)["reasons"] == ["profile_missing"]
+    assert check(profile, partial=True)["delta"] is None
+    early = check(profile, actions.WEEK - 1)
+    assert (
+        early["status"] == "observing"
+        and early["remaining_ms"] == 1
+        and early["delta"] is None
+    )
+    item = dict(
+        action="handoff",
+        status="active",
+        start=START,
+        checked=START + DAY,
+        after=dict(sample, private="SECRET"),
+        observed_profile=profile,
+    )
+    row = _calendar_entry(item, "P01", START + 2 * DAY)
+    assert row["progress"]["tasks"] == 12 and "delta" not in row
+    assert "SECRET" not in json.dumps(row) and "models" not in json.dumps(row)

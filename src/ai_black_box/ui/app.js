@@ -1519,6 +1519,14 @@ function setupCalendar() {
       if (x.state === "active" || x.due > D.generated_ms || x.status === "observing") {
         element(card, "p", (x.due > D.generated_ms ? tr("Проверить после") : tr("Пора проверить")) +
           " " + df.format(x.due));
+        if (x.progress) {
+          element(card, "p", tr("Промежуточный замер") + " · " + df.format(x.checked) +
+            " · " + tr("Задачи") + " " + n(x.progress.tasks) +
+            (x.action === "trim-output" ? " · " + tr("Переходы") + " " + n(x.progress.eligible) : "") +
+            (x.progress.partial ? " · " + tr("Неполное покрытие") : ""));
+        }
+        if (x.due > D.generated_ms)
+          element(card, "p", tr("До проверки, ч") + " · " + n(Math.ceil((x.due-D.generated_ms)/3600000)));
         if (x.due <= D.generated_ms && !D.demo)
           element(card, "code", "ai-black-box experiment check E_ID --project . --json");
         continue;
@@ -1528,8 +1536,35 @@ function setupCalendar() {
       const counts = key => n(before[key]) + " / " + n(after[key]);
       element(card, "p", tr("Задач до / после") + " · " + counts("tasks") +
         (trim ? " · " + tr("Переходов до / после") + " · " + counts("eligible") : ""));
+      if (x.legacy) element(card,"p",tr("Архивный замер. Сопоставимость моделей и состава задач не проверялась."));
+      const reasons = {
+        partial:tr("Неполное покрытие"), few_tasks:tr("Меньше 10 завершённых задач"),
+        few_transitions:tr("Меньше 10 подходящих переходов"), missing_metric:tr("Нет основной метрики"),
+        coverage_gap:tr("Покрытие различается более чем на 10 п. п."),
+        model_mix:tr("Изменился состав моделей"), unknown_models:tr("Неизвестна модель более чем у 10% вызовов"),
+        task_mix:tr("Изменился состав задач по числу вызовов"),
+        intensity:tr("Число задач различается более чем вдвое"),
+        profile_missing:tr("Для сравнения нужна новая база"),
+        quality_worse:tr("Качество хуже"),
+      };
+      if (x.reasons?.length)
+        element(card,"p",x.reasons.map(k => reasons[k]).join(" · "),"checkWarning");
+      if (x.models_pp != null || x.sizes_pp != null) {
+        const checks=element(card,"details","");
+        element(checks,"summary",tr("Сопоставимость и контрольные показатели"));
+        element(checks,"p",tr("Различие долей, п. п. · модели / группы задач") + " · " +
+          n(x.models_pp) + " / " + n(x.sizes_pp));
+        element(checks,"p",tr("Порог для каждого распределения — 25 п. п. Группы по числу вызовов в задаче — 1, 2–5, 6–20, 21 и более."));
+        for (const [key,title] of [["median_u",tr("Медиана U на задачу")],["median_output",tr("Медиана выхода на задачу")],["excluded_tasks",tr("Исключено задач")]])
+          element(checks,"p",title+" · "+counts(key));
+        element(checks,"p",tr("Доля U субагентов, %") + " · " + x.samples.map(v => v.child_share == null ? "—" : n(100*v.child_share)).join(" / "));
+      }
+      if (x.status === "incomparable") {
+        element(card,"b",tr("Несопоставимо"));
+        continue;
+      }
       if (x.status === "insufficient" || x.baseline == null || x.observed == null) {
-        element(card, "b", x.samples.some(v => v.partial) ? tr("Неполное покрытие") : tr("Недостаточно сопоставимых данных"));
+        element(card, "b", tr("Недостаточно сопоставимых данных"));
         continue;
       }
       const metric = trim ? tr("Доля крупных выводов, %") : x.action === "checkpoints"
@@ -1548,7 +1583,11 @@ function setupCalendar() {
       element(card, "p", tr("Качество") + " · " + quality[x.quality]);
       if (x.delta != null && x.status !== "quality_warning")
         element(card, "p", tr("Изменение") + " · " + (x.delta > 0 ? "+" : "") + n(x.delta) +
-          (trim ? tr(" п. п.") : ""));
+          (trim ? tr(" п. п.") : "") + (x.relative_pct == null ? "" : " (" + n(x.relative_pct) + "%)"));
+      if (x.delta < 0 && before.median_u != null && after.median_u > before.median_u)
+        element(card, "p", tr("Основная метрика снизилась, но медиана U выросла. Проверьте задачи перед решением."), "checkWarning");
+      if (x.quality === "unknown")
+        element(card, "p", tr("Оцените качество при повторной проверке. Изменение метрики не доказывает пользу."));
     }
   }
   project.onchange = state.onchange = display;
@@ -1582,6 +1621,7 @@ function showHistory() {
     quality_warning: tr("Качество хуже"),
     insufficient: tr("Мало данных"),
     observing: tr("Наблюдение"),
+    incomparable: tr("Несопоставимо"),
   };
   const quality = {
     unknown: tr("Нет оценки"),

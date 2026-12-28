@@ -24,7 +24,7 @@ from .analytics import Ledger
 from .projects import SCOPE_VERSION
 
 
-def measure(book, project, start, end):
+def measure(book, project, start, end, *, profile=None, experiment_id=None):
     scope = book.scope(project)
     report = book.report(scope)
     completed = set()
@@ -77,6 +77,23 @@ def measure(book, project, start, end):
     def typical(k):
         return median(sum(x[k] for x in v) for v in tasks) if tasks else None
 
+    if profile is not None:
+        # Model aliases in report() are scoped to one scan. Join back only
+        # inside the private ledger and keep this profile out of CLI/HTML.
+        if not experiment_id:
+            raise ValueError("Missing experiment scope")
+        streams = {book.aliases[node]: items for node, items in scope.items()}
+        models = Counter()
+        for row in rows:
+            model = streams[row["log_alias"]][row["call_index"] - 1]["model"]
+            token = (
+                digest((experiment_id + "\0" + model).encode()) if model else "unknown"
+            )
+            models[token] += 1
+        bins = [0, 0, 0, 0]
+        for task in tasks:
+            bins[sum(len(task) > cut for cut in (1, 5, 20))] += 1
+        profile.update(version=1, models=dict(models), sizes=bins)
     total = sum(x["uncached"] for x in rows)
     return dict(
         tasks=len(tasks),
@@ -105,7 +122,54 @@ def value(a, x):
     return x["median_u"]
 
 
-def compare(action, before, after, elapsed, quality):
+def _distance(a, b):
+    # Total variation in percentage points, rounded only for display.
+    left, right = sum(a.values()), sum(b.values())
+    if not left or not right:
+        return None
+    return (
+        50
+        * sum(
+            abs(a.get(k, 0) * right - b.get(k, 0) * left) for k in a.keys() | b.keys()
+        )
+        / (left * right)
+    )
+
+
+def _profile_checks(samples, profiles):
+    reasons = []
+    shifts = {}
+    sizes, models = [], []
+    for sample, profile in zip(samples, profiles, strict=True):
+        if not isinstance(profile, dict) or profile.get("version") != 1:
+            return ["profile_missing"], {}
+        bins, counts = profile.get("sizes"), profile.get("models")
+        if (
+            not isinstance(bins, list)
+            or len(bins) != 4
+            or not isinstance(counts, dict)
+            or any(
+                type(v) is not int or not 0 <= v <= 2**53 - 1
+                for v in [*bins, *counts.values()]
+            )
+            or sum(bins) != sample["tasks"]
+            or sum(counts.values()) < sample["tasks"]
+        ):
+            return ["profile_missing"], {}
+        sizes.append(dict(enumerate(bins)))
+        models.append(counts)
+    shifts["models_pp"] = _distance(*models)
+    shifts["sizes_pp"] = _distance(*sizes)
+    if any(x.get("unknown", 0) * 10 > sum(x.values()) for x in models):
+        reasons.append("unknown_models")
+    elif (shifts["models_pp"] or 0) > 25:
+        reasons.append("model_mix")
+    if (shifts["sizes_pp"] or 0) > 25:
+        reasons.append("task_mix")
+    return reasons, shifts
+
+
+def compare(action, before, after, elapsed, quality, *, profiles=None):
     a, b = value(action, before), value(action, after)
     delta = b - a if a is not None and b is not None else None
     result = dict(
@@ -120,24 +184,43 @@ def compare(action, before, after, elapsed, quality):
     )
     if action == "trim-output":
         result["delta_pp"] = delta
+    samples = (before, after)
+    reasons = []
     if elapsed < WEEK:
-        status = "observing"
-    elif (
-        delta is None
-        or before.get("partial")
-        or after.get("partial")
-        or any(
-            x["tasks"] < 10 or (action == "trim-output" and x["eligible"] < 10)
-            for x in (before, after)
-        )
-        or abs(before.get("coverage", 1) - after.get("coverage", 1)) > 0.10000001
-    ):
-        status = "insufficient"
-    elif quality == "worse":
-        status = "quality_warning"
-    else:
+        reasons.append("early")
+    if any(x.get("partial") for x in samples):
+        reasons.append("partial")
+    if any(x["tasks"] < 10 for x in samples):
+        reasons.append("few_tasks")
+    if action == "trim-output" and any(x["eligible"] < 10 for x in samples):
+        reasons.append("few_transitions")
+    if delta is None:
+        reasons.append("missing_metric")
+    if abs(before.get("coverage", 1) - after.get("coverage", 1)) > 0.10000001:
+        reasons.append("coverage_gap")
+    status = "observing" if elapsed < WEEK else "insufficient" if reasons else None
+    if elapsed >= WEEK and min(x["tasks"] for x in samples) >= 10:
+        volume = [x["tasks"] for x in samples]
+        differences = []
+        if max(volume) > 2 * min(volume):
+            differences.append("intensity")
+        if profiles is not None:
+            flags, shifts = _profile_checks(samples, profiles)
+            differences.extend(flags)
+            result.update(shifts)
+        if differences and status is None:
+            status = "incomparable"
+        reasons.extend(differences)
+    if quality == "worse":
+        reasons.append("quality_worse")
+        status = status or "quality_warning"
+    if status is None:
         status = "increased" if delta > 0 else "decreased" if delta < 0 else "unchanged"
-    return dict(status=status, **result)
+    if profiles is not None and reasons:
+        for field in ("delta", "relative_pct", "delta_pp"):
+            if field in result:
+                result[field] = None
+    return dict(status=status, reasons=reasons, **result)
 
 
 def summary(e):
@@ -231,25 +314,35 @@ def execute(a, project, paths, now, respond):
             book = Ledger(paths, start - WEEK, end, "UTC")
             if book.code == 4:
                 return respond("unreadable", coverage=book.c, code=4)
-            after = measure(book, project, start, end)
+            current_profile = {}
+            after = measure(
+                book,
+                project,
+                start,
+                end,
+                profile=current_profile,
+                experiment_id=e["id"],
+            )
             quality = (
                 a.quality if a.quality != "unknown" else e.get("quality", "unknown")
             )
-            result = compare(e["action"], e["before"], after, now - start, quality)
-            if result["status"] in ("observing", "insufficient", "quality_warning"):
-                for field in ("delta", "relative_pct", "delta_pp"):
-                    if field in result:
-                        result[field] = None
+            result = compare(
+                e["action"],
+                e["before"],
+                after,
+                now - start,
+                quality,
+                profiles=(e.get("baseline_profile"), current_profile),
+            )
+            e.update(checked=now, after=after, observed_profile=current_profile)
             if now >= start + WEEK:
                 e.update(
                     status="finished",
-                    checked=now,
                     quality=quality,
                     outcome=result["status"],
                     delta=result["delta"],
-                    after=after,
                 )
-                write(folder, e)
+            write(folder, e)
             return respond(
                 result.pop("status"), dict(**summary(e), **result), book.c, book.code
             )
@@ -279,8 +372,19 @@ def execute(a, project, paths, now, respond):
         rows = book.report(book.scope(project))["calls"]
         if book.code == 4 or not applicable(rows, action):
             return respond("not_applicable")
-        baseline = measure(book, project, now - WEEK, now)
-        e = dict(preview, id=eid, status="pending", start=now, rules=1, before=baseline)
+        baseline_profile = {}
+        baseline = measure(
+            book, project, now - WEEK, now, profile=baseline_profile, experiment_id=eid
+        )
+        e = dict(
+            preview,
+            id=eid,
+            status="pending",
+            start=now,
+            rules=1,
+            before=baseline,
+            baseline_profile=baseline_profile,
+        )
         if not e["manual"]:
             target, raw, current = snapshot(project)
             if current != e["original"] or has_override(project, a.project):
