@@ -1780,6 +1780,87 @@ function setupTrends(card, experiment) {
   };
 }
 
+function setupGrowth() {
+  const data = D.context_growth, section = $("growth");
+  if (!data) {
+    section.hidden = true;
+    $("jump").querySelector('a[href="#growth"]').hidden = true;
+    return;
+  }
+  const obs = data.observed;
+  const labels = {
+    user: tr("Сообщения пользователя"), tool: tr("Результаты инструментов"),
+    assistant: tr("Сохранённые ответы ассистента"), instructions: tr("Инструкции"),
+    unknown: tr("Неизвестный источник"),
+  };
+  const excluded = {
+    first: tr("Начало потока"), gap: tr("Разрыв или смена проекта"),
+    order: tr("Неоднозначный порядок"), model: tr("Другая или неизвестная модель"),
+    turn: tr("Граница задачи или хода"), compaction: tr("Сжатие контекста"),
+    image: tr("Изображение без счётчика"),
+  };
+  const reasons = {
+    missing: tr("Нет разметки входа"), invalid: tr("Разметка непригодна"),
+    partial: tr("Размечена часть прироста"),
+  };
+  const box = $("growthBody");
+  element(box,"p",tr("Весь снимок без фильтров") + " · " + tr("Сопоставимые пары") + " " +
+    n(obs.pairs) + " / " + n(all.length) + " · " + tr("С ростом") + " " + n(obs.positive));
+  if (partial) element(box,"p",tr("Неполное покрытие"),"checkWarning");
+  if (obs.pairs) {
+    element(box,"strong",tr("Измеренный рост входа") + " · " + n(obs.growth));
+    element(box,"p",tr("Сумма положительных изменений входа в токенах. Рост U при неизменном входе не увеличивает эту сумму."));
+    element(box,"p",tr("С учётом уменьшений") + " · ΔI " + n(obs.delta_input) +
+      " · ΔC " + n(obs.delta_cached) + " · ΔU " + n(obs.delta_uncached));
+    element(box,"small",tr("I — весь вход, C — кеш, U — вход вне кеша. ΔU = ΔI − ΔC."));
+  } else element(box,"p",tr("Нет сопоставимых пар."));
+  if (obs.growth) {
+    element(box,"p",tr("Рост после вывода инструментов") + " · " + n(obs.with_tool) +
+      ". " + tr("Совпадение по времени не доказывает вклад инструмента."));
+    const signals = element(box,"details","");
+    element(signals,"summary",tr("Какие события предшествовали росту"));
+    element(signals,"p",tr("Здесь весь прирост пары относится к одной группе событий. Это наблюдение, его нельзя прибавлять к оценкам ниже."));
+    for (const [key,value] of Object.entries(data.signals)) {
+      const name = key==="mixed" ? tr("Несколько типов") : key==="none" ? tr("Нет распознанных событий") : labels[key];
+      element(signals,"p",name+" · "+n(value)+" ("+pct(value,obs.growth)+")");
+    }
+    element(box,"h3",tr("Оценка по источникам"));
+    element(box,"small",tr("Оценки зависят от разметки журнала. Ошибки в названиях источников могут остаться незамеченными."));
+    const totals = {...data.estimates,unknown:data.unknown};
+    const legend = element(box,"div","","growthBars");
+    for (const [key,total] of Object.entries(totals)) {
+      const row = element(legend,"div","");
+      const label = labels[key] + " · " + (total || key==="unknown" ?
+        n(total) + " (" + pct(total,obs.growth) + ")" : "—");
+      element(row,"span",label);
+      const meter = element(row,"meter","");
+      meter.max = obs.growth;
+      meter.value = total;
+      meter.setAttribute("aria-label",label);
+      if (key === "unknown") row.className = "unknownGrowth";
+    }
+    element(box,"p",tr("Доли рассчитаны от всего роста. Прочерк означает отсутствие подтверждённых диапазонов токенов. Без разметки источники остаются неизвестными."));
+    for (const [key,value] of Object.entries(data.unknown_reasons))
+      element(box,"p",reasons[key]+" · "+n(value));
+  }
+  if (Object.keys(data.excluded).length) {
+    const details = element(box,"details","");
+    element(details,"summary",tr("Исключённые вызовы")+" · "+n(all.length-obs.pairs));
+    for (const [key,count] of Object.entries(data.excluded))
+      element(details,"p",excluded[key]+" · "+n(count));
+  }
+  if (data.peaks.length) element(box,"h3",tr("Крупнейшие приросты входа"));
+  for (const peak of data.peaks) {
+    const row = logs[peak.stream]?.[peak.index-1];
+    if (!row) continue;
+    const card = element(box,"div","","growthPeak");
+    element(card,"button",peak.stream+" · #"+n(peak.index)+" · ΔI +"+n(peak.growth)).onclick = () => openRow(row);
+    element(card,"p","ΔC "+n(peak.delta_cached)+" · ΔU "+n(peak.delta_uncached));
+    element(card,"small",Object.entries({...peak.estimates,unknown:peak.unknown})
+      .filter(([,value])=>value).map(([k,v])=>labels[k]+" "+n(v)).join(" · "));
+  }
+}
+
 function setupCalendar() {
   const history = D.experiments, info = $("calendarInfo");
   if (!history) {
@@ -2328,6 +2409,7 @@ function setupPeriods() {
   panel.onchange = update;
   panel.ontoggle = () => { if (panel.open) update(); };
 }
+setupGrowth();
 setupCalendar();
 setupEpisodes(D.episode_review);
 setupPreset();

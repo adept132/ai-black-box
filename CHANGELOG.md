@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.6.0 · Рост контекста
+
+Inspect positive input growth, cache changes, preceding events and the five largest increases. Optional input spans provide source estimates. Unexplained growth stays unknown.
+
+В отчёт добавлены рост контекста, оценки источников и неизвестная часть. [Методика и погрешность](docs/versions/v0.6.0.md).
+
 ## 0.5.5 · Навигация и аудит отчёта
 
 Jump to priorities, scenarios and the calendar from the selection menu. Keyboard focus follows new recommendations when the list expands.

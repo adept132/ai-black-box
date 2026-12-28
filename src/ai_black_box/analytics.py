@@ -7,6 +7,7 @@ from collections import defaultdict
 
 from . import projects
 from .detectors import classify, comparisons
+from .growth import Growth, evidence, signal
 from .scanner import ERRORS, instant, scan
 
 
@@ -78,6 +79,8 @@ def _output_key(out, size, key, previous=b""):
 
 def reset(s):
     s.pop("output_key", None)
+    s.pop("signal", None)
+    s.pop("input_image", None)
     s.update(chars=0, image=False, compact=False)
 
 
@@ -103,6 +106,10 @@ class Ledger:
             rows.sort(key=lambda r: (r["time"], r["line"], r["id"]))
             for pos, rec in enumerate(rows):
                 rec["position"] = pos
+                if pos and rec["time"] == rows[pos - 1]["time"]:
+                    rec["ambiguous_time"] = rows[pos - 1]["ambiguous_time"] = True
+                if pos and rec.pop("predecessor", None) != rows[pos - 1]["id"]:
+                    rec["disconnected"] = True
         projects.assign(self)
         self.c.update(
             active_threads=len(self.rows),
@@ -120,6 +127,15 @@ class Ledger:
         p = e.get("payload", {})
         kind = e.get("type")
         if kind == "response_item":
+            source = signal(p)
+            if source:
+                s["signal"] = source if s.get("signal", source) == source else "mixed"
+            if p.get("type") == "message" and isinstance(p.get("content"), list):
+                if any(
+                    obj(part).get("type") in ("image", "input_image", "image_url")
+                    for part in p["content"]
+                ):
+                    s["input_image"] = True
             if p.get("type") in ("function_call_output", "custom_tool_call_output"):
                 n, img = result_size(p.get("output"))
                 if self._episode_key:
@@ -220,6 +236,12 @@ class Ledger:
                     s["broken"] = True
                 else:
                     c["duplicate"] += 1
+                    if "abb_context" in p or "allocation" in prev:
+                        parent = self.records.get(prev.get("source_parent"))
+                        if not parent or evidence(
+                            p.get("abb_context"), parent, usage[0]
+                        ) != prev.get("allocation"):
+                            prev["allocation"] = None
                 return
             turn = text(p.get("turn_id")) or s.get("turn")
             task = text(p.get("root_turn_id")) or (
@@ -238,7 +260,11 @@ class Ledger:
                 context = None
                 s["context_cwd"] = None
             s["pending_context"] = False
+            prior = s.get("previous_record")
+            s["previous_record"] = rid
             self.records[rid] = dict(
+                predecessor=prior,
+                signal=s.get("signal") if same else None,
                 cwd=context if context is not None else self.cwd[owner],
                 origin="turn" if context is not None else "session",
                 owner=owner,
@@ -254,6 +280,15 @@ class Ledger:
                 chars=s["chars"] if same else 0,
                 image=same and s["image"],
             )
+            if s.get("input_image"):
+                self.records[rid]["input_image"] = True
+            if "abb_context" in p:
+                self.records[rid].update(
+                    source_parent=prior,
+                    allocation=evidence(
+                        p["abb_context"], self.records.get(prior), usage[0]
+                    ),
+                )
             if (
                 self._episode_key
                 and same
@@ -340,6 +375,7 @@ class Ledger:
         tasks = {}
         models = {}
         calls = []
+        growth = Growth() if scope is None else None
         for node in nodes:
             prev = None
             for index, r in enumerate(rows[node], 1):
@@ -385,6 +421,8 @@ class Ledger:
                     has_image=r["image"],
                     child=bool(self.parents[node]),
                 )
+                if growth is not None:
+                    growth.add(prev, r, linked, call)
                 classify(call)
                 calls.append(call)
                 prev = r
@@ -405,6 +443,7 @@ class Ledger:
         outside = self.c["unsupported_outside"] + self.c["rejected_outside"]
         return dict(
             schema_version=2,
+            **({"context_growth": growth.result()} if growth is not None else {}),
             projects=projects.summarize(
                 self, calls, comparison["bounds"], config or {}
             ),

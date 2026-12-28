@@ -196,16 +196,40 @@ def sample(*, episodes=False, episode_keys=None):
                                 )
                             if i == 2 and j == 2 and k == 2:
                                 u = 138000
+                            # Keep demo U and total input unchanged. These synthetic
+                            # producer annotations identify spans of the next input.
+                            example = j == 1 and d == 1 and k == 0
+                            size = 138000 + (i - 1) * 300 if example else 138000
+                            extra = {}
+                            if example and i == 1:
+                                put(
+                                    t,
+                                    "response_item",
+                                    type="function_call_output",
+                                    output="demo " * 140,
+                                )
+                                extra["abb_context"] = dict(
+                                    previous_response_id=f"{j}-{task}-0",
+                                    mode="append",
+                                    unit="input_tokens",
+                                    spans=[
+                                        ["assistant", 137700, 137760],
+                                        ["tool", 137760, 137900],
+                                        ["user", 137900, 137950],
+                                        ["instructions", 137950, 137970],
+                                    ],
+                                )
                             put(
                                 t,
                                 "token_usage_record",
+                                **extra,
                                 thread_id=str(j),
                                 response_id=f"{j}-{task}-{i}",
                                 turn_id=task,
                                 root_turn_id=task,
                                 usage=dict(
-                                    input_tokens=138000,
-                                    cached_input_tokens=138000 - u,
+                                    input_tokens=size,
+                                    cached_input_tokens=size - u,
                                     output_tokens=100 + u % 1700,
                                 ),
                             )
