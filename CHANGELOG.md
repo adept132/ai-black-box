@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.6.4 · Рост в выборке
+
+Switch between the full snapshot and filtered pairs. Browse every input increase and compare similar episodes without losing your place.
+
+В разделе «Рост контекста» можно разделить основные вызовы и субагентов, увидеть границы выборки и сравнить похожие эпизоды. [Методика](docs/versions/v0.6.4.md).
+
 ## 0.6.3 · Объём вывода инструментов
 
 Compare growth, uncached input and mixed events across six tool output groups in Context growth. Replay older numeric snapshots offline.

@@ -299,3 +299,76 @@ def test_tool_group_quantiles_and_cache_loss():
         flat=0,
         down=1,
     )
+
+
+@pytest.fixture
+def folder():
+    with TemporaryDirectory() as tmp:
+        yield Path(tmp)
+
+
+def test_window_preserves_original_adjacency(page, folder):
+    report = sample()
+    target = folder / "gaps.html"
+    target.write_text(render(report, True), encoding="utf8")
+    page.goto(target.as_uri())
+    result = page.evaluate("""() => {
+        const stream=Object.values(logs)[0];
+        const [a,b,c]=stream.slice(3,6);
+        const cut=growthWindow([a,c]);
+        const reverse=growthWindow([c,b,a]);
+        return [cut.total.pairs,cut.excluded,reverse.total.pairs,reverse.total.di,c.input-a.input];
+    }""")
+    assert result[:3] == [0, {"turn": 1, "outside": 1}, 2]
+    assert result[3] == result[4]
+
+
+@pytest.mark.parametrize("lang,width", [("ru", 1280), ("en", 360)])
+def test_growth_selection_and_return(page, folder, lang, width):
+    report = sample()
+    rows = report["calls"]
+    # Give the synthetic selection enough increases for multiple pages.
+    for row in rows:
+        if row["pair"] == "eligible":
+            row["input"] += row["call_index"] * 100
+            row["cached"] = row["input"] - row["uncached"]
+    target = folder / "selection.html"
+    target.write_text(render(report, True, lang=lang), encoding="utf8")
+    page.set_viewport_size(dict(width=width, height=820))
+    page.goto(target.as_uri())
+    page.click("#growth > summary")
+    page.select_option("#growthScope", "view")
+    page.select_option("#fproject_alias", "P01")
+    page.select_option("#frole", index=1)
+    page.fill("#d0", page.evaluate("shift(first,1)"))
+    page.locator("#d0").dispatch_event("change")
+    selected = page.evaluate("view.map(x=>[x.log_alias,x.call_index])")
+    keys = {tuple(k) for k in selected}
+    pairs = [
+        (a, b)
+        for a, b in zip(rows, rows[1:], strict=False)
+        if b["pair"] == "eligible"
+        and all((c["log_alias"], c["call_index"]) in keys for c in (a, b))
+    ]
+    assert len(pairs) > 20
+    total = page.evaluate("growthWindow(view).total")
+    assert total["pairs"] == len(pairs)
+    assert total["growth"] == sum(max(0, b["input"] - a["input"]) for a, b in pairs)
+    assert total["u"] == sum(b["uncached"] for _, b in pairs)
+    assert page.locator("#growthBody").is_hidden()
+    page.click(".gainPages > summary")
+    page.locator(".gainPages .line button").last.press("Enter")
+    card = page.locator(".gainCard").first
+    assert card.locator(":scope > button").evaluate("b=>b===document.activeElement")
+    card.locator("summary").press("Enter")
+    match = card.locator("details button").first
+    match.press("Enter")
+    page.keyboard.press("Escape")
+    assert match.evaluate("b=>b===document.activeElement")
+    assert page.locator(".gainPages [role=status]").inner_text().startswith("11")
+    assert page.evaluate("view.map(x=>[x.log_alias,x.call_index])") == selected
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if lang == "en":
+        assert not any("А" <= c <= "я" for c in page.inner_text("#growthWindow"))
+    page.select_option("#growthScope", "all")
+    assert page.locator("#growthBody").is_visible()

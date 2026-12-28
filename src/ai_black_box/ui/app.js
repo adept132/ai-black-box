@@ -664,8 +664,10 @@ function draw() {
               : tr("Есть пропуски при чтении. Проверьте диагностику покрытия и повторите сканирование."))
           : tr("Нет событий с расходом в этом периоде. Попробуйте другой период сканирования.");
     view = [];
+    refreshGrowth();
     return;
   }
+  refreshGrowth();
   updateProject();
   $("classes").innerHTML = cats
     .map(
@@ -1914,6 +1916,157 @@ function toolDiagnostics(box, groups, obs) {
   }
 }
 
+// The table can be sorted or filtered. Only original stream neighbours form pairs.
+function growthWindow(rows) {
+  const included = rows === all ? null : new Set(rows);
+  const totals = () => ({calls:0,pairs:0,positive:0,growth:0,u:0,di:0,dc:0,du:0});
+  const byRole = roles.map(totals), total = totals(), excluded = {}, gains = [];
+  for (const x of rows) {
+    const role = byRole[Number(x.child)];
+    role.calls++;
+    total.calls++;
+    const before = logs[x.log_alias][x.call_index-2];
+    const reason = x.pair !== "eligible" ? x.pair :
+      !before || (included && !included.has(before)) ? "outside" : null;
+    if (reason) {
+      excluded[reason] = (excluded[reason] || 0) + 1;
+      continue;
+    }
+    const di = x.input-before.input, dc = x.cached-before.cached;
+    for (const item of [total,role]) {
+      item.pairs++;
+      item.di += di;
+      item.dc += dc;
+      item.du += di-dc;
+      item.u += x.uncached;
+      if (di > 0) {
+        item.positive++;
+        item.growth += di;
+      }
+    }
+    if (di > 0) gains.push({x,before,di});
+  }
+  gains.sort((a,b) => b.di-a.di || a.x.timestamp_ms-b.x.timestamp_ms ||
+    a.x.log_alias.localeCompare(b.x.log_alias) || a.x.call_index-b.x.call_index);
+  return {total,byRole,excluded,gains};
+}
+
+function similarGains(gains, target) {
+  if (target.x.project_alias === "P00") return [];
+  const nearest = [];
+  for (const item of gains) {
+    const a = item.x, b = target.x;
+    if (item === target || a.project_alias !== b.project_alias || a.role !== b.role ||
+        a.model !== b.model) continue;
+    const distance = Math.abs(item.before.input-target.before.input);
+    let i = 0;
+    while (i < nearest.length && nearest[i].distance <= distance) i++;
+    if (i < 3) {
+      nearest.splice(i,0,{item,distance});
+      if (nearest.length > 3) nearest.pop();
+    }
+  }
+  return nearest.map(entry => entry.item);
+}
+
+function gainButton(box, {x,before,di}) {
+  const button = element(box,"button",x.day+" · "+x.project_alias+" · "+x.role+" · "+
+    x.log_alias+" #"+n(x.call_index)+" · ΔI +"+n(di),"gainCall");
+  button.onclick = () => openRow(x);
+  element(box,"small","I "+n(before.input)+" → "+n(x.input)+" · ΔC "+n(x.cached-before.cached)+
+    " · U "+n(x.uncached)+" · ΔU "+n(x.uncached-before.uncached));
+}
+
+function gainPages(box, gains) {
+  const panel = element(box,"details","","gainPages");
+  element(panel,"summary",tr("Все приросты входа")+" · "+n(gains.length));
+  const toolbar = element(panel,"div","","line");
+  const back = element(toolbar,"button",tr("Назад"));
+  const status = element(toolbar,"span","");
+  status.setAttribute("role","status");
+  const next = element(toolbar,"button",tr("Далее"));
+  const list = element(panel,"div","","gainList");
+  const size = 10;
+  function move(offset, focus) {
+    list.replaceChildren();
+    const end = Math.min(offset+size,gains.length);
+    back.disabled = !offset;
+    next.disabled = end === gains.length;
+    back.onclick = () => move(offset-size,true);
+    next.onclick = () => move(offset+size,true);
+    status.textContent = n(offset+1)+"–"+n(end)+" / "+n(gains.length);
+    for (const item of gains.slice(offset,end)) {
+      const card = element(list,"div","","gainCard");
+      gainButton(card,item);
+      const compare = element(card,"details","");
+      element(compare,"summary",tr("Сравнить похожие эпизоды"));
+      compare.ontoggle = () => {
+        if (!compare.open) return;
+        compare.ontoggle = null;
+        element(compare,"p",tr("До трёх других приростов в этом обзоре с теми же проектом, ролью и моделью. Ближайшие по размеру входа до прироста."));
+        const matches = similarGains(gains,item);
+        if (!matches.length) element(compare,"p",tr("Нет похожих эпизодов."));
+        for (const match of matches) gainButton(compare,match);
+      };
+    }
+    if (focus) list.querySelector("button").focus();
+  }
+  move(0,false);
+}
+
+let refreshGrowth = () => {};
+function setupGrowthWindow(section) {
+  if (!D.pair_keys) return;
+  const controls = element(section,"div","","line");
+  const label = element(controls,"label",tr("Анализ роста"));
+  const scope = element(label,"select","");
+  scope.id = "growthScope";
+  scope.add(new Option(tr("Весь снимок"),"all"));
+  scope.add(new Option(tr("Текущая выборка"),"view"));
+  const summary = element(section,"div","");
+  summary.id = "growthWindow";
+  section.insertBefore(controls,$("growthBody"));
+  section.insertBefore(summary,$("growthBody"));
+  let dirty = true;
+  function update() {
+    if (!section.open || !dirty) return;
+    dirty = false;
+    const filtered = scope.value === "view";
+    $("growthBody").hidden = filtered;
+    const rows = filtered ? view : all;
+    const {total,byRole,excluded,gains} = growthWindow(rows);
+    summary.replaceChildren();
+    if (filtered) {
+      element(summary,"p",$("activeScope").textContent || $("selection").textContent);
+      if (partial) element(summary,"p",tr("Неполное покрытие"),"checkWarning");
+    }
+    element(summary,"p",tr("Только исходные соседние вызовы внутри выбранных границ. U учитывает вторые вызовы пар. Разница между ролями не доказывает дублирование."));
+    const cards = element(summary,"div","","experimentFields gainStats");
+    for (const [i,v] of [total,...byRole].entries()) {
+      const card = element(cards,"div","");
+      element(card,"b",i ? roles[i-1] : tr("Обе роли"));
+      element(card,"p",tr("Вызовы")+" · "+n(v.calls)+" · "+tr("Пар")+" · "+n(v.pairs));
+      if (!v.pairs) {
+        element(card,"small",tr("Нет сопоставимых пар."));
+        continue;
+      }
+      element(card,"p",tr("С ростом")+" · "+n(v.positive)+" · U "+n(v.u));
+      element(card,"p",tr("Рост входа")+" · "+n(v.growth));
+      element(card,"small","ΔI "+n(v.di)+" · ΔC "+n(v.dc)+" · ΔU "+n(v.du));
+    }
+    if (Object.keys(excluded).length) {
+      const names = {...pairLabels,outside:tr("Предыдущий вызов вне выборки")};
+      element(summary,"p",tr("Вне сравнения")+" · "+Object.entries(excluded)
+        .map(([k,count]) => names[k]+" "+n(count)).join(" · "));
+    }
+    if (gains.length) gainPages(summary,gains);
+    else if (total.pairs) element(summary,"p",tr("Вход не увеличивался."));
+  }
+  section.addEventListener("toggle",update);
+  scope.onchange = () => { dirty = true; update(); };
+  refreshGrowth = () => { if (scope.value === "view") scope.onchange(); };
+}
+
 function setupGrowth() {
   const data = D.context_growth, section = $("growth");
   if (!data) {
@@ -1921,6 +2074,7 @@ function setupGrowth() {
     $("jump").querySelector('a[href="#growth"]').hidden = true;
     return;
   }
+  setupGrowthWindow(section);
   const obs = data.observed;
   const labels = {
     user: tr("Сообщения пользователя"), tool: tr("Результаты инструментов"),
