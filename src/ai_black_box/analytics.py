@@ -1,5 +1,6 @@
 """Private ledger. Only report() returns exportable fields."""
 
+import re
 from collections import defaultdict
 
 from . import projects
@@ -15,7 +16,17 @@ def obj(v):
     return v if isinstance(v, dict) else {}
 
 
+_WHITESPACE = re.compile(r"\s*")
+
+
 def result_size(out):
+    if isinstance(out, str):
+        # Match the existing first-280-character rule without copying a long suffix.
+        marker = out.find("Output:", 0, 280)
+        if marker < 0:
+            return len(out), False
+        start = marker + len("Output:")
+        return len(out) - _WHITESPACE.match(out, start).end(), False
     parts = out if isinstance(out, list) else [out]
     image = any(
         obj(p).get("type") in ("input_image", "image", "output_image", "image_url")
@@ -80,6 +91,12 @@ class Ledger:
             return
         p = e.get("payload", {})
         kind = e.get("type")
+        if kind == "response_item":
+            if p.get("type") in ("function_call_output", "custom_tool_call_output"):
+                n, img = result_size(p.get("output"))
+                s["chars"] = s.get("chars", 0) + n
+                s["image"] = s.get("image", False) or img
+            return
         owner = s.get("owner")
         if kind == "session_meta" and not owner and (owner := text(p.get("id"))):
             s["owner"] = owner
@@ -131,14 +148,8 @@ class Ledger:
                     c["control_difference"] += 1
         elif kind == "compacted":
             s["compact"] = True
-        elif kind == "response_item" and p.get("type") in (
-            "function_call_output",
-            "custom_tool_call_output",
-        ):
-            n, img = result_size(p.get("output"))
-            s.update(chars=s.get("chars", 0) + n, image=s.get("image", False) or img)
         elif kind == "token_usage_record":
-            t = instant(e["timestamp"])
+            t = s["usage_ms"]
             bucket = (
                 "rejected_inside" if self.start <= t < self.end else "rejected_outside"
             )

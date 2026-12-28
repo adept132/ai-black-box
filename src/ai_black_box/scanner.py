@@ -213,9 +213,8 @@ def scan(paths, start, end, consume=None, progress=False):
                         if kind == "token_usage_record":
                             usage = True
                             try:
-                                c["records"] += (
-                                    start <= instant(e.get("timestamp")) < end
-                                )
+                                state["usage_ms"] = instant(e.get("timestamp"))
+                                c["records"] += start <= state["usage_ms"] < end
                             except (ValueError, OverflowError, OSError):
                                 c["invalid_usage"] += 1
                                 c["rejected_unknown"] += 1

@@ -84,3 +84,43 @@ def test_trial_replacement_append_removal_and_recovery():
         with closing(sqlite3.connect(db)) as conn:
             check(Trial(conn), 0)
         assert history.read_bytes() == b"untouched"
+
+
+def test_append_trial_rechecks_prefix_and_partial_tail(monkeypatch):
+    tools = Path(__file__).parents[2] / "tools"
+    monkeypatch.syspath_prepend(str(tools))
+    trial = runpy.run_path(str(tools / "append_trial.py"))["PrefixTrial"]()
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "log.jsonl"
+        header = b'{"type":"session_meta","payload":{"id":"root"}}\n'
+
+        def check(blob, hits):
+            path.write_bytes(blob)
+            assert trial.run(path) == Ledger([path], START, END, "UTC").report()
+            assert trial.hits == hits
+
+        initial = header + event("a", 10)
+        check(initial, 0)
+        check(initial + event("b", 20), 1)
+        replaced = header + event("a", 19) + event("b", 20)
+        check(replaced, 0)
+        check(replaced + event("c", 30)[:-1], 1)
+        check(replaced + event("c", 30), 0)
+        check(header, 0)
+
+
+def test_prefetch_keeps_complete_frames_before_bad_tail():
+    from concurrent.futures import ThreadPoolExecutor
+    from io import BytesIO
+
+    ahead = runpy.run_path(str(Path(__file__).parents[2] / "tools/prefetch_trial.py"))[
+        "ahead"
+    ]
+    pack = zstandard.ZstdCompressor().compress
+    raw = pack(b"one") + pack(b"two") + pack(b"tail")[:-2]
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        blocks = ahead(pool, BytesIO(raw), len(raw), True)
+        assert next(blocks) == b"one"
+        assert next(blocks) == b"two"
+        with pytest.raises(zstandard.ZstdError):
+            list(blocks)

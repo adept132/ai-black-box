@@ -109,3 +109,34 @@ def test_local_weeks_across_dst(end, hours):
     lo, mid, hi = comparisons([], 0, stop, "America/New_York")["bounds"]
     assert hi - mid == hours * 3600000
     assert mid - lo == 168 * 3600000
+
+
+def test_old_file_and_out_of_window_conflict(folder):
+    import os
+
+    old = folder / "1969-12-31.jsonl"
+    journal(old, record("a"), record("b"))
+    os.utime(old, (1, 1))
+    journal(folder / "other.jsonl", record("b", END, dict(USAGE, input_tokens=200)))
+    result = Ledger([folder], 0, 1000, "UTC").report()
+    assert result["coverage"]["conflicts"] == 1
+    assert result["totals"]["uncached"] == 100
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        "",
+        "plain",
+        "Output:  \t\n  value",
+        "Output: \u2003",
+        "x" * 273 + "Output:  z",
+        "x" * 274 + "Output:  z",
+        "a Output: b Output: c",
+        "x" * 100000,
+    ],
+)
+def test_string_and_list_tool_output_agree(output):
+    from ai_black_box.analytics import result_size
+
+    assert result_size(output) == result_size([output])
