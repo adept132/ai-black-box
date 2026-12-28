@@ -614,6 +614,7 @@ function draw() {
   scenarioBase = empty ? null : u;
   scenarioCached = cached;
   calculateScenario();
+  renderPriorities();
   const limits = Object.keys(options)
     .map((k) => $("f" + k))
     .filter((el) => el.value)
@@ -1025,6 +1026,121 @@ function openRow(x) {
     $("close").focus();
   }
 }
+const plans = {
+  "trim-output": { effort: 1, risk: 2,
+    trial: tr("На неделю ограничьте длинный вывод нужными строками. Сохраните доступ к оригиналу."),
+    success: tr("Доля крупных выводов снизилась. В каждой неделе есть хотя бы 10 подходящих переходов. Проверки по полному выводу пройдены."),
+    rollback: tr("Верните полный вывод и повторите пропущенные проверки.") },
+  "handoff": { effort: 2, risk: 2,
+    trial: tr("Перед новым этапом передайте краткую сводку и ссылки на решения."),
+    success: tr("Медиана U на задачу снизилась. Все требования из исходного диалога выполнены."),
+    rollback: tr("Вернитесь к исходному диалогу и восстановите пропущенный контекст.") },
+  "checkpoints": { effort: 2, risk: 1,
+    trial: tr("После каждого этапа сохраняйте краткий итог и ссылки на проверки."),
+    success: tr("Вызовов B на 100 задач стало меньше. Решения можно восстановить по записям."),
+    rollback: tr("Прекратите вести дополнительные записи и вернитесь к прежнему процессу.") },
+  "split-work": { effort: 3, risk: 3,
+    trial: tr("Сначала подтвердите дублирование на конкретных вызовах. Только затем разделите задания агентов."),
+    success: tr("Медиана U на задачу с учётом субагентов снизилась. Все части задачи проверены."),
+    rollback: tr("Верните прежнее распределение задач и проверьте пропущенные области.") },
+  "issue-draft": { effort: 1, risk: 1,
+    trial: tr("Сравните соседние вызовы и повторите эпизод на синтетических данных."),
+    success: tr("Пик воспроизводится и описан без личных данных. Экономия не оценивается."),
+    rollback: tr("Удалите локальный черновик. Ничего не отправляется.") },
+};
+function showPlan(box, action) {
+  const plan = plans[action];
+  const detail = element(box,"details","","trialPlan");
+  element(detail,"summary",tr("Проверка и откат"));
+  element(detail,"p",plan.trial);
+  if (action !== "issue-draft")
+    element(detail,"p",tr("Сравните две сопоставимые недели до и после одного изменения. Нужны хотя бы 10 завершённых задач в каждой, полное покрытие и подтверждение, что качество не ухудшилось."));
+  element(detail,"b",tr("Критерий успеха"));
+  element(detail,"p",plan.success);
+  element(detail,"b",tr("Как отменить"));
+  element(detail,"p",plan.rollback);
+  if (action !== "issue-draft")
+    element(detail,"small",tr("Правки проекта требуют согласия владельца. Если применили блок AGENTS.md, отмените его по ID эксперимента."));
+}
+
+function rankSignals(rows, incomplete, rates) {
+  const groups = new Map();
+  for (const x of rows) {
+    if (!x.action || x.project_alias === "P00") continue;
+    const key = x.project_alias + "/" + x.action;
+    let g = groups.get(key);
+    if (!g) {
+      g = {key, action:x.action, peak:x, u:0, calls:0, tasks:new Set()};
+      groups.set(key,g);
+    }
+    g.calls++;
+    g.u += x.uncached;
+    if (x.uncached > g.peak.uncached) g.peak = x;
+    if (x.task_alias && g.tasks.size < 20) g.tasks.add(x.task_alias);
+  }
+  for (const g of groups.values()) {
+    const plan = plans[g.action];
+    g.review = g.action === "issue-draft" || g.action === "split-work";
+    g.confidence = incomplete || g.review || g.tasks.size < 10 ? 1 : g.tasks.size < 20 ? 2 : 3;
+    g.saving = g.review ? null : (BigInt(g.u)*BigInt(rates[g.action])+50n)/100n;
+    // Integer scale of 36 keeps all effort/risk divisors exact.
+    g.score = (g.saving ?? 0n) * BigInt(36*g.confidence/(plan.effort*plan.risk));
+  }
+  return [...groups.values()].sort((a,b) => Number(a.review)-Number(b.review) ||
+    (a.score === b.score ? b.u-a.u || a.key.localeCompare(b.key) : a.score > b.score ? -1 : 1));
+}
+
+function renderPriorities() {
+  if (!$("priorities").open) return;
+  const list = $("priorityList"), rates = {};
+  list.replaceChildren();
+  const fields = $("priorityRates").querySelectorAll("input");
+  for (const field of fields) {
+    field.setAttribute("aria-invalid",String(!field.validity.valid));
+    if (field.validity.valid) rates[field.name] = field.valueAsNumber;
+  }
+  if (Object.keys(rates).length !== fields.length) {
+    element(list,"p",tr("Введите целый процент от 0 до 100."));
+    return;
+  }
+  const groups = rankSignals(scenarioBase == null ? [] : view,partial,rates);
+  if (!groups.length) {
+    element(list,"p",tr("В выборке нет рекомендаций с определённым проектом."));
+    return;
+  }
+  if (partial) element(list,"p",tr("Неполное покрытие"),"checkWarning");
+  const names = new Map(fixed.map(p => [p.alias,label(p)]));
+  const levels = [null,tr("низкая"),tr("средняя"),tr("высокая")];
+  const more = element(list,"button",tr("Показать ещё"));
+  let index = 0;
+  function next() {
+    const end = Math.min(index+10,groups.length);
+    const block = document.createDocumentFragment();
+    for (;index<end;index++) {
+      const g = groups[index], plan = plans[g.action];
+      const card = element(block,"article","","priorityCard");
+      element(card,"strong",(g.review ? tr("Сначала проверить") : "№ "+n(index+1))+" · "+
+        (names.get(g.peak.project_alias) || g.peak.project_alias)+" · "+actionNames[g.action]);
+      element(card,"p",tr("Вызовы")+" "+n(g.calls)+" · "+tr("Измерено в выборке · U")+" "+n(g.u)+" · "+
+        (g.review ? tr("Экономия неизвестна") : tr("Возможная экономия")+" "+n(g.saving)+" U ("+n(rates[g.action])+"%)"));
+      element(card,"p",tr("Уверенность")+" · "+levels[g.confidence]+" · "+tr("Задачи")+" "+n(g.tasks.size)+(g.tasks.size===20?"+":""));
+      element(card,"p",tr("Трудоёмкость")+" · "+levels[plan.effort]+" · "+tr("Риск для качества")+" · "+n(plan.risk)+"/3");
+      element(card,"button",tr("Открыть крупнейший вызов")).onclick = () => openRow(g.peak);
+      showPlan(card,g.action);
+    }
+    list.insertBefore(block,more);
+    more.hidden = index === groups.length;
+  }
+  more.onclick = next;
+  next();
+}
+$("priorities").ontoggle = renderPriorities;
+for (const name of ["handoff","trim-output","checkpoints"]) {
+  const field = element($("priorityRates"),"label",actionNames[name]+" · "+tr("Пробное снижение U, %"));
+  Object.assign(element(field,"input",""),{name,type:"number",min:0,max:100,step:1,value:10,required:true});
+}
+$("priorityRates").oninput = renderPriorities;
+
 function actions(x) {
   $("md").parentElement.open = false;
   $("md").parentElement.querySelector(".copyStatus").textContent = "";
@@ -1062,6 +1178,7 @@ function actions(x) {
   const technical = element(el, "details", "");
   element(technical, "summary", tr("Код действия для CLI"));
   element(technical, "code", a);
+  showPlan(el,a);
   $("skip").onclick = () => $("panel").close();
   if (issue) {
     $("md").parentElement.open = true;
@@ -1353,6 +1470,7 @@ function updateProject() {
   if (a) {
     element(box, "b", actionNames[a] + " · " + why[a]);
     element(box, "p", tr(D.rules[a][0]) + " " + hints[p.profile]);
+    showPlan(box,a);
     if (a !== "issue-draft") {
       const draft = element(box, "details", "");
       element(draft, "summary", tr("Заметка для ручного использования"));

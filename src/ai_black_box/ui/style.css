@@ -807,3 +807,8 @@ header a:focus-visible {outline-color: var(--peak)}
 #scenarioResult .estimate {background:var(--paper);padding:14px;border-radius:8px;min-width:0}
 #scenarioResult .estimate b {display:block;border-bottom:1px solid var(--slate);padding-bottom:10px}
 @media(max-width:540px){#sourceRates .experimentFields {grid-template-columns:1fr}}
+
+.priorityCard {padding:14px 0;border-top:1px solid var(--slate);overflow-wrap:anywhere}
+.priorityCard p,.trialPlan p {margin:6px 0}
+.priorityCard button {margin:6px 0}
+.trialPlan {margin-top:10px}

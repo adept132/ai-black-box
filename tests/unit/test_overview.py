@@ -1089,3 +1089,43 @@ def test_source_scenario_limits(page, folder):
         run(1000n,[1,0,0,0],1).saved===5n &&
         run(1000n,[50,0,0,50]).remaining===250n;
     }""")
+
+
+@pytest.mark.parametrize(("lang", "width"), [("en", 360), ("ru", 1280)])
+def test_priorities(page, folder, lang, width):
+    out = folder / "ranking.html"
+    page.set_viewport_size({"width": width, "height": 800})
+    out.write_text(render(sample(), True, lang=lang), "utf8")
+    page.goto(out.as_uri())
+    page.click("#priorities > summary")
+    cards = page.locator(".priorityCard")
+    cards.first.wait_for()
+    assert cards.count() > 0
+    cards.first.locator("summary").click()
+    assert cards.first.locator(".trialPlan b").count() == 2
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if lang == "en":
+        assert not any("А" <= c <= "я" for c in page.inner_text("#priorities"))
+    cards.first.locator("button").click()
+    assert page.locator("#panel .trialPlan").count() == 1
+    page.keyboard.press("Escape")
+    page.fill("#priorityRates input[name=handoff]", "101")
+    assert cards.count() == 0
+    page.fill("#priorityRates input[name=handoff]", "0")
+    assert cards.count() > 0
+    page.select_option("#fclass", "A")
+    assert page.evaluate("""() => [...document.querySelectorAll(".priorityCard")].every(
+      card=>card.innerText.includes(actionNames.handoff)||card.innerText.includes(actionNames["trim-output"])||card.innerText.includes(actionNames["issue-draft"]))""")
+    assert page.evaluate("""() => {
+      const row=(action,project_alias,uncached,i)=>({action,project_alias,uncached,task_alias:String(i)});
+      const rows=[row("handoff","P00",50000,0),row("issue-draft","P01",90000,0),
+        row("split-work","P02",100000,0), row("trim-output","P02",900,0),
+        ...Array.from({length:20},(_,i)=>row("handoff","P01",50,i))];
+      const rank=(rate,partial=false)=>rankSignals(rows,partial,{handoff:rate,"trim-output":10});
+      const a=rank(10);
+      return a.length===4 && a[0].action==="handoff" && a[0].confidence===3 &&
+        a[0].saving===100n && a[1].confidence===1 && a[1].saving===90n &&
+        a.slice(2).every(g=>g.review && g.saving===null) &&
+        rank(1)[0].action==="trim-output" && rank(10,true).every(g=>g.confidence===1) &&
+        rankSignals([],false,{}).length===0;
+    }""")

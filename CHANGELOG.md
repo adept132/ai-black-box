@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.5.4 · Приоритеты рекомендаций
+
+Rank project actions in the current selection. Inspect the largest matching call, the assumptions behind each estimate and the criteria for testing and reversing a change.
+
+Рекомендации текущей выборки сгруппированы по проекту и действию. Добавлены настраиваемые оценки экономии, проверка и откат. [Методика](docs/versions/v0.5.4.md).
+
 ## 0.5.3 · Сценарии по источникам расхода
 
 Compare conservative, base and optimistic assumptions for repeated calls, tool output, other context and cache. The original percentage calculator remains available.
