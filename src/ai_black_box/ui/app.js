@@ -30,7 +30,7 @@ const nextLanguage = language === "ru" ? "en" : "ru";
 changeLanguage.textContent = nextLanguage.toUpperCase();
 changeLanguage.setAttribute("aria-label", nextLanguage === "en" ? "EN — English" : "RU — Русский");
 changeLanguage.hreflang = changeLanguage.lang = nextLanguage;
-changeLanguage.title = tr("Смена языка сбрасывает фильтры");
+changeLanguage.title = tr("Для каждого языка свой набор фильтров");
 if (!root.hasAttribute("data-site")) changeLanguage.href = "?lang=" + nextLanguage;
 
 const $ = (id) => document.getElementById(id),
@@ -1578,4 +1578,128 @@ $("compareProjects").onclick = () => {
     }
   $("comparison").showModal();
 };
+
+// Store only option positions and ISO dates for this generated snapshot.
+function setupPreset() {
+  if (!all.length) return;
+  $("savedFilters").hidden = false;
+  const key = "abb.filters.v1." + D.snapshot_id + "." + language;
+  const fields = Array.from($("filters").querySelectorAll("select"));
+  const status = $("saveStatus");
+  function enabled(hasSaved) {
+    $("restoreFilters").disabled = $("forgetFilters").disabled = !hasSaved;
+    $("saveFilters").textContent = hasSaved ? tr("Заменить набор") : tr("Сохранить фильтры");
+  }
+  function blocked() {
+    status.textContent = tr("Хранилище браузера недоступно. Фильтры работают до закрытия страницы.");
+  }
+  function restore() {
+    let raw;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {
+      blocked();
+      return;
+    }
+    enabled(raw !== null);
+    if (raw === null) {
+      status.textContent = tr("Нет сохранённого набора.");
+      return;
+    }
+    try {
+      const [positions, a, b] = JSON.parse(raw);
+      const valid = (d) => typeof d === "string" && (!d ||
+        (/^\d{4}-\d{2}-\d{2}$/.test(d) && d >= first && d <= last && shift(d, 0) === d));
+      if (!Array.isArray(positions) || positions.length !== fields.length ||
+          !positions.every((v, i) => Number.isInteger(v) && v >= 0 && v < fields[i].length) ||
+          !valid(a) || !valid(b) || (a && b && a > b)) throw new Error();
+      fields.forEach((field, i) => field.selectedIndex = positions[i]);
+      $("d0").value = a;
+      $("d1").value = b;
+      savedPeriod = null;
+      status.textContent = tr("Набор применён.");
+    } catch {
+      status.textContent = tr("Набор повреждён. Сохраните новый или удалите старый.");
+    }
+  }
+  enabled(false);
+  restore();
+  $("restoreFilters").onclick = () => { restore(); draw(); };
+  $("saveFilters").onclick = () => {
+    const a = $("d0").value, b = $("d1").value;
+    if (!$("filters").reportValidity() || (a && b && a > b)) {
+      status.textContent = tr("Исправьте период в фильтрах.");
+      return;
+    }
+    try {
+      localStorage.setItem(key, JSON.stringify([fields.map(f => f.selectedIndex), a, b]));
+      enabled(true);
+      status.textContent = tr("Фильтры сохранены в этом браузере.");
+    } catch { blocked(); }
+  };
+  $("forgetFilters").onclick = () => {
+    try {
+      localStorage.removeItem(key);
+      enabled(false);
+      status.textContent = tr("Набор удалён.");
+    } catch { blocked(); }
+  };
+}
+
+function setupPeriods() {
+  if (!fixed.length) return;
+  const panel = $("periodCompare"), project = $("periodProject");
+  panel.hidden = false;
+  for (const p of fixed) project.add(new Option(label(p), p.alias));
+  if (fixed.some(p => p.alias === $("fproject_alias").value))
+    project.value = $("fproject_alias").value;
+  const split = shift(last, -6);
+  const initial = split > first
+    ? [shift(split, -7) < first ? first : shift(split, -7), shift(split, -1), split, last]
+    : [first, first, last, last];
+  const fields = ["aStart", "aEnd", "bStart", "bEnd"].map((id, i) => {
+    const el = $(id);
+    el.min = first;
+    el.max = last;
+    el.required = true;
+    el.value = initial[i];
+    return el;
+  });
+  function update() {
+    const output = $("periodResult");
+    const [a,b,c,d] = fields.map(f => f.value);
+    if (fields.some(f => !f.validity.valid) || a > b || c > d) {
+      output.textContent = tr("Проверьте даты обоих периодов в пределах снимка.");
+      return;
+    }
+    function summarize(lo, hi) {
+      let calls = 0, u = 0;
+      for (const x of all) {
+        if (x.project_alias !== project.value || x.day < lo || x.day > hi) continue;
+        calls++;
+        u += x.uncached;
+      }
+      const clipped = lo < fullStart || hi >= fullEnd;
+      const coverage = [];
+      if (partial) coverage.push(tr("В снимке есть пропуски"));
+      if (clipped) coverage.push(tr("Неполные сутки"));
+      return {calls, u, coverage: coverage.join(" · ") || tr("Полные сутки")};
+    }
+    const left = summarize(a,b), right = summarize(c,d);
+    const show = (x, k) => partial && !x.calls ? "—" : n(x[k]);
+    output.innerHTML = tbl([tr("Показатель"), "A", "B"], [
+      [tr("Вызовы"), show(left,"calls"), show(right,"calls")],
+      [tr("Всего U"), show(left,"u"), show(right,"u")],
+      [tr("Покрытие"), left.coverage, right.coverage],
+    ]);
+    const delta = !left.u || (partial && !right.calls)
+      ? tr("Недостаточно данных")
+      : pct(right.u - left.u, left.u);
+    element(output, "p", tr("Изменение U · ") + delta + (partial ? tr(" · Только доступные вызовы") : ""));
+  }
+  panel.onchange = update;
+  panel.ontoggle = () => { if (panel.open) update(); };
+}
+setupPreset();
+setupPeriods();
 draw();

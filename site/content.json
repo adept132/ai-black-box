@@ -174,9 +174,9 @@
       ],
       [
         "Can I change the language?",
-        "Use EN or RU at the top of the report. This reopens the snapshot and resets page filters. Pass --lang en or --lang ru to demo or scan to set the initial language. Existing files from older releases need to be regenerated.",
+        "Use EN or RU at the top of the report. This reopens the snapshot and applies filters saved in this browser for that language. Pass --lang en or --lang ru to demo or scan to set the initial language. Existing files from older releases need to be regenerated.",
         "Можно ли сменить язык?",
-        "Нажмите EN или RU в шапке отчёта. Снимок откроется заново, фильтры сбросятся. Задайте --lang en или --lang ru для demo или scan, чтобы выбрать язык при открытии. Отчёты старых версий нужно создать заново."
+        "Нажмите EN или RU в шапке отчёта. Снимок откроется заново, применятся фильтры, сохранённые в браузере для выбранного языка. Задайте --lang en или --lang ru для demo или scan, чтобы выбрать язык при открытии. Отчёты старых версий нужно создать заново."
       ],
       [
         "Will this change my project?",

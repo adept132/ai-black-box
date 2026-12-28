@@ -760,3 +760,87 @@ def test_week_totals_match_separate_scans(page, folder):
         assert cells[-2:] == [str(totals["calls"]), str(totals["uncached"])]
     page.fill("#border", "2026-01-09")
     assert page.locator("#weeks tbody tr").count() == 0
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+def test_restore_snapshot_filters(page, folder, lang):
+    out = folder / "saved.html"
+    out.write_text(render(sample(), True, lang=lang), "utf8")
+    page.goto(out.as_uri())
+    page.select_option("#fproject_alias", "P01")
+    page.fill("#d0", "2026-01-04")
+    before = page.evaluate("view.map(x=>x.timestamp_ms)")
+    assert before
+    page.click("#savedFilters summary")
+    page.click("#saveFilters")
+    assert page.evaluate("localStorage.length") == 1
+    page.click("#reset")
+    assert page.evaluate("view.length") > len(before)
+    page.reload()
+    assert page.evaluate("view.map(x=>x.timestamp_ms)") == before
+    page.click("#savedFilters summary")
+    page.click("#forgetFilters")
+    page.reload()
+    assert page.input_value("#fproject_alias") == ""
+    assert not page.evaluate("localStorage.length")
+    page.evaluate(
+        "localStorage.setItem('abb.filters.v1.' + D.snapshot_id + '.' + language, 'invalid')"
+    )
+    page.reload()
+    assert page.evaluate("view.length===all.length")
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+def test_periods_match_scans_and_empty_baseline(page, folder, lang):
+    from test_projects import DAY, START, journal, ledger
+
+    logs = folder / "logs"
+    logs.mkdir()
+    journal(folder, "root", folder, [(str(i), None, 100 + i) for i in range(10)])
+    out = folder / "periods.html"
+    out.write_text(render(ledger(folder).report(), lang=lang), "utf8")
+    page.set_viewport_size(dict(width=360, height=800))
+    page.goto(out.as_uri())
+    page.click("#periodCompare summary")
+    page.fill("#aStart", "2026-01-02")
+    page.fill("#aEnd", "2026-01-04")
+    page.fill("#bStart", "2026-01-07")
+    page.fill("#bEnd", "2026-01-10")
+    for i, (lo, hi) in enumerate([(1, 4), (6, 10)]):
+        totals = Ledger([logs], START + lo * DAY, START + hi * DAY, "UTC").report()[
+            "totals"
+        ]
+        for j, k in enumerate(["calls", "uncached"]):
+            cell = (
+                page.locator("#periodResult tbody tr").nth(j).locator("td").nth(i + 1)
+            )
+            assert cell.inner_text() == str(totals[k])
+    assert "%" in page.inner_text("#periodResult")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.fill("#aStart", "2026-01-11")
+    assert not page.locator("#periodResult table").count()
+    page.fill("#aEnd", "2026-01-12")
+    assert "%" not in page.inner_text("#periodResult")
+    assert (
+        page.locator("#periodResult tbody tr").first.locator("td").nth(1).inner_text()
+        == "0"
+    )
+
+
+def test_storage_blocked_and_incomplete_period(page, folder):
+    page.add_init_script(
+        "Object.defineProperty(window,'localStorage',{get(){throw new Error()}})"
+    )
+    data = sample()
+    data.update(warnings=["partial"], archive_only=False)
+    data["period"][0] += 1000
+    load(page, folder, data)
+    page.click("#savedFilters summary")
+    page.click("#saveFilters")
+    assert "недоступно" in page.inner_text("#saveStatus")
+    page.click("#periodCompare summary")
+    page.fill("#aStart", "2026-01-01")
+    assert "Неполные сутки" in page.inner_text("#periodResult")
+    assert "В снимке есть пропуски" in page.inner_text("#periodResult")
+    page.select_option("#fproject_alias", "P01")
+    assert page.evaluate("view.length>0")

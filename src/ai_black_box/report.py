@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 import orjson
 
@@ -18,6 +19,7 @@ def render(report, demo=False, names=None, experiments=None, *, lang="ru"):
     payload.update(
         project_names=names or {},
         experiments=experiments,
+        snapshot_id=uuid4().hex,
         generated_ms=int(datetime.now(UTC).timestamp() * 1000),
     )
     payload.update(rules=RULES, recommendations=[recommend(x) for x in report["calls"]])

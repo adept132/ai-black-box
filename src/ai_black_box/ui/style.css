@@ -736,3 +736,22 @@ header a:focus-visible {outline-color: var(--peak)}
   #chart button {flex-basis: 44px}
   #panel summary, #panel button {min-height: 44px}
 }
+
+.rangePair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.rangePair fieldset {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  border: 1px solid #839498;
+  border-radius: 8px;
+}
+.rangePair label { flex: 1 1 130px; min-width: 0; }
+.rangePair input, #periodProject { width: 100%; min-width: 0; }
+#periodCompare, #savedFilters { margin: 8px 0; }
+#periodResult table { min-width: 0; }
