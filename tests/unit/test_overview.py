@@ -627,3 +627,90 @@ def test_peak_trace_and_dialog_header(page, folder):
             assert page.evaluate("document.activeElement.id") == "center"
     finally:
         page.set_viewport_size(dict(width=1366, height=768))
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+def test_adjacent_keyboard(page, folder, lang):
+    out = folder / "demo.html"
+    out.write_text(render(sample(), True, lang=lang), "utf8")
+    page.goto(out.as_uri())
+    key = page.keyboard.press
+    for target in [".skip", "#language", "#health", "#inspect"]:
+        key("Tab")
+        assert page.locator(target + ":focus").count()
+    key("Enter")
+    assert page.locator("#close:focus").count()
+    assert page.get_attribute("#panel", "aria-describedby") == "episodeStatus"
+    assert page.evaluate("$('episodeStatus').textContent.includes(n(138000))")
+    key("Tab")
+    prev = page.locator("#prevCall")
+    assert prev.evaluate("el=>el===document.activeElement")
+    assert (
+        "Previous call 14" if lang == "en" else "Предыдущий вызов 14"
+    ) in prev.get_attribute("aria-label")
+    key("Enter")
+    assert page.evaluate("current.uncached") == 5973
+    key("Tab")
+    key("Space")
+    assert page.evaluate("current.call_index") == 15
+    key("Enter")
+    assert page.evaluate("current.uncached") == 110892
+    key("Tab")
+    assert page.locator("#returnCall:focus").count()
+    key("Enter")
+    assert page.evaluate("current.uncached") == 138000
+    assert page.locator("#close:focus").count()
+    key("Escape")
+    assert page.locator("#inspect:focus").count()
+    key("Tab")
+    key("Enter")
+    assert page.locator("#action:focus").count()
+    key("Escape")
+    assert page.locator("#center:focus").count()
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+def test_adjacent_touch_and_filters(page, folder, lang):
+    out = folder / "demo.html"
+    out.write_text(render(sample(), True, lang=lang), "utf8")
+    touch = page.context.browser.new_page(
+        viewport={"width": 360, "height": 780}, has_touch=True
+    )
+    try:
+        touch.set_default_timeout(3500)
+        touch.goto(out.as_uri())
+        touch.select_option("#fclass", "C")
+        before = touch.evaluate("view.length")
+        touch.tap("#inspect")
+        for selector, value in [
+            ("#nextCall", 110892),
+            ("#returnCall", 138000),
+            ("#prevCall", 5973),
+        ]:
+            assert touch.locator(selector).bounding_box()["height"] >= 44
+            touch.tap(selector)
+            assert touch.evaluate("current.uncached") == value
+            assert touch.evaluate("$('panel').scrollWidth <= $('panel').clientWidth")
+            if value != 138000:
+                assert (
+                    "Outside" if lang == "en" else "Вне фильтра"
+                ) in touch.inner_text("#episodeStatus")
+        touch.tap("#close")
+        assert touch.input_value("#fclass") == "C"
+        assert touch.evaluate("view.length") == before
+        assert touch.locator("#inspect:focus").count()
+    finally:
+        touch.context.close()
+
+
+def test_stream_boundaries(demo):
+    for edge, button, opposite in [
+        (1, "prevCall", "nextCall"),
+        (-2, "nextCall", "prevCall"),
+    ]:
+        demo.evaluate("edge=>openRow(logs.L003.at(edge))", edge)
+        demo.click("#" + button)
+        assert demo.is_disabled("#" + button)
+        assert demo.locator("#" + opposite + ":focus").count()
+        assert demo.evaluate("current.log_alias") == "L003"
+        demo.keyboard.press("Escape")

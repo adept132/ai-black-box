@@ -40,10 +40,15 @@
 <section id="calls"><div class="line"><h2 id="count"></h2><span><select id="sort" aria-label="Сортировка"><option value="uncached">Вне кеша по убыванию</option><option value="timestamp_ms">Сначала новые</option><option value="output">Выход по убыванию</option><option value="tool_chars">Вывод по убыванию</option></select> <button id="csv" aria-describedby="csvScope">Скачать CSV</button></span></div><p id="csvScope">CSV включает точное время и все строки выборки, включая другие страницы. Для обсуждения отдельного вызова <button id="previewCard">посмотрите карточку Markdown</button>.</p><div class="scroll" id="table" role="region" aria-label="Вызовы" tabindex="0"></div><div class="line"><button id="back">Назад</button><span id="page" role="status" aria-atomic="true"></span><button id="next">Далее</button></div></section>
 </div>
 <footer>Личный отчёт · Даже числовая сводка раскрывает ритм работы. Не публикуйте файл целиком.</footer></main>
-<dialog id="panel" aria-labelledby="title">
+<dialog id="panel" aria-labelledby="title" aria-describedby="episodeStatus">
 <div class="line"><h2 id="title"></h2><button id="close" autofocus>Закрыть</button></div>
 <div id="episodeStatus" role="status" aria-atomic="true"></div>
-<div id="trio" role="group" aria-label="Вход вне кеша в соседних вызовах того же потока"></div>
+<div id="trio" role="group" aria-label="Вход вне кеша в соседних вызовах того же потока">
+<button id="prevCall" type="button"></button>
+<div id="selectedCall"></div>
+<button id="nextCall" type="button"></button>
+</div>
+<button id="returnCall" type="button" hidden>К исходному вызову</button>
 <details id="fullCalls"><summary>Все показатели вызовов</summary>
 <p id="scrollHint">Для просмотра остальных столбцов прокрутите таблицу по горизонтали. На клавиатуре перейдите к таблице по Tab и используйте стрелки.</p>
 <div id="neighbors" role="region" aria-label="Показатели соседних вызовов" tabindex="0" class="scroll" aria-describedby="scrollHint"></div></details>

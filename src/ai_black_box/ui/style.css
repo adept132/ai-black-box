@@ -337,8 +337,9 @@ small {
   text-align: center;
   font-size: 14px;
 }
-#trio > div {
+#trio > * {
   padding: 9px 2px;
+  min-width: 0;
   border-radius: 8px;
   background: #f0f5f7;
   overflow-wrap: anywhere;
@@ -718,4 +719,20 @@ dialog > .line:first-child button {min-height: 44px}
 header a:focus-visible {outline-color: var(--peak)}
 @media (max-width: 700px) {
   #scope {order: 2; flex-basis: 100%; text-align: left}
+}
+
+#trio button {
+  min-height: 44px;
+  color: var(--panel);
+  font-size: inherit;
+  border: 1px solid var(--slate);
+}
+#trio button:not(:disabled) span {text-decoration: underline; text-underline-offset: 3px}
+#trio button:disabled {opacity: 1; color: var(--slate); border-style: dashed}
+#trio button:not(:disabled):hover {background: #dcebea}
+#trio button:focus-visible {outline-offset: -4px}
+#returnCall {min-height: 44px; margin-bottom: 8px}
+@media (pointer: coarse) {
+  #chart button {flex-basis: 44px}
+  #panel summary, #panel button {min-height: 44px}
 }

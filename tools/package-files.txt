@@ -72,5 +72,6 @@ docs/versions/v0.1.0-rc.7.md
 docs/versions/v0.1.0-rc.8.md
 docs/versions/v0.1.0.md
 docs/versions/v0.1.1.md
+docs/versions/v0.1.2.md
 skills/ai-black-box/SKILL.md
 skills/ai-black-box/agents/openai.yaml

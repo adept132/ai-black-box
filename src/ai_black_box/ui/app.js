@@ -653,13 +653,18 @@ function draw() {
       tr(". Максимум ") + n(primary.uncached) + tr(" в вызове ") + primary.call_index);
   }
   const inspect = element(peak, "button", tr("Проверить"));
+  summary.id = "peakSummary";
   inspect.id = "inspect";
+  inspect.setAttribute("aria-describedby", summary.id);
+  inspect.setAttribute("aria-haspopup", "dialog");
   inspect.onclick = () => openRow(primary);
   if (primary.action) {
     const button = element(peak, "button", "Action Center");
     button.id = "center";
     button.onclick = () => {
       openRow(primary);
+      $("action").tabIndex = -1;
+      $("action").focus({ preventScroll: true });
       $("action").scrollIntoView({ block: "nearest" });
     };
   }
@@ -809,6 +814,7 @@ function show() {
   $("back").disabled = !page;
   $("next").disabled = (page + 1) * 100 >= view.length;
 }
+let initialCall;
 function openRow(x) {
   current = x;
   let a = logs[x.log_alias],
@@ -817,23 +823,38 @@ function openRow(x) {
   const panel = $("panel");
   $("title").textContent = address(x);
   if (!panel.open) {
+    initialCall = x;
     $("fullCalls").open = window.matchMedia("(min-width: 851px)").matches;
   }
-  const trio = $("trio");
-  trio.replaceChildren();
-  for (const [offset, label] of [
-    [-1, tr("До")],
-    [0, tr("Выбрано")],
-    [1, tr("После")],
+  const fromButton = document.activeElement;
+  // Keep the controls mounted so a second key press moves in the same direction.
+  for (const [offset, id, label] of [
+    [-1, "prevCall", tr("До")],
+    [0, "selectedCall", tr("Выбрано")],
+    [1, "nextCall", tr("После")],
   ]) {
     const y = a[i + offset];
-    const cell = element(trio, "div", "");
+    const cell = $(id);
+    cell.replaceChildren();
     element(cell, "span", label);
     element(cell, "strong", n(y?.uncached));
+    const outside = y && !view.includes(y);
     if (!y) element(cell, "small", tr("Нет вызова"));
-    else if (y !== x && !view.includes(y))
-      element(cell, "small", tr("Вне фильтра"));
+    else if (outside) element(cell, "small", tr("Вне фильтра"));
+    if (!offset) continue;
+    cell.disabled = !y;
+    cell.onclick = y ? () => openRow(y) : null;
+    const direction = offset < 0 ? tr("Предыдущий вызов") : tr("Следующий вызов");
+    cell.setAttribute(
+      "aria-label",
+      label + " · " + direction + (y
+        ? " " + y.call_index + tr(" · Вне кеша ") + n(y.uncached) +
+          (outside ? " · " + tr("Вне фильтра") : "")
+        : " · " + tr("Нет вызова")),
+    );
   }
+  $("returnCall").hidden = x === initialCall;
+  $("returnCall").onclick = () => openRow(initialCall);
   $("neighbors").scrollLeft = 0;
   $("neighbors").innerHTML = tbl(
     [
@@ -892,7 +913,6 @@ function openRow(x) {
       ].join(" | "),
     ),
   ].join("\n");
-  const fromButton = document.activeElement;
   const j = peaks.indexOf(x);
   const position =
     j < 0
@@ -905,6 +925,7 @@ function openRow(x) {
     n(x.call_index) +
     tr(" · Вне кеша ") +
     n(x.uncached) +
+    (view.includes(x) ? "" : " · " + tr("Вне фильтра")) +
     " · " +
     position;
   $("later").textContent = j < 0 ? tr("К первому пику по U") : tr("Следующий по U");
@@ -916,6 +937,13 @@ function openRow(x) {
   if (!panel.open) {
     panel.showModal();
     panel.scrollTop = 0;
+  } else if (fromButton === $("returnCall")) {
+    $("close").focus();
+    panel.scrollTop = 0;
+  } else if (fromButton === $("prevCall") && fromButton.disabled) {
+    $("nextCall").focus();
+  } else if (fromButton === $("nextCall") && fromButton.disabled) {
+    $("prevCall").focus();
   } else if (fromButton === $("earlier") && fromButton.disabled) {
     $("later").focus();
   } else if (fromButton === $("later") && fromButton.disabled) {

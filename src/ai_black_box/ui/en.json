@@ -348,5 +348,8 @@
   "Смена языка сбрасывает фильтры": "Switching languages resets filters",
   "Демо · Использованы только синтетические данные.": "Demo · Synthetic data only.",
   "Перевод для ознакомления. Перед изменением проверьте точный текст правила в локальном предпросмотре CLI.": "Translation for reference. Check the exact Russian text of the AGENTS.md block in the local CLI preview.",
-  "Точный блок AGENTS.md будет на русском языке.": "The actual AGENTS.md block will be in Russian."
+  "Точный блок AGENTS.md будет на русском языке.": "The actual AGENTS.md block will be in Russian.",
+  "К исходному вызову": "Back to original call",
+  "Предыдущий вызов": "Previous call",
+  "Следующий вызов": "Next call"
 }
