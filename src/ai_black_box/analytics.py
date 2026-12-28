@@ -78,6 +78,7 @@ def _output_key(out, size, key, previous=b""):
 
 
 def reset(s):
+    s.pop("tool_facts", None)
     s.pop("output_key", None)
     s.pop("signal", None)
     s.pop("input_image", None)
@@ -85,7 +86,19 @@ def reset(s):
 
 
 class Ledger:
-    def __init__(self, paths, start, end, zone, progress=False, *, episodes=False):
+    def __init__(
+        self,
+        paths,
+        start,
+        end,
+        zone,
+        progress=False,
+        *,
+        episodes=False,
+        similarity=False,
+    ):
+        self._similarity_key = secrets.token_bytes(32) if similarity else None
+        self._facts = {}
         self._episode_key = secrets.token_bytes(32) if episodes else None
         self._output_keys = {}
         self.start, self.end, self.zone = start, end, str(zone)
@@ -119,6 +132,17 @@ class Ledger:
             self.code = self.code or 3
 
     def consume(self, s, e, line, c):
+        if self._similarity_key and (
+            e is None
+            or e.get("type") in ("session_meta", "compacted")
+            or (
+                e.get("type") == "event_msg"
+                and e.get("payload", {}).get("type")
+                in ("task_started", "task_complete")
+            )
+        ):
+            s.pop("pending_tools", None)
+            s.pop("tool_facts", None)
         if e is None:
             s["broken"] = True
             s["context_cwd"] = ""
@@ -127,6 +151,10 @@ class Ledger:
         p = e.get("payload", {})
         kind = e.get("type")
         if kind == "response_item":
+            if self._similarity_key:
+                from .similarity import observe
+
+                observe(s, p, self._similarity_key)
             source = signal(p)
             if source:
                 s["signal"] = s.get("signal", 0) | EVENT_BITS[source]
@@ -206,6 +234,7 @@ class Ledger:
         elif kind == "compacted":
             s["compact"] = True
         elif kind == "token_usage_record":
+            facts = s.pop("tool_facts", None)
             t = s["usage_ms"]
             bucket = (
                 "rejected_inside" if self.start <= t < self.end else "rejected_outside"
@@ -300,6 +329,8 @@ class Ledger:
                 and self.start <= t < self.end
             ):
                 self._output_keys[rid] = s["output_key"]
+            if facts and same and not broken and self.start <= t < self.end:
+                self._facts[rid] = facts
             s.update(last=usage, time=t, broken=False, turn=turn, task=task)
             reset(s)
 
@@ -476,7 +507,21 @@ class Ledger:
             totals=totals,
             groups=tree,
             **(
-                {"delegation": delegation.summarize(tree, calls, broken_intervals)}
+                {
+                    "delegation": delegation.summarize(
+                        tree,
+                        calls,
+                        broken_intervals,
+                        facts={
+                            (self.aliases[node], i): self._facts[row["id"]]
+                            for node, rows in self.rows.items()
+                            for i, row in enumerate(rows, 1)
+                            if row["id"] in self._facts
+                        }
+                        if self._similarity_key
+                        else None,
+                    )
+                }
                 if scope is None
                 else {}
             ),

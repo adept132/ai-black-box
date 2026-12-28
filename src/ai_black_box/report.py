@@ -99,10 +99,10 @@ def render(
     )
 
 
-def sample(*, episodes=False, episode_keys=None):
+def sample(*, similarity=False, episodes=False, episode_keys=None):
     start = 1767225600000
     with TemporaryDirectory() as tmp:
-        for j in range(8 if episodes else 6):
+        for j in range(8 if episodes or similarity else 6):
             project = (
                 Path(tmp)
                 / ("research", "analytics", "mobile")[0 if j >= 6 else j % 5 % 3]
@@ -147,10 +147,20 @@ def sample(*, episodes=False, episode_keys=None):
                     for i, size in enumerate((0, 8100, 8200, 8300)):
                         t += 18000
                         if size:
+                            if similarity:
+                                put(
+                                    t,
+                                    "response_item",
+                                    type="function_call",
+                                    call_id=str(i),
+                                    name="read_demo",
+                                    arguments=str(i),
+                                )
                             put(
                                 t,
                                 "response_item",
                                 type="function_call_output",
+                                call_id=str(i),
                                 output="s" * size,
                             )
                         put(
@@ -252,7 +262,12 @@ def sample(*, episodes=False, episode_keys=None):
                             )
                         put(t, "event_msg", type="task_complete", turn_id=task)
         book = Ledger(
-            [Path(tmp)], start, start + 30 * 86400000, "UTC", episodes=episodes
+            [Path(tmp)],
+            start,
+            start + 30 * 86400000,
+            "UTC",
+            similarity=similarity,
+            episodes=episodes,
         )
         report = book.report()
         if episode_keys is not None:

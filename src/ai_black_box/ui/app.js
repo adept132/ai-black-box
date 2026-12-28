@@ -2699,6 +2699,22 @@ function setupDelegation() {
           element(card,"small",name);
           element(card,"strong",value);
         }
+        const channels = [["requests",tr("Обращения")],["outputs",tr("Вывод инструментов")]];
+        if (e.similarity) {
+          const review = element(tools,"section","");
+          review.id = "pairSimilarity";
+          element(review,"h4",tr("Сходство в паре"));
+          const grid = element(review,"div","","experimentFields gainStats");
+          for (const [key,label] of channels) {
+            const metric = e.similarity[key];
+            const cell = element(grid,"div","");
+            element(cell,"strong",label);
+            element(cell,"p",metric.available ? tr("Общих значений в задаче")+" · "+n(metric.common) : tr("Нет данных для сравнения"));
+            element(cell,"small",tr("Совпало / сравнимо / всего фрагментов")+" · "+[metric.matched,metric.comparable,e.fragments].map(x=>n(x)).join(" / "));
+            if (metric.comparable) element(cell,"p",tr("Самая длинная серия")+" · "+(metric.longest>=2?n(metric.longest):tr("Серии нет")));
+          }
+          element(review,"p",tr("Служебные ожидания в задаче")+" · "+n(e.similarity.waits)+". "+tr("Ожидания исключены. Совпадение не доказывает повторную работу."));
+        }
         const run = element(element(tools,"label",tr("Непрерывный участок")),"select","");
         run.id = "delegationRun";
         for (const [i,r] of e.runs.entries())
@@ -2729,10 +2745,18 @@ function setupDelegation() {
             if (y<=x) j++;
           }
           fragments.onchange = () => {
-            if (fragments.value==="original") return first();
             if (fragments.value==="run") return endpoints(r.evidence,r.start_ms,r.end_ms);
-            const f = pieces[Number(fragments.value)];
-            endpoints([{stream:a.stream,first:f.i,last:f.i+1},{stream:b.stream,first:f.j,last:f.j+1}],f.from,f.to);
+            const selected = fragments.value==="original" ? 0 : Number(fragments.value);
+            if (fragments.value==="original") first();
+            else {
+              const f = pieces[selected];
+              endpoints([{stream:a.stream,first:f.i,last:f.i+1},{stream:b.stream,first:f.j,last:f.j+1}],f.from,f.to);
+            }
+            if (r.similarity) {
+              const result = r.similarity[selected];
+              const detail = channels.map(([key,label])=>label+" · "+(result[key]===null?tr("Нет данных для сравнения"):result[key]?tr("Совпадение"):tr("Нет совпадения")));
+              sides.prepend(element(sides,"p",detail.join(" / "),"fragmentSimilarity"));
+            }
           };
           fragments.value = original ? "original" : "run";
           fragments.onchange();

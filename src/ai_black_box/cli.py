@@ -39,6 +39,7 @@ HELP_RU = {
     "Include local project names only in the private HTML": "Показать имена проектов только в личном HTML",
     "Local directory labels and profiles (JSON)": "Локальные названия и профили каталогов (JSON)",
     "Include the experiment calendar in HTML (synthetic in demo)": "Добавить календарь экспериментов в HTML (в демо — синтетические примеры)",
+    "Compare tool requests and outputs locally across overlapping streams": "Локально сравнить обращения к инструментам и вывод в пересекающихся потоках",
     "Compare tool outputs locally and include experimental episode review in HTML": "Сравнить вывод инструментов локально и добавить экспериментальный разбор эпизодов в HTML",
     "Open the saved HTML in the default browser": "Открыть HTML в браузере по умолчанию",
     "HTML destination outside log directories. Default report.html or demo.html": "Путь вне каталогов журналов. По умолчанию report.html или demo.html",
@@ -175,6 +176,11 @@ def build_parser(language="ru") -> Parser:
             "--include-experiments",
             action="store_true",
             help="Include the experiment calendar in HTML (synthetic in demo)",
+        )
+        cmd.add_argument(
+            "--similarity",
+            action="store_true",
+            help="Compare tool requests and outputs locally across overlapping streams",
         )
         cmd.add_argument(
             "--episodes",
@@ -340,13 +346,23 @@ def run_report(args):
         targets = destinations(args, paths)
         episode_keys = {} if args.episodes else None
         if demo:
-            report = sample(episodes=args.episodes, episode_keys=episode_keys)
+            report = sample(
+                similarity=args.similarity,
+                episodes=args.episodes,
+                episode_keys=episode_keys,
+            )
             code = 0
             names = {}
             experiments = demo_calendar() if args.include_experiments else None
         else:
             book = Ledger(
-                paths, start, end, zone, progress=args.lang, episodes=args.episodes
+                paths,
+                start,
+                end,
+                zone,
+                progress=args.lang,
+                similarity=args.similarity,
+                episodes=args.episodes,
             )
             code = book.code
             if code == 4:

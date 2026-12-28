@@ -47,7 +47,7 @@ def _overlaps(intervals):
         active[stream] = start, end
 
 
-def _task_episodes(key, items, parents):
+def _task_episodes(key, items, parents, facts):
     # Keep the first witness in its original order, even when the active
     # side flips. Store only boundary calls for each continuous run.
     pairs = {}
@@ -108,6 +108,10 @@ def _task_episodes(key, items, parents):
                 ],
             )
             runs.append(run)
+        if facts is not None:
+            run.setdefault("similarity", []).append(
+                {"_indices": tuple(b["call_index"] for _, b in match)}
+            )
         run["fragments"] += 1
         episode["fragments"] += 1
         episode["total_ms"] += end - start
@@ -182,7 +186,7 @@ def _comparison(episodes, usage, scope_u):
     )
 
 
-def summarize(tree, calls, broken=()):
+def summarize(tree, calls, broken=(), *, facts=None):
     sizes = Counter(g["group_alias"] for g in tree)
     unreliable = {g["group_alias"] for g in tree if g.get("link_issue") or g["orphan"]}
     counts = Counter()
@@ -221,7 +225,11 @@ def summarize(tree, calls, broken=()):
     for key, items in sorted(windows.items()):
         if len(tasks[key]) < 2:
             continue
-        examples = _task_episodes(key, items, parents)
+        examples = _task_episodes(key, items, parents, facts)
+        if facts is not None and examples:
+            from .similarity import annotate
+
+            annotate(examples, items, facts)
         if examples:
             for _, b in items:
                 usage[b["log_alias"], b["call_index"]] = b["uncached"]
@@ -245,6 +253,7 @@ def summarize(tree, calls, broken=()):
         )
     return dict(
         version=3,
+        **({"similarity_version": 1} if facts is not None else {}),
         snapshot=_comparison(episodes, usage, sum(dialog_u.values())),
         dialogs={
             group: _comparison(by_dialog[group], usage, u)

@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.7.3 · Сходство в паре
+
+Use `--similarity` to compare requests and outputs within a task and by fragment. Wait operations are counted separately.
+
+Добавлена локальная проверка по запросу. В паре видны доступность данных, совпадения обращений и вывода, серии и ожидания. [Методика](docs/versions/v0.7.3.md).
+
 ## 0.7.2 · Сравнение ветвей
 
 Compare stream relationships at snapshot, conversation and task level. Shared time and ending calls count once in each total.
