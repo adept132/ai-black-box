@@ -773,3 +773,14 @@ header a:focus-visible {outline-color: var(--peak)}
 .episodeRange {background:var(--canvas);border-left:3px solid var(--accent);padding:1rem;margin-top:.75rem;overflow-wrap:anywhere}
 .episodeRange .line {justify-content:flex-start}
 .episodeRange button {padding-inline:.45rem}
+
+.experimentFields:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:12px;margin:14px 0}
+.experimentFields :is(input,select) {width:100%;min-width:0}
+.experimentFields small {display:block;color:var(--slate);margin-top:6px}
+#timeline {list-style:none;padding:0;margin:0}
+#timeline li {border-left:4px solid var(--accent);background:var(--canvas);padding:16px;margin:12px 0;overflow-wrap:anywhere}
+#timeline [data-state="active"] {border-color:var(--focus)}
+#timeline [data-state="cancelled"] {border-color:var(--slate)}
+#timeline p, #scenarioResult p {margin:6px 0}
+#timeline .experimentFields > div, #scenarioResult {padding:12px;border-radius:8px;background:var(--paper)}
+#scenarioResult {background:var(--canvas);border:1px dashed var(--slate);overflow-wrap:anywhere}

@@ -124,6 +124,8 @@ def compare(action, before, after, elapsed, quality):
         status = "observing"
     elif (
         delta is None
+        or before.get("partial")
+        or after.get("partial")
         or any(
             x["tasks"] < 10 or (action == "trim-output" and x["eligible"] < 10)
             for x in (before, after)
@@ -234,9 +236,14 @@ def execute(a, project, paths, now, respond):
                 a.quality if a.quality != "unknown" else e.get("quality", "unknown")
             )
             result = compare(e["action"], e["before"], after, now - start, quality)
+            if result["status"] in ("observing", "insufficient", "quality_warning"):
+                for field in ("delta", "relative_pct", "delta_pp"):
+                    if field in result:
+                        result[field] = None
             if now >= start + WEEK:
                 e.update(
                     status="finished",
+                    checked=now,
                     quality=quality,
                     outcome=result["status"],
                     delta=result["delta"],

@@ -36,7 +36,7 @@ HELP_RU = {
     "Private JSON or TXT mapping of aliases to partial identifiers. Do not share": "Личная карта псевдонимов в JSON или TXT. Не передавайте её другим",
     "Include local project names only in the private HTML": "Показать имена проектов только в личном HTML",
     "Local directory labels and profiles (JSON)": "Локальные названия и профили каталогов (JSON)",
-    "Include active deadlines and latest checked results in private HTML": "Добавить сроки и результаты наблюдений в личный отчёт",
+    "Include the experiment calendar in HTML (synthetic in demo)": "Добавить календарь экспериментов в HTML (в демо — синтетические примеры)",
     "Compare tool outputs locally and include experimental episode review in HTML": "Сравнить вывод инструментов локально и добавить экспериментальный разбор эпизодов в HTML",
     "Open the saved HTML in the default browser": "Открыть HTML в браузере по умолчанию",
     "HTML destination outside log directories. Default report.html or demo.html": "Путь вне каталогов журналов. По умолчанию report.html или demo.html",
@@ -157,11 +157,6 @@ def build_parser(language="ru") -> Parser:
     scan.add_argument(
         "--project-config", help="Local directory labels and profiles (JSON)"
     )
-    scan.add_argument(
-        "--include-experiments",
-        action="store_true",
-        help="Include active deadlines and latest checked results in private HTML",
-    )
     demo = commands.add_parser("demo", help=label("Generate synthetic report"))
     demo.add_argument(
         "--force",
@@ -169,6 +164,11 @@ def build_parser(language="ru") -> Parser:
         action="store_true",
     )
     for cmd in (demo, scan):
+        cmd.add_argument(
+            "--include-experiments",
+            action="store_true",
+            help="Include the experiment calendar in HTML (synthetic in demo)",
+        )
         cmd.add_argument(
             "--episodes",
             action="store_true",
@@ -284,7 +284,7 @@ def run_report(args):
     from . import projects
     from .actions import atomic
     from .analytics import Ledger
-    from .report import render, sample
+    from .report import demo_calendar, render, sample
     from .scanner import roots, window
 
     demo = args.command == "demo"
@@ -332,7 +332,7 @@ def run_report(args):
             report = sample(episodes=args.episodes, episode_keys=episode_keys)
             code = 0
             names = {}
-            experiments = None
+            experiments = demo_calendar() if args.include_experiments else None
         else:
             book = Ledger(
                 paths, start, end, zone, progress=args.lang, episodes=args.episodes

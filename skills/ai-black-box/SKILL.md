@@ -11,7 +11,7 @@ Respond in the user's language. For English terminal previews append `--lang en`
 
 ## Scope and privacy
 
-Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.4.1 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
+Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.5.0 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
 
 ## Diagnose
 

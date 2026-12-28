@@ -930,3 +930,50 @@ def test_large_report_navigation(page, folder, lang, width):
     page.wait_for_selector("#weeks table")
     page.click("#forgetFilters")
     assert page.is_hidden("#savedPreview")
+
+
+@pytest.mark.parametrize(
+    ("lang", "width"), [("en", 360), ("ru", 1366), ("ru", 360), ("en", 1366)]
+)
+def test_calendar_and_scenarios(page, folder, lang, width):
+    from ai_black_box.report import demo_calendar
+
+    page.set_viewport_size({"width": width, "height": 800})
+    out = folder / "calendar.html"
+    out.write_text(
+        render(sample(), True, experiments=demo_calendar(), lang=lang), "utf8"
+    )
+    page.goto(out.as_uri())
+    page.click("#calendar summary")
+    assert page.locator("#timeline li").count() == 4
+    page.select_option("#calendarProject", "P01")
+    assert page.locator("#timeline li").count() == 2
+    page.select_option("#calendarState", "finished")
+    assert page.locator("#timeline li").count() == 1
+    assert "12" in page.inner_text("#timeline") and "-4" in page.inner_text("#timeline")
+    page.select_option("#calendarProject", "P02")
+    assert "-10" in page.inner_text("#timeline")
+    page.select_option("#calendarState", "cancelled")
+    assert page.locator("#timeline .experimentFields").count() == 0
+    page.click("#scenario summary")
+    page.fill("#periods", "2")
+    page.fill("#reduction", "25")
+    assert page.evaluate(
+        'document.getElementById("scenarioResult").textContent.includes(n(16689760))'
+    )
+    page.fill("#reduction", "101")
+    assert not page.locator("#scenarioResult strong").count()
+    page.fill("#reduction", "0")
+    page.select_option("#fclass", "A")
+    assert page.evaluate("scenarioBase===sum(view) && scenarioBase!==D.totals.uncached")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if lang == "en":
+        assert not any(
+            "А" <= c <= "я"
+            for c in page.inner_text("#calendar") + page.inner_text("#scenario")
+        )
+    page.evaluate("scenarioBase=Number.MAX_SAFE_INTEGER")
+    page.fill("#periods", "365")
+    assert page.evaluate(
+        'document.getElementById("scenarioResult").textContent.includes(n(9007199254740991n*365n))'
+    )

@@ -235,3 +235,116 @@ def test_history_scope_and_status(workspace, monkeypatch):
     entry.update(project=actions.storage(b).name)
     actions.write(folder, entry)
     assert not results(book, paths, include_status=True)["incompatible"]
+
+
+def test_calendar_scope_and_history(workspace, monkeypatch):
+    base, a, b = workspace
+    journal(base, "root", a, [("1", None, 100)])
+    book = ledger(base)
+    book.report()
+    paths = [base / "logs"]
+    monkeypatch.setattr(
+        actions, "user_data_path", lambda *args, **kwargs: base / "data"
+    )
+    folder = actions.storage(a)
+    metrics = dict(
+        tasks=12,
+        eligible=30,
+        large=12,
+        partial=False,
+        coverage=1,
+        models={"PRIVATE_MODEL": 4},
+    )
+    entry = dict(
+        project=folder.name,
+        action="trim-output",
+        source=actions.source_key(paths),
+        scope_version=2,
+        rules=1,
+        quality="same",
+        outcome="decreased",
+        delta=-9876,
+        before=metrics,
+        after=dict(metrics, large=6),
+        manual="PRIVATE_TEXT",
+    )
+    monkeypatch.setattr(actions.time, "time", lambda: (START + 30 * DAY) / 1000)
+    for i, state in enumerate(["finished", "finished", "cancelled", "active"]):
+        actions.write(
+            folder,
+            dict(
+                entry,
+                id=f"E{i:016x}",
+                status=state,
+                start=START + i * DAY,
+                cancelled=START + 5 * DAY,
+            ),
+        )
+    history = results(book, paths, include_status=True)
+    assert results(book, [b], include_status=True) == dict(
+        active={}, finished={}, incompatible=[]
+    )
+    rows = history["timeline"]
+    assert [row["state"] for row in rows] == [
+        "active",
+        "cancelled",
+        "finished",
+        "finished",
+    ]
+    assert all("delta" not in row and "baseline" not in row for row in rows[:2])
+    assert rows[1]["cancelled"] == START + 5 * DAY
+    assert (
+        rows[2]["baseline"] == 40
+        and rows[2]["observed"] == 20
+        and rows[2]["delta"] == -20
+    )
+    assert history["finished"]["P01"] == rows[2]
+    encoded = json.dumps(history)
+    for private in (
+        "PRIVATE_",
+        folder.name,
+        entry["source"],
+        "E0000000000000001",
+        "-9876",
+    ):
+        assert private not in encoded
+
+
+def test_calendar_measurement_guards():
+    from ai_black_box.projects import _calendar_entry
+
+    before = dict(tasks=10, median_u=100, partial=False, coverage=1)
+    after = dict(before, median_u=80)
+    record = dict(
+        start=START,
+        action="handoff",
+        status="finished",
+        before=before,
+        after=after,
+        quality="same",
+        outcome="decreased",
+    )
+    now = START + actions.WEEK
+    assert _calendar_entry(record, "P01", now - 1)["delta"] is None
+    assert _calendar_entry(record, "P01", now)["delta"] == -20
+    assert _calendar_entry(dict(record, checked=now - 1), "P01", now)["delta"] is None
+    for patch in [
+        dict(tasks=9),
+        dict(partial=True),
+        dict(coverage=0.89),
+        dict(median_u=float("nan")),
+        dict(median_u="PRIVATE"),
+        dict(coverage=None),
+    ]:
+        row = _calendar_entry(dict(record, after={**after, **patch}), "P01", now)
+        assert row["status"] == "insufficient" and row["delta"] is None
+        assert "baseline" not in row
+    warning = _calendar_entry(dict(record, quality="worse"), "P01", now)
+    assert warning["status"] == "quality_warning" and warning["delta"] is None
+    points = dict(
+        record,
+        action="checkpoints",
+        before=dict(before, compactions=1),
+        after=dict(after, compactions=3),
+    )
+    assert _calendar_entry(points, "P01", now)["delta"] == 20

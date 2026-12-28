@@ -611,6 +611,8 @@ function draw() {
       : "";
 
   const empty = invalid || !view.length;
+  scenarioBase = empty ? null : u;
+  calculateScenario();
   const limits = Object.keys(options)
     .map((k) => $("f" + k))
     .filter((el) => el.value)
@@ -1450,6 +1452,109 @@ function updateProject() {
     }
   };
 }
+let scenarioBase = null;
+function calculateScenario() {
+  const output = $("scenarioResult"), rate = $("reduction"), times = $("periods");
+  $("scenarioBase").textContent = scenarioBase == null ? "" :
+    tr("Измерено в выборке · U") + " " + n(scenarioBase) + (partial ? " · " + tr("Неполное покрытие") : "");
+  output.replaceChildren();
+  for (const field of [rate, times]) field.setAttribute("aria-invalid", String(!field.validity.valid));
+  if (scenarioBase == null) {
+    output.textContent = tr("Для расчёта выберите вызовы.");
+    return;
+  }
+  if (!rate.validity.valid || !times.validity.valid) {
+    output.textContent = tr("Введите целые числа от 0 до 100 для процента и от 1 до 365 для периодов.");
+    return;
+  }
+  const total = BigInt(scenarioBase) * BigInt(times.valueAsNumber);
+  const change = (total * BigInt(rate.valueAsNumber) + 50n) / 100n;
+  element(output, "strong", tr("Сценарий · расчёт в токенах"));
+  element(output, "p", tr("При прежнем объёме") + " " + n(total) + " → " +
+    tr("По сценарию") + " " + n(total - change) + " · " + tr("Разница") + " " + n(change));
+}
+for (const id of ["reduction","periods"]) $(id).oninput = calculateScenario;
+
+function setupCalendar() {
+  const history = D.experiments, info = $("calendarInfo");
+  if (!history) {
+    info.textContent = D.demo ? tr("Для примеров запустите demo --include-experiments.") :
+      tr("История не включена. При следующем сканировании добавьте --include-experiments.");
+    return;
+  }
+  const timeline = history.timeline || [];
+  const project = $("calendarProject"), state = $("calendarState");
+  const statuses = {active: tr("Активен"), cancelled: tr("Отменён"), finished: tr("Завершён")};
+  const names = new Map(fixed.map(p => [p.alias, label(p)]));
+  info.textContent = (D.demo ? tr("Синтетические примеры.") + " " : "") +
+    tr("По дате начала · весь снимок. Две недели по 168 часов. Проверка запускается вручную.") +
+    " " + df.format(D.generated_ms) + " · " + D.timezone;
+  if (history.incompatible.length) element(info, "span", " " + tr("Несовместимые записи скрыты."));
+  if (!timeline.length) {
+    $("calendarCount").textContent = tr("Нет экспериментов для этих проектов и источника.");
+    return;
+  }
+  $("calendarFilters").hidden = false;
+  project.add(new Option(tr("Все проекты"), ""));
+  for (const id of new Set(timeline.map(x => x.project))) project.add(new Option(names.get(id) || id, id));
+  state.add(new Option(tr("Все состояния"), ""));
+  for (const [key, text] of Object.entries(statuses)) state.add(new Option(text, key));
+  function display() {
+    const list = $("timeline");
+    list.replaceChildren();
+    const rows = timeline.filter(x => (!project.value || x.project === project.value)
+      && (!state.value || x.state === state.value));
+    $("calendarCount").textContent = tr("Экспериментов") + " · " + n(rows.length);
+    for (const x of rows) {
+      const card = element(list, "li", "");
+      card.dataset.state = x.state;
+      const header = element(card, "div", "", "line");
+      element(header, "strong", (names.get(x.project) || x.project) + " · " + actionNames[x.action]);
+      element(header, "b", statuses[x.state]);
+      element(card, "p", tr("Начало") + " · " + df.format(x.start));
+      if (x.state === "cancelled") {
+        if (x.cancelled) element(card, "p", tr("Отмена") + " · " + df.format(x.cancelled));
+        continue;
+      }
+      if (x.state === "active" || x.due > D.generated_ms || x.status === "observing") {
+        element(card, "p", (x.due > D.generated_ms ? tr("Проверить после") : tr("Пора проверить")) +
+          " " + df.format(x.due));
+        if (x.due <= D.generated_ms && !D.demo)
+          element(card, "code", "ai-black-box experiment check E_ID --project . --json");
+        continue;
+      }
+      const trim = x.action === "trim-output";
+      const [before,after] = x.samples;
+      const counts = key => n(before[key]) + " / " + n(after[key]);
+      element(card, "p", tr("Задач до / после") + " · " + counts("tasks") +
+        (trim ? " · " + tr("Переходов до / после") + " · " + counts("eligible") : ""));
+      if (x.status === "insufficient" || x.baseline == null || x.observed == null) {
+        element(card, "b", x.samples.some(v => v.partial) ? tr("Неполное покрытие") : tr("Недостаточно сопоставимых данных"));
+        continue;
+      }
+      const metric = trim ? tr("Доля крупных выводов, %") : x.action === "checkpoints"
+        ? tr("Сжатий на 100 задач") : tr("Медиана U на задачу");
+      element(card, "b", metric);
+      const pair = element(card, "div", "", "experimentFields");
+      for (const [title,from,to,value] of [
+        [tr("До"), x.start - 604800000, x.start, x.baseline],
+        [tr("После"), x.start, x.due, x.observed],
+      ]) {
+        const cell = element(pair, "div", "");
+        element(cell, "strong", title + " · " + n(value));
+        element(cell, "small", df.format(from) + " → " + df.format(to));
+      }
+      const quality = {better:tr("Лучше"), same:tr("Без изменений"), worse:tr("Качество хуже"), unknown:tr("Нет оценки")};
+      element(card, "p", tr("Качество") + " · " + quality[x.quality]);
+      if (x.delta != null && x.status !== "quality_warning")
+        element(card, "p", tr("Изменение") + " · " + (x.delta > 0 ? "+" : "") + n(x.delta) +
+          (trim ? tr(" п. п.") : ""));
+    }
+  }
+  project.onchange = state.onchange = display;
+  display();
+}
+
 function showHistory() {
   const box = $("checks"),
     history = D.experiments;
@@ -1476,6 +1581,7 @@ function showHistory() {
     unchanged: tr("Без изменений"),
     quality_warning: tr("Качество хуже"),
     insufficient: tr("Мало данных"),
+    observing: tr("Наблюдение"),
   };
   const quality = {
     unknown: tr("Нет оценки"),
@@ -1876,6 +1982,7 @@ function setupPeriods() {
   panel.onchange = update;
   panel.ontoggle = () => { if (panel.open) update(); };
 }
+setupCalendar();
 setupEpisodes(D.episode_review);
 setupPreset();
 setupPeriods();

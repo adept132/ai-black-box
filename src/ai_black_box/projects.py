@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import median
@@ -266,12 +267,86 @@ def _sample_size(metrics):
     )
 
 
+def _calendar_entry(item, alias, now):
+    """Derive display values from whitelisted fields, never from stored deltas."""
+    from .actions import WEEK
+    from .experiments import compare
+
+    action, start, state = item["action"], item["start"], item["status"]
+    due = start + WEEK
+    row = dict(project=alias, action=action, start=start, due=due, state=state)
+    if state == "cancelled":
+        stop = item.get("cancelled")
+        if type(stop) is int and start <= stop <= now:
+            row["cancelled"] = stop
+        return row
+    if state == "active":
+        return row
+
+    quality = item.get("quality")
+    if quality not in ("better", "worse", "same", "unknown"):
+        quality = "unknown"
+    row.update(quality=quality, status="insufficient", delta=None)
+    samples = [item.get(k, {}) for k in ("before", "after")]
+    row["samples"] = [_sample_size(x) for x in samples]
+    checked = item.get("checked", due)
+    if now < due or type(checked) is not int or not due <= checked <= now:
+        row["status"] = "observing"
+        return row
+    required = {
+        "trim-output": ("eligible", "large"),
+        "checkpoints": ("compactions",),
+    }.get(action, ("median_u",))
+    for sample, size in zip(samples, row["samples"], strict=True):
+        coverage = sample.get("coverage")
+        if (
+            size["tasks"] is None
+            or sample.get("partial") is not False
+            or type(coverage) not in (int, float)
+            or not 0 <= coverage <= 1
+        ):
+            return row
+        for key in required:
+            v = sample.get(key)
+            if type(v) is not int and not (key == "median_u" and type(v) is float):
+                return row
+            if not 0 <= v <= 2**53 - 1:
+                return row
+        if action == "trim-output" and sample["large"] > sample["eligible"]:
+            return row
+    result = compare(action, *samples, now - start, quality)
+    if result["status"] == "insufficient" or item.get("outcome") not in (
+        "increased",
+        "decreased",
+        "unchanged",
+        "quality_warning",
+    ):
+        return row
+    row["baseline"], row["observed"] = result["baseline"], result["observed"]
+    row["status"] = result["status"]
+    if row["status"] != "quality_warning":
+        row["delta"] = result["delta"]
+    return row
+
+
+def calendar_history(rows, incompatible=()):
+    history = dict(finished={}, active={}, incompatible=sorted(incompatible))
+    rows.sort(key=lambda r: (-r["start"], r["project"], r["action"]))
+    if rows:
+        history["timeline"] = rows
+    for row in rows:
+        if row["state"] != "cancelled":
+            history[row["state"]].setdefault(row["project"], row)
+    return history
+
+
 def results(book, paths, *, include_status=False):
     """Expose only safe aggregates from the current report's project roots."""
     from .actions import RULES, WEEK, read, source_key, storage
 
     source = source_key(paths)
-    found, active, incompatible = {}, {}, set()
+    found, timeline, incompatible = {}, [], set()
+    now = int(time.time() * 1000)
     for root, key in book.project_aliases.items():
         if not root:
             continue
@@ -281,7 +356,11 @@ def results(book, paths, *, include_status=False):
         for path in folder.glob("E*.json"):
             try:
                 item = read(folder, path.stem, "E")
-                if not item or item.get("status") not in ("active", "finished"):
+                if not item or item.get("status") not in (
+                    "active",
+                    "finished",
+                    "cancelled",
+                ):
                     continue
                 # A different source must reveal neither counts nor existence.
                 if item.get("source") != source:
@@ -297,9 +376,10 @@ def results(book, paths, *, include_status=False):
                     or not 0 < when < 253402300800000 - WEEK
                 ):
                     continue
-                if item["status"] == "active":
-                    if when > active.get(key, {}).get("start", 0):
-                        active[key] = dict(action=action, start=when, due=when + WEEK)
+                if include_status:
+                    timeline.append(_calendar_entry(item, key, now))
+                    continue
+                if item["status"] != "finished":
                     continue
                 quality, status, delta = item["quality"], item["outcome"], item["delta"]
                 if quality not in (
@@ -335,5 +415,5 @@ def results(book, paths, *, include_status=False):
             except (ValueError, KeyError, OSError, TypeError, OverflowError):
                 continue
     if include_status:
-        return dict(finished=found, active=active, incompatible=sorted(incompatible))
+        return calendar_history(timeline, incompatible)
     return found

@@ -32,6 +32,26 @@
 <p id="savedPreview" hidden></p>
 <p id="saveStatus" role="status"></p>
 </details>
+<details id="calendar">
+<summary>Календарь экспериментов</summary>
+<p id="calendarInfo"></p>
+<div class="experimentFields" id="calendarFilters" hidden>
+<label>Проект<select id="calendarProject"></select></label>
+<label>Состояние<select id="calendarState"></select></label>
+</div>
+<p id="calendarCount" role="status"></p>
+<ol id="timeline"></ol>
+</details>
+<details id="scenario">
+<summary>Калькулятор сценариев в токенах</summary>
+<p>База — вход вне кеша в текущей выборке. Измените фильтры выше, чтобы выбрать другой объём. Допущения не влияют на эксперименты.</p>
+<div class="experimentFields">
+<label>Предполагаемое снижение, %<input id="reduction" type="number" required min="0" max="100" step="1" value="10"></label>
+<label>Число таких периодов<input id="periods" type="number" required min="1" max="365" step="1" value="1"></label>
+</div>
+<p id="scenarioBase"></p>
+<div id="scenarioResult" role="status" aria-atomic="true"></div>
+</details>
 <details id="periodCompare" hidden>
 <summary>Сравнить периоды проекта</summary>
 <p>Все вызовы проекта за указанные даты включительно. Фильтры выше не действуют. Периоды могут пересекаться.</p>

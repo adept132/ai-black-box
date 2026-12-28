@@ -217,3 +217,36 @@ def sample(*, episodes=False, episode_keys=None):
         if episode_keys is not None:
             episode_keys.update(book.episode_keys())
         return report
+
+
+def demo_calendar():
+    """Synthetic events only. Never read project storage for demo."""
+    from .actions import WEEK
+    from .projects import _calendar_entry, calendar_history
+
+    now = int(datetime.now(UTC).timestamp() * 1000)
+
+    def sample_metrics(u):
+        return dict(
+            tasks=16, eligible=40, large=u, median_u=u * 1000, coverage=1, partial=False
+        )
+
+    rows = []
+    for project, action, state, start in [
+        ("P01", "trim-output", "active", now - WEEK // 3),
+        ("P02", "checkpoints", "cancelled", now - WEEK),
+        ("P01", "handoff", "finished", now - 2 * WEEK),
+        ("P02", "trim-output", "finished", now - 3 * WEEK),
+    ]:
+        item = dict(
+            action=action,
+            status=state,
+            start=start,
+            cancelled=start + WEEK // 2,
+            quality="same",
+            outcome="decreased",
+            before=sample_metrics(12),
+            after=sample_metrics(8),
+        )
+        rows.append(_calendar_entry(item, project, now))
+    return calendar_history(rows)
