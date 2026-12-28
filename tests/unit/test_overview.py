@@ -815,8 +815,17 @@ def test_periods_match_scans_and_empty_baseline(page, folder, lang):
                 page.locator("#periodResult tbody tr").nth(j).locator("td").nth(i + 1)
             )
             assert cell.inner_text() == str(totals[k])
-    assert "%" in page.inner_text("#periodResult")
+    rows = page.locator("#periodResult tbody tr")
+    assert rows.nth(2).locator("td").all_inner_texts()[1:] == ["3", "4"]
+    averages = rows.nth(3).locator("td").all_inner_texts()[1:]
+    assert averages == ["102", "107,5" if lang == "ru" else "107.5"]
+    assert page.inner_text("#periodResult").count("%") == 2
+    page.fill("#bEnd", "2026-01-11")
+    assert rows.nth(3).locator("td").nth(2).inner_text() == "86"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate(
+        "$('periodResult').scrollWidth <= $('periodResult').clientWidth"
+    )
     page.fill("#aStart", "2026-01-11")
     assert not page.locator("#periodResult table").count()
     page.fill("#aEnd", "2026-01-12")
@@ -841,6 +850,36 @@ def test_storage_blocked_and_incomplete_period(page, folder):
     page.click("#periodCompare summary")
     page.fill("#aStart", "2026-01-01")
     assert "Неполные сутки" in page.inner_text("#periodResult")
+    assert (
+        page.locator("#periodResult tbody tr").nth(3).locator("td").nth(1).inner_text()
+        == "—"
+    )
     assert "В снимке есть пропуски" in page.inner_text("#periodResult")
     page.select_option("#fproject_alias", "P01")
     assert page.evaluate("view.length>0")
+
+
+def test_filter_storage_privacy_and_new_snapshot(page, folder):
+    data = sample()
+    out = folder / "private.html"
+
+    def write():
+        out.write_text(render(data, names={"P01": "PRIVATE_PROJECT"}), "utf8")
+
+    write()
+    page.goto(out.as_uri())
+    page.select_option("#fproject_alias", "P01")
+    page.click("#savedFilters summary")
+    page.click("#saveFilters")
+    stored = page.evaluate("Object.entries(localStorage)")
+    assert len(stored) == 1
+    assert "PRIVATE_PROJECT" not in str(stored) and "P01" not in str(stored)
+    assert page.evaluate("JSON.parse(Object.values(localStorage)[0])") == [
+        [1, 0, 0, 0, 0, 0],
+        "",
+        "",
+    ]
+    write()
+    page.reload()
+    assert page.input_value("#fproject_alias") == ""
+    assert page.evaluate("Object.entries(localStorage)") == stored

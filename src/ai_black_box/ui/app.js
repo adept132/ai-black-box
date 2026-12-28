@@ -1683,19 +1683,26 @@ function setupPeriods() {
       const coverage = [];
       if (partial) coverage.push(tr("В снимке есть пропуски"));
       if (clipped) coverage.push(tr("Неполные сутки"));
-      return {calls, u, coverage: coverage.join(" · ") || tr("Полные сутки")};
+      // ISO date labels, not elapsed local hours (DST days can be 23 or 25 hours).
+      const days = 1 + (Date.parse(hi) - Date.parse(lo)) / 86400000;
+      const daily = clipped || (partial && !calls) ? null : u / days;
+      return {calls, u, days, daily, coverage: coverage.join(" · ") || tr("Полные сутки")};
     }
     const left = summarize(a,b), right = summarize(c,d);
     const show = (x, k) => partial && !x.calls ? "—" : n(x[k]);
     output.innerHTML = tbl([tr("Показатель"), "A", "B"], [
       [tr("Вызовы"), show(left,"calls"), show(right,"calls")],
       [tr("Всего U"), show(left,"u"), show(right,"u")],
+      [tr("Календарных дней"), n(left.days), n(right.days)],
+      [tr("U в день"), n(left.daily), n(right.daily)],
       [tr("Покрытие"), left.coverage, right.coverage],
     ]);
-    const delta = !left.u || (partial && !right.calls)
-      ? tr("Недостаточно данных")
-      : pct(right.u - left.u, left.u);
-    element(output, "p", tr("Изменение U · ") + delta + (partial ? tr(" · Только доступные вызовы") : ""));
+    const change = (base, value) =>
+      !base || value == null ? tr("Недостаточно данных") : pct(value - base, base);
+    element(output, "p", tr("Изменение U · ") +
+      change(left.u, partial && !right.calls ? null : right.u) +
+      tr(" · Изменение U в день · ") + change(left.daily, right.daily) +
+      (partial ? tr(" · Только доступные вызовы") : ""));
   }
   panel.onchange = update;
   panel.ontoggle = () => { if (panel.open) update(); };

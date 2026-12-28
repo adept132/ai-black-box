@@ -15,6 +15,7 @@
 <summary>Сохранённые фильтры</summary>
 <p>Один набор для каждого языка отчёта в этом браузере. При открытии он применится автоматически. Сброс меняет только текущий вид.</p>
 <div class="line"><button id="saveFilters">Сохранить фильтры</button><button id="restoreFilters">Применить</button><button id="forgetFilters">Удалить набор</button></div>
+<p>Браузер хранит номера выбранных пунктов и даты. После перемещения файла набор может стать недоступен. Новый отчёт открывается без набора.</p>
 <p id="saveStatus" role="status"></p>
 </details>
 <details id="periodCompare" hidden>
@@ -25,8 +26,8 @@
 <fieldset><legend>Период A</legend><label>С<input type="date" id="aStart"></label><label>По<input type="date" id="aEnd"></label></fieldset>
 <fieldset><legend>Период B</legend><label>С<input type="date" id="bStart"></label><label>По<input type="date" id="bEnd"></label></fieldset>
 </div>
-<div id="periodResult" class="scroll" role="status"></div>
-<p>Изменение U считается от A к B без поправки на длину периода. Пропуски в снимке не всегда можно отнести к конкретной дате.</p>
+<div id="periodResult" class="scroll" role="status" tabindex="0"></div>
+<p>Изменение считается от A к B. Среднее за день включает дни без вызовов. Если снимок обрезает сутки, среднее для этого периода не показано. Пропуски не всегда можно отнести к конкретной дате.</p>
 </details>
 <div id="dateError" role="alert"></div>
 <div class="line" id="repair" hidden><button id="swap" hidden>Поменять даты местами</button><button id="clearDates">Сбросить только даты</button></div>

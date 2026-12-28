@@ -754,4 +754,11 @@ header a:focus-visible {outline-color: var(--peak)}
 .rangePair label { flex: 1 1 130px; min-width: 0; }
 .rangePair input, #periodProject { width: 100%; min-width: 0; }
 #periodCompare, #savedFilters { margin: 8px 0; }
-#periodResult table { min-width: 0; }
+#periodResult table {
+  min-width: 0;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#periodResult th:first-child { width: 36%; }
+#periodResult td { font-variant-numeric: tabular-nums; }
