@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.7.4 · Очередь проверки пересечений
+
+Review filtered overlaps by duration, U or local matches. Inspect either stream and return to the same card.
+
+Добавлена очередь с фильтрами, сортировкой, переходом по страницам и возвратом к каждой из четырёх границ фрагмента. [Методика](docs/versions/v0.7.4.md).
+
 ## 0.7.3 · Сходство в паре
 
 Use `--similarity` to compare requests and outputs within a task and by fragment. Wait operations are counted separately.

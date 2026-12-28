@@ -351,3 +351,83 @@ def test_branch_scope_switch(page, lang, width):
                 "А" <= c <= "я" for c in page.inner_text(".branchComparison")
             )
         page.goto("about:blank")
+
+
+@pytest.mark.parametrize("lang,width", [("en", 360), ("ru", 1280)])
+def test_queue_review(page, lang, width):
+    with TemporaryDirectory() as tmp:
+        target = Path(tmp) / "queue.html"
+        report = sample(similarity=True)
+        target.write_text(render(report, True, lang=lang), encoding="utf8")
+        page.set_viewport_size(dict(width=width, height=890))
+        page.goto(target.as_uri())
+        page.click("#delegation > summary")
+        page.click("#reviewQueue > summary")
+        page.wait_for_selector(".queueCard")
+        assert page.locator(".queueCard").count() == 6
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        if lang == "en":
+            assert not any("А" <= c <= "я" for c in page.inner_text("#reviewQueue"))
+        page.select_option("#queueSort", "matches")
+        assert ("Match" if lang == "en" else "Совпадение") in page.locator(
+            ".queueMetrics strong"
+        ).first.inner_text()
+        page.select_option("#queueSignal", "match")
+        assert page.locator(".queueCard").count() == 3
+        page.select_option("#queueSignal", "missing")
+        assert page.locator(".queueCard").count() == 6
+        page.select_option("#queueSignal", "")
+        page.fill("#queuePage", "2")
+        page.locator("#queuePage").press("Tab")
+        assert page.locator("#queueNext").is_disabled()
+        page.select_option("#queueSort", "u")
+        page.select_option("#queueRelation", "direct")
+        page.click("#queueNext")
+        before = page.inner_text("#reviewQueue")
+        assert "7–7 / 7" in before
+        for button in page.locator(".queueSide button").all():
+            button.press("Enter")
+            page.keyboard.press("Escape")
+            assert button.evaluate("el=>el===document.activeElement")
+            assert page.inner_text("#reviewQueue") == before
+        page.select_option("#queueRelation", "siblings")
+        assert page.locator(".queueCard").count() == 5
+        page.select_option("#queueTask", index=1)
+        page.select_option("#frole", index=1)
+        assert page.locator(".queueCard").count() == 0
+        page.select_option("#frole", index=0)
+        assert page.locator(".queueCard").count() == 5
+        page.goto("about:blank")
+
+
+def test_queue_boundary_filter(page):
+    with TemporaryDirectory() as tmp:
+        target = Path(tmp) / "queue.html"
+        report = sample(similarity=True)
+        # Filter out just the middle call in one stream. Neither adjacent
+        # interval survives, and the outer calls cannot create a new one.
+        stream = report["delegation"]["episodes"][0]["evidence"][0]["stream"]
+        for row in report["calls"]:
+            row["model"] = (
+                "hide"
+                if row["log_alias"] == stream and row["call_index"] == 2
+                else "keep"
+            )
+        target.write_text(render(report, True), encoding="utf8")
+        page.goto(target.as_uri())
+        page.click("#delegation > summary")
+        page.click("#reviewQueue > summary")
+        page.select_option("#queueRelation", "siblings")
+        assert page.locator(".queueCard").count() == 5
+        page.select_option("#fmodel", "keep")
+        assert page.locator(".queueCard").count() == 2
+        assert not page.locator(
+            f'.queueSide button[aria-label^="{stream}"][aria-label$="#2"]'
+        ).count()
+        page.goto("about:blank")
+
+
+def test_queue_breaks():
+    tree, rows = streams()
+    d = summarize(tree, rows, {3})
+    assert d["coverage"]["breaks"] == 1 and not d["episodes"]

@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 from .episodes import MAX_GAP_MS
 
 
-def _intervals(calls, broken):
+def _intervals(calls, broken, counts):
     # Rows are grouped by stream and ordered by time. Never stitch across a gap.
     prev = None
     for i, row in calls:
@@ -16,13 +16,17 @@ def _intervals(calls, broken):
                 and row["call_index"] == prev["call_index"] + 1
                 and row["task_alias"] == prev["task_alias"]
                 and row["project_alias"] == prev["project_alias"]
-                and row["gap_ms"] == delta
-                and 0 < delta <= MAX_GAP_MS
-                and row["new_turn"] is False
-                and not row["compacted"]
-                and i not in broken
             ):
-                yield prev, row
+                if (
+                    row["gap_ms"] == delta
+                    and 0 < delta <= MAX_GAP_MS
+                    and row["new_turn"] is False
+                    and not row["compacted"]
+                    and i not in broken
+                ):
+                    yield prev, row
+                else:
+                    counts["breaks"] += 1
         prev = row
 
 
@@ -214,7 +218,7 @@ def summarize(tree, calls, broken=(), *, facts=None):
                 counts["eligible"] += 1
                 yield i, row
 
-    for a, b in _intervals(eligible(), broken):
+    for a, b in _intervals(eligible(), broken, counts):
         key = a["group_alias"], a["project_alias"], a["task_alias"]
         windows[key].append((a, b))
         tasks[key].add(a["log_alias"])

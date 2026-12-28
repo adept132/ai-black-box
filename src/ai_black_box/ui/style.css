@@ -872,3 +872,14 @@ header a:focus-visible {outline-color: var(--peak)}
 .branchRow small {margin:0 0 3px;font-weight:400}
 @media(max-width:980px){.branchRow {grid-template-columns:repeat(3,minmax(0,1fr))}.branchRow strong {grid-column:1/-1}}
 @media(max-width:580px){.branchRow {grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#reviewQueue {margin:12px 0;padding:12px;background:var(--canvas);border-radius:10px}
+.queueCard {padding:14px;margin:12px 0;background:var(--paper);border-radius:8px;overflow-wrap:anywhere}
+.queueCard h4 {margin:0}
+.queueCard p {font-variant-numeric:tabular-nums}
+.queueMetrics,.queueSide {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.queueMetrics strong {color:var(--ink)}
+.queueSide button {min-height:44px}
+.queueCard .experimentFields {grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr))}
+#queuePage {width:7rem;max-width:100%}
+#reviewQueue .line {justify-content:flex-start;gap:12px;margin:12px 0}
