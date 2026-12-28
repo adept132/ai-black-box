@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.6.5 · Проверка достоверности
+
+Reproduce paired source attribution errors and measure open-panel filtering, CSV consistency and keyboard return at up to 500,000 calls. Event signals remain observations.
+
+Добавлены парные проверки ошибок разметки, контроль без известных источников и замеры открытого раздела роста на трёх размерах истории. [Методика и результаты](docs/versions/v0.6.5.md).
+
 ## 0.6.4 · Рост в выборке
 
 Switch between the full snapshot and filtered pairs. Browse every input increase and compare similar episodes without losing your place.
