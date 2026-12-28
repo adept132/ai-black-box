@@ -2,6 +2,8 @@
 
 ## 0.1.2 · Доступность отчёта
 
+[Релиз 0.1.2](https://github.com/adept132/ai-black-box/releases/tag/v0.1.2) опубликован 28 декабря 2026 года (UTC). Пройдены [CI тега](https://github.com/adept132/ai-black-box/actions/runs/52279710699), [сборка Windows](https://github.com/adept132/ai-black-box/actions/runs/52279328725) и [Pages](https://github.com/adept132/ai-black-box/actions/runs/52280073509). Все шесть файлов скачаны без авторизации и сверены по SHA-256. Для публичного ZIP проверены индекс, лицензии, doctor и демо EN/RU без Python и Codex в PATH. Все 14 адресов из sitemap ответили HTTP 200. EXE без подписи. Живые диалоги T14/T21 для этой сборки не повторялись.
+
 [Сценарий EN/RU](versions/v0.1.2.md). Данные синтетические. Время автоматизированного ввода не измеряет удобство для человека.
 
 | Способ проверки | Результат |
