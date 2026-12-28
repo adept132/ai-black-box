@@ -785,3 +785,20 @@ header a:focus-visible {outline-color: var(--peak)}
 #timeline .experimentFields > div, #scenarioResult {padding:12px;border-radius:8px;background:var(--paper)}
 #scenarioResult {background:var(--canvas);border:1px dashed var(--slate);overflow-wrap:anywhere}
 .checkWarning { color:var(--warning);font-weight:600 }
+
+.trends select {max-width:100%;width:100%}
+.plots {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem}
+.weekPlot {min-width:0}
+.weekPlot small {display:block;color:var(--slate);font-variant-numeric:tabular-nums}
+.dailyBars {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:8px 0}
+.dailyBars button {display:flex;flex-direction:column;justify-content:end;align-items:center;min-width:0;height:126px;padding:3px 0;border:1px solid transparent;border-radius:4px;background:var(--canvas)}
+.dailyBars button:hover,.dailyBars button[aria-pressed=true] {border-color:var(--accent);background:var(--selected);color:var(--ink)}
+.dailyBars button span {display:flex;align-items:end;justify-content:center;width:74%;border-radius:3px 3px 0 0;background:var(--accent)}
+.weekPlot:first-child .dailyBars button span {background:var(--slate)}
+.dailyBars button[data-missing=true] {background:repeating-linear-gradient(135deg,var(--paper) 0 5px,var(--canvas) 5px 9px)}
+.dailyBars button small {font-size:12px;margin-top:4px}
+.dayReading {padding:10px;background:var(--canvas);font-variant-numeric:tabular-nums}
+.trends table {min-width:0;white-space:normal;overflow-wrap:anywhere}
+.trends th:first-child {width:46%}
+.trends td:first-child,.trends th:first-child {text-align:left}
+@media(max-width:520px){#timeline li:has(.trends) {padding:9px}.trends {padding:10px}.trends td,.trends th {padding:6px 3px}}

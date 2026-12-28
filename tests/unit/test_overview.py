@@ -954,7 +954,7 @@ def test_calendar_and_scenarios(page, folder, lang, width):
     assert ("Not comparable" if lang == "en" else "Несопоставимо") in text
     assert ("Model mix changed" if lang == "en" else "Изменился состав моделей") in text
     assert "-4" not in text
-    page.click("#timeline details summary")
+    page.click("#timeline .comparability summary")
     assert "75" in page.inner_text("#timeline")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.select_option("#calendarProject", "P01")
@@ -988,3 +988,48 @@ def test_calendar_and_scenarios(page, folder, lang, width):
     assert page.evaluate(
         'document.getElementById("scenarioResult").textContent.includes(n(9007199254740991n*365n))'
     )
+
+
+@pytest.mark.parametrize(
+    ("lang", "width"), [("en", 360), ("ru", 1366), ("en", 1366), ("ru", 360)]
+)
+def test_daily_experiment_metrics(page, folder, lang, width):
+    from ai_black_box.report import demo_calendar
+
+    out = folder / "daily.html"
+    page.set_viewport_size({"width": width, "height": 800})
+    out.write_text(
+        render(sample(), True, experiments=demo_calendar(), lang=lang), "utf8"
+    )
+    page.goto(out.as_uri())
+    page.click("#calendar summary")
+    page.select_option("#calendarProject", "P01")
+    page.select_option("#calendarState", "finished")
+    page.click(".trends summary")
+    page.wait_for_selector(".dailyBars")
+    assert page.locator(".dailyBars button").count() == 14
+    assert page.locator(".dailyBars [data-missing=true]").count() == 1
+    assert page.evaluate("""() => {
+      const rows=document.querySelectorAll(".trends tbody tr");
+      return rows[1].cells[1].textContent===n(192000)
+        && rows[1].cells[2].textContent===n(128000)
+        && rows[2].cells[1].textContent===n(100*621500/(621500+192000))
+        && rows[4].cells[1].textContent==="18"
+        && rows[12].cells[1].textContent===n(15375)
+        && rows[16].cells[2].textContent===n(2917);
+    }""")
+    page.select_option(".trends select", "child_calls")
+    page.locator(".dailyBars button").nth(11).press("Enter")
+    assert ("No data" if lang == "en" else "Нет данных") in page.inner_text(
+        ".dayReading"
+    )
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if lang == "en":
+        assert not any("А" <= c <= "я" for c in page.inner_text(".trends"))
+    page.select_option("#calendarState", "active")
+    page.click(".trends summary")
+    page.wait_for_selector(".dailyBars")
+    page.locator(".dailyBars button").last.press("Enter")
+    assert (
+        "Not measured yet" if lang == "en" else "Ещё нет замера"
+    ) in page.inner_text(".dayReading")

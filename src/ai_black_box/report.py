@@ -223,20 +223,45 @@ def demo_calendar():
     """Synthetic events only. Never read project storage for demo."""
     from .actions import WEEK
     from .projects import _calendar_entry, calendar_history
+    from .window_metrics import DAY, summarize
 
     now = int(datetime.now(UTC).timestamp() * 1000)
 
-    def sample_metrics(u):
+    def sample_metrics(u, interim=False):
+        # Generate internally consistent task and call distributions.
+        counts = [1] * 4 + [3] * 6 + [9] * 4 + [21] * 2
+        if interim:
+            counts = [1, 3, 3, 9, 9]
+        tasks = []
+        for i, count in enumerate(counts):
+            amount = u * 1000 + (2 * i - len(counts) + 1) * 250
+            day = i % 2 if interim else i % 7
+            if u == 8 and day == 4:
+                day = 5
+            tasks.append(
+                [
+                    dict(
+                        timestamp_ms=day * DAY + j * 1000,
+                        uncached=amount // count + int(j < amount % count),
+                        cached=5000 + 500 * day,
+                        child=(j % 4 == 3),
+                    )
+                    for j in range(count)
+                ]
+            )
+        distribution = summarize(tasks, 0, 2 * DAY if interim else WEEK)
+        days = [d for d in distribution["days"] if d]
         return dict(
-            tasks=16,
-            eligible=40,
+            tasks=len(tasks),
+            eligible=13 if interim else 40,
             large=u,
-            median_u=u * 1000,
+            median_u=distribution["task_u"][0],
             median_output=u * 120,
-            child_share=0.2,
+            child_share=sum(d["child_u"] for d in days) / sum(d["u"] for d in days),
             excluded_tasks=1,
             coverage=1,
             partial=False,
+            distribution=distribution,
         )
 
     rows = []
@@ -256,18 +281,16 @@ def demo_calendar():
             outcome="decreased",
             checked=now - 3600000 if state == "active" else start + WEEK,
             baseline_profile=dict(
-                version=1, models={"a": 60, "b": 20}, sizes=[4, 6, 4, 2]
+                version=1, models={"a": 75, "b": 25}, sizes=[4, 6, 4, 2]
             ),
             observed_profile=dict(
-                version=1, models={"a": 55, "b": 25}, sizes=[4, 5, 5, 2]
+                version=1, models={"a": 70, "b": 30}, sizes=[4, 6, 4, 2]
             ),
             before=sample_metrics(12),
-            after=sample_metrics(8)
-            if state != "active"
-            else dict(tasks=5, eligible=13, partial=False),
+            after=sample_metrics(8, interim=state == "active"),
         )
         if project == "P03":
-            item["observed_profile"]["models"] = {"b": 80}
+            item["observed_profile"]["models"] = {"b": 100}
             item["outcome"] = "incomparable"
         rows.append(_calendar_entry(item, project, now))
     return calendar_history(rows)

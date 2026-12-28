@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.5.2 · Динамика эксперимента
+
+The experiment calendar now compares daily usage, cache share and subagent activity on a shared scale. It shows median, P75, P90 and P95 for both tasks and calls and flags incomplete days and small samples.
+
+В календаре можно сравнить два семидневных окна по дням. Добавлены доля кеша, активность субагентов, медиана и верхние перцентили U по задачам и вызовам. [Методика](docs/versions/v0.5.2.md).
+
 ## 0.5.1 · Достоверность сравнения
 
 - [Проверка моделей, интенсивности и структуры задач](docs/versions/v0.5.1.md) перед оценкой изменения.

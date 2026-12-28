@@ -1475,6 +1475,121 @@ function calculateScenario() {
 }
 for (const id of ["reduction","periods"]) $(id).oninput = calculateScenario;
 
+function setupTrends(card, experiment) {
+  const series = experiment.series;
+  if (!series) {
+    element(card, "p", tr("Для этого замера нет дневной статистики."));
+    return;
+  }
+  const details = element(card, "details", "", "trends");
+  element(details, "summary", tr("Динамика по дням и распределение U"));
+  details.ontoggle = () => {
+    if (!details.open) return;
+    details.ontoggle = null;
+    const day = 86400000;
+    const names = [tr("До"), tr("После")];
+    const controls = element(details, "label", tr("Показатель по дням"));
+    const metric = element(controls, "select", "");
+    const metrics = {
+      u: tr("Вход вне кеша") + " · U",
+      cache: tr("Доля кеша, %"),
+      calls: tr("Вызовы"),
+      child_calls: tr("Вызовы субагентов"),
+      child_u: tr("U субагентов"),
+      perCall: tr("U на вызов"),
+    };
+    for (const [key,title] of Object.entries(metrics)) metric.add(new Option(title,key));
+    function value(d, key) {
+      if (!d) return null;
+      if (key === "cache") return d.u+d.cached ? 100*d.cached/(d.u+d.cached) : null;
+      if (key === "perCall") return d.u/d.calls;
+      return d[key];
+    }
+    const scale = element(details, "p", "");
+    const plots = element(details, "div", "", "plots");
+    const status = element(details, "p", "", "dayReading");
+    status.setAttribute("role","status");
+    const days = series.flatMap(sample => sample?.days || Array(7).fill(null));
+    const buttons = [];
+    const instant = i => experiment.start + (i-7)*day;
+    let selected = Math.max(0, days.findIndex(Boolean));
+    const pending = i => i >= 7 && experiment.state === "active" &&
+      (!experiment.checked || instant(i) >= experiment.checked);
+    const end = i => experiment.state === "active" && i >= 7 && !pending(i)
+      ? Math.min(instant(i+1),experiment.checked) : instant(i+1);
+    function reading(i) {
+      const result = value(days[i],metric.value);
+      return df.format(instant(i)) + " → " + df.format(end(i)) + " · " +
+        (pending(i) ? tr("Ещё нет замера") : result == null ? tr("Нет данных") :
+          metrics[metric.value] + " · " + n(result));
+    }
+    function selectDay(i) {
+      selected = i;
+      buttons.forEach((button,j) => button.setAttribute("aria-pressed",String(i === j)));
+      status.textContent = reading(i);
+    }
+    names.forEach((name,side) => {
+      const panel = element(plots, "div", "", "weekPlot");
+      element(panel, "b", name + " · " + (side ? tr("Старт наблюдения") : tr("Начало базы")));
+      element(panel, "small", df.format(instant(side*7)));
+      const bars = element(panel, "div", "", "dailyBars");
+      for (let j=0; j<7; j++) {
+        const i = side*7+j;
+        const button = element(bars, "button", "");
+        buttons.push(button);
+        element(button,"span","");
+        element(button,"small", (side ? "+" : "−") + (side ? j+1 : 7-j));
+        button.onclick = () => selectDay(i);
+        button.onfocus = () => selectDay(i);
+      }
+      element(panel,"small",(side ? tr("Конец наблюдения") : tr("Старт наблюдения")) +
+        " · " + df.format(instant(side*7+7)));
+    });
+    function refresh() {
+      const values = days.map(d => value(d,metric.value));
+      const max = metric.value === "cache" ? 100 : Math.max(0,...values);
+      scale.textContent = tr("Общая шкала") + " · 0–" + n(max) + " · " + D.timezone;
+      buttons.forEach((button,i) => {
+        const v = values[i];
+        button.title = reading(i);
+        button.setAttribute("aria-label",button.title);
+        button.dataset.missing = String(v == null);
+        button.firstChild.style.height = (v && max ? Math.max(1,92*v/max) : 0) + "px";
+        button.firstChild.textContent = v == null ? "—" : v === 0 ? "0" : "";
+      });
+      selectDay(selected);
+    }
+    metric.onchange = refresh;
+    refresh();
+    element(details,"p",tr("Сутки по 24 часа от старта. Прочерк означает отсутствие данных. Учитываются только вызовы завершённых задач."));
+    if (experiment.state === "active") element(details,"p",tr("После старта показаны данные до последней проверки. Последние сутки могут быть неполными."),"checkWarning");
+    if (series.some(sample => !sample)) element(details,"p",tr("Одно из окон не содержит нового замера."),"checkWarning");
+    if (series.some(sample => sample?.partial)) element(details,"p",tr("Неполное покрытие"),"checkWarning");
+    if (series.some(sample => sample && sample.tasks < 20))
+      element(details,"p",tr("В одном из окон меньше 20 задач. Верхние процентили чувствительны к отдельным задачам."),"checkWarning");
+    const totals = series.map(sample => {
+      const valid = sample?.days.filter(Boolean);
+      if (!valid?.length) return null;
+      return Object.fromEntries(["u","cached","calls","child_calls","child_u"].map(k => [k,sum(valid,k)]));
+    });
+    const rows = [];
+    function add(title,fn) {
+      rows.push([title,...series.map((sample,i) => sample && totals[i] ? n(fn(sample,totals[i])) : "—")]);
+    }
+    add(tr("Задачи"),s => s.tasks);
+    for (const [key,title] of Object.entries(metrics)) add(title,(_,t) => value(t,key));
+    add(tr("Доля U субагентов, %"),(_,t) => t.u ? 100*t.child_u/t.u : null);
+    add(tr("Среднее U на задачу"),(s,t) => t.u/s.tasks);
+    for (const [key,title] of [["task_u",tr("U на задачу")],["call_u",tr("U на вызов")]])
+      [tr("Медиана"),"P75","P90","P95"].forEach((p,i) => add(title + " · " + p,s => s[key]?.[i]));
+    const table = element(details, "div", "", "scroll");
+    table.tabIndex = 0;
+    table.setAttribute("role","region");
+    table.setAttribute("aria-label",tr("Сводка двух окон"));
+    table.innerHTML = tbl([tr("Показатель"),...names],rows);
+  };
+}
+
 function setupCalendar() {
   const history = D.experiments, info = $("calendarInfo");
   if (!history) {
@@ -1516,6 +1631,7 @@ function setupCalendar() {
         if (x.cancelled) element(card, "p", tr("Отмена") + " · " + df.format(x.cancelled));
         continue;
       }
+      setupTrends(card, x);
       if (x.state === "active" || x.due > D.generated_ms || x.status === "observing") {
         element(card, "p", (x.due > D.generated_ms ? tr("Проверить после") : tr("Пора проверить")) +
           " " + df.format(x.due));
@@ -1550,7 +1666,7 @@ function setupCalendar() {
       if (x.reasons?.length)
         element(card,"p",x.reasons.map(k => reasons[k]).join(" · "),"checkWarning");
       if (x.models_pp != null || x.sizes_pp != null) {
-        const checks=element(card,"details","");
+        const checks=element(card,"details","","comparability");
         element(checks,"summary",tr("Сопоставимость и контрольные показатели"));
         element(checks,"p",tr("Различие долей, п. п. · модели / группы задач") + " · " +
           n(x.models_pp) + " / " + n(x.sizes_pp));

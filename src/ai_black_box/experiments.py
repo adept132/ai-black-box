@@ -22,6 +22,7 @@ from .actions import (
 )
 from .analytics import Ledger
 from .projects import SCOPE_VERSION
+from .window_metrics import DAY, summarize
 
 
 def measure(book, project, start, end, *, profile=None, experiment_id=None):
@@ -95,7 +96,9 @@ def measure(book, project, start, end, *, profile=None, experiment_id=None):
             bins[sum(len(task) > cut for cut in (1, 5, 20))] += 1
         profile.update(version=1, models=dict(models), sizes=bins)
     total = sum(x["uncached"] for x in rows)
+    distribution = summarize(tasks, start, end) if 0 <= end - start <= 7 * DAY else None
     return dict(
+        distribution=distribution,
         tasks=len(tasks),
         excluded_tasks=len(groups) - len(tasks),
         missing_calls=missing,
@@ -343,6 +346,11 @@ def execute(a, project, paths, now, respond):
                     delta=result["delta"],
                 )
             write(folder, e)
+            # The CLI response has an 8 KiB limit. The detailed series stays local.
+            for key in ("before", "after"):
+                result[key] = {
+                    k: v for k, v in result[key].items() if k != "distribution"
+                }
             return respond(
                 result.pop("status"), dict(**summary(e), **result), book.c, book.code
             )

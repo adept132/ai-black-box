@@ -432,3 +432,34 @@ def test_profile_boundaries_and_progress():
     row = _calendar_entry(item, "P01", START + 2 * DAY)
     assert row["progress"]["tasks"] == 12 and "delta" not in row
     assert "SECRET" not in json.dumps(row) and "models" not in json.dumps(row)
+
+
+def test_calendar_from_two_measured_weeks(workspace):
+    from statistics import quantiles
+
+    from ai_black_box.projects import _calendar_entry
+
+    base, a, _ = workspace
+    journal(base, "root", a, [(str(i), None, 100 + i) for i in range(14)])
+    journal(base, "child", None, [(str(i), None, 3 * i + 1) for i in range(14)], "root")
+    book = ledger(base)
+    mid, end = START + 7 * DAY, START + 14 * DAY
+    item = dict(
+        action="logs",
+        start=mid,
+        status="finished",
+        before=measure(book, a, START, mid),
+        after=measure(book, a, mid, end),
+    )
+    row = _calendar_entry(item, "P01", end)
+    for offset, sample in zip((0, 7), row["series"], strict=True):
+        days = range(offset, offset + 7)
+        assert sample["tasks"] == 7
+        assert [day["u"] for day in sample["days"]] == [101 + 4 * i for i in days]
+        assert [day["child_u"] for day in sample["days"]] == [3 * i + 1 for i in days]
+        for metric, values in (
+            ("task_u", [101 + 4 * i for i in days]),
+            ("call_u", [v for i in days for v in (100 + i, 3 * i + 1)]),
+        ):
+            q = quantiles(values, n=100, method="inclusive")
+            assert sample[metric] == pytest.approx([q[i - 1] for i in (50, 75, 90, 95)])

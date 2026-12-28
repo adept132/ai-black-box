@@ -271,6 +271,7 @@ def _calendar_entry(item, alias, now):
     """Derive display values from whitelisted fields, never from stored deltas."""
     from .actions import WEEK
     from .experiments import compare
+    from .window_metrics import public_summary
 
     action, start, state = item["action"], item["start"], item["status"]
     due = start + WEEK
@@ -280,11 +281,15 @@ def _calendar_entry(item, alias, now):
         if type(stop) is int and start <= stop <= now:
             row["cancelled"] = stop
         return row
+    series = [public_summary(item.get("before")), None]
     if state == "active":
         checked = item.get("checked")
         if type(checked) is int and start <= checked < due and checked <= now:
             row["checked"] = checked
             row["progress"] = _sample_size(item.get("after", {}))
+            series[1] = public_summary(item.get("after"))
+        if any(series):
+            row["series"] = series
         return row
 
     quality = item.get("quality")
@@ -299,6 +304,9 @@ def _calendar_entry(item, alias, now):
     if now < due or type(checked) is not int or not due <= checked <= now:
         row["status"] = "observing"
         return row
+    series[1] = public_summary(item.get("after"))
+    if any(series):
+        row["series"] = series
     if any(v["tasks"] is None for v in row["samples"]):
         row["reasons"] = ["few_tasks"]
         return row
