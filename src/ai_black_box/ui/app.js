@@ -164,6 +164,9 @@ element(
     n(coverage.incomplete_tail) +
     tr(". Для ошибок чтения и конфликтов влияние на период неизвестно."),
 );
+if (coverage.mixed_without_detail) {
+  element(diagnostics, "p", tr("В части файлов за этот период есть только контрольные события token_count. В итог включены лишь вызовы с подробными данными. Число пропусков неизвестно."));
+}
 element(diagnostics, "h3", tr("Счётчики всего сканирования"));
 element(
   diagnostics,
@@ -174,6 +177,7 @@ const counters = {
   files_seen: tr("Найдено файлов"),
   files_read: tr("Прочитано файлов"),
   compressed: tr("Сжатых файлов"),
+  mixed_without_detail: tr("Смешанных файлов без детализации за период"),
   unsupported: tr("Файлов без детализации"),
   unreadable: tr("Ошибок доступа"),
   broken_archive: tr("Повреждённых архивов"),
@@ -584,7 +588,7 @@ function draw() {
         ? tr("Нет совпадений по фильтрам. Измените условия или нажмите «Сбросить».")
         : unavailable
           ? tr("Детализация недоступна. ") +
-            (coverage.unsupported_inside || coverage.unsupported_unknown
+            (coverage.unsupported_inside || coverage.unsupported_unknown || coverage.mixed_without_detail
               ? tr("Для token_count нельзя определить расход отдельных вызовов. Выберите журналы с token_usage_record.")
               : tr("Есть пропуски при чтении. Проверьте диагностику покрытия и повторите сканирование."))
           : tr("Нет событий с расходом в этом периоде. Попробуйте другой период сканирования.");

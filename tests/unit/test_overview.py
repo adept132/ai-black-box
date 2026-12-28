@@ -714,3 +714,19 @@ def test_stream_boundaries(demo):
         assert demo.locator("#" + opposite + ":focus").count()
         assert demo.evaluate("current.log_alias") == "L003"
         demo.keyboard.press("Escape")
+
+
+@pytest.mark.parametrize("lang", ["en", "ru"])
+def test_mixed_coverage_message(page, folder, lang):
+    data = sample()
+    data.update(calls=[], warnings=["partial"], archive_only=False)
+    data["coverage"]["mixed_without_detail"] = 1
+    out = folder / "mixed.html"
+    out.write_text(render(data, lang=lang), "utf8")
+    page.goto(out.as_uri())
+    assert "token_count" in page.inner_text("#lead")
+    assert page.locator("#cards strong").first.inner_text() == "—"
+    reason = (
+        "only token_count controls" if lang == "en" else "только контрольные события"
+    )
+    assert reason in page.text_content("#coverage")

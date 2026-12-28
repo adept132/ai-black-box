@@ -1,4 +1,6 @@
 {
+  "Смешанных файлов без детализации за период": "Mixed files with token_count but no token_usage_record in the selected period",
+  "В части файлов за этот период есть только контрольные события token_count. В итог включены лишь вызовы с подробными данными. Число пропусков неизвестно.": "Some files have only token_count controls in this period. Totals include only detailed calls. The number of missing calls is unknown.",
   "AI Black Box · Локальный отчёт": "AI Black Box · Local report",
   "К главному выводу": "Skip to the main finding",
   "Обзор расхода": "Token usage",

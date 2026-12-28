@@ -18,6 +18,7 @@ ERRORS = [
     "missing_fields",
     "conflicts",
     "unsupported",
+    "mixed_without_detail",
     "unreadable",
     "incomplete_tail",
     "oversize",
@@ -188,6 +189,7 @@ def scan(paths, start, end, consume=None, progress=False):
             label = "Сканирование" if progress == "ru" else "Scan"
             print(f"{label} {i}/{len(files)}", file=sys.stderr)
         state = {}
+        records_before = c["records"]
         usage = False
         legacy = set()
         try:
@@ -234,6 +236,9 @@ def scan(paths, start, end, consume=None, progress=False):
                     k for k in ("inside", "unknown", "outside") if k in legacy
                 )
                 c["unsupported_" + bucket] += 1
+            elif "inside" in legacy and c["records"] == records_before:
+                # A different window's usage record cannot establish coverage here.
+                c["mixed_without_detail"] += 1
         except OSError:
             c["unreadable"] += 1
         except zstd.ZstdError:
