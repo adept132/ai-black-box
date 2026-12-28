@@ -2,7 +2,9 @@
 
 ## 0.5.2 · Динамика эксперимента
 
-[Методика](versions/v0.5.2.md). Синтетические журналы двух недель с вызовами субагента проверены по дневным суммам и независимому расчёту через statistics.quantiles. В демо проверены границы наблюдения, пропуски и малая выборка. Живые T14/T21, NVDA и физическое касание не повторялись. Сборка локальная, EXE без подписи.
+[Методика](versions/v0.5.2.md). Синтетические журналы двух недель с вызовами субагента проверены по дневным суммам и независимому расчёту через statistics.quantiles. В демо проверены границы наблюдения, пропуски и малая выборка. Живые T14/T21, NVDA и физическое касание не повторялись. EXE без подписи.
+
+28 декабря 2026 опубликован [v0.5.2](https://github.com/adept132/ai-black-box/releases/tag/v0.5.2) из e6d0d4f. Прошли [CI ветки](https://github.com/adept132/ai-black-box/actions/runs/52367222760), [Windows](https://github.com/adept132/ai-black-box/actions/runs/52367222342), [CI тега](https://github.com/adept132/ai-black-box/actions/runs/52367575553) и [Pages](https://github.com/adept132/ai-black-box/actions/runs/52367916753). Все 14 страниц ответили HTTP 200. SHA-256 шести файлов совпали после анонимного скачивания. Windows ZIP (SHA-256 `0dff634148ebd1f445abc333ab5a2fc5c2ef83cadfca8e5d4b7ad26ff6913222`) прошёл verify-package.ps1 без Python и Codex в PATH.
 
 ## 0.5.1 · Достоверность сравнения
 
