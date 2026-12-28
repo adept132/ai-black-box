@@ -198,3 +198,45 @@ def test_coverage_labels(folder, capsys, page):
     ]
     assert "20" in page.locator(".toolCoverage div").first.inner_text()
     assert "10" in page.locator(".toolCoverage div").last.inner_text()
+
+
+def test_usage_reconciles_and_replays_061(folder, capsys):
+    out, data = fixture(folder, capsys)
+    groups = data["context_growth"]["usage"]
+    assert sum(row["calls"] for row in groups.values()) == data["totals"]["calls"]
+    assert sum(row["uncached"] for row in groups.values()) == data["totals"]["uncached"]
+    for key, row in groups.items():
+        selected = [
+            c["uncached"]
+            for c in data["calls"]
+            if (c["growth"]["reason"] or "eligible") == key
+        ]
+        assert row == dict(calls=len(selected), uncached=sum(selected))
+    cmd = ["replay-growth", "--input", str(out)]
+    del data["context_growth"]["usage"]
+    out.write_text(json.dumps(data), "utf8")
+    assert main(cmd) == 0
+    assert json.loads(capsys.readouterr().out)["context_growth"]["usage"] == groups
+    data["totals"]["uncached"] += 1
+    out.write_text(json.dumps(data), "utf8")
+    assert main(cmd) == 3
+    assert json.loads(capsys.readouterr().out)["status"] == "mismatch"
+
+
+def test_costly_gap_navigation(page, folder, capsys):
+    fixture(folder, capsys)
+    page.goto((folder / "out.html").as_uri())
+    page.click("#usageOverview > summary")
+    for key in ("gap", "first", "model", "image"):
+        page.click(f'.usageGroups [data-reason="{key}"]')
+        selected = page.locator(".usageList button").first
+        selected.click()
+        assert page.evaluate("current.pair") == key
+        assert "Рост не рассчитан" in page.inner_text("#facts")
+        assert "Изменение входа" not in page.inner_text("#facts")
+        page.click("#nextCall" if key == "first" else "#prevCall")
+        page.click("#returnCall")
+        assert page.evaluate("current.pair") == key
+        page.keyboard.press("Escape")
+        assert selected.evaluate("el=>el===document.activeElement")
+    assert page.evaluate("!D.columns.includes('growth') && !D.columns.includes('pair')")

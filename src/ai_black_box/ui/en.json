@@ -598,5 +598,18 @@
   "Из них с непустым текстом": "Of those, with nonempty text",
   "Пар": "Pairs",
   "Рост входа": "Input growth",
-  "Доли от всех сопоставимых пар и от всего роста. Событие может не содержать измеримого текста. Показатели пересекаются.": "Shares use all comparable pairs and all growth. Events may contain no measurable text. These figures overlap."
+  "Доли от всех сопоставимых пар и от всего роста. Событие может не содержать измеримого текста. Показатели пересекаются.": "Shares use all comparable pairs and all growth. Events may contain no measurable text. These figures overlap.",
+  "Расход вне кеша": "Uncached usage",
+  "Сопоставимые вызовы": "Comparable calls",
+  "Рост не рассчитан": "Growth not calculated",
+  "Каждый вызов учитывается один раз. Для исключённых вызовов расход U известен, но рост входа не рассчитывается.": "Each call is counted once. Excluded calls still contribute to U, but input growth is unavailable.",
+  "Покрытие по вызовам": "Call coverage",
+  "Покрытие по расходу": "Usage coverage",
+  "Выбрать группу вызовов": "Select a call group",
+  "Крупнейшие вызовы по U": "Largest calls by U",
+  "До 100 вызовов с U больше нуля": "Top calls with positive U, up to 100",
+  "Из них вне сравнения": "Of these, excluded",
+  "В этой группе нет расхода вне кеша.": "No uncached usage in this group.",
+  "Вне сравнения": "Excluded from comparison",
+  "Причины исключения · входят в строку «Вне сравнения»": "Reasons included in the excluded subtotal"
 }

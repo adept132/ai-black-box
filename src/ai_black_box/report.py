@@ -38,7 +38,19 @@ def render(
     calls = report["calls"]
     # Per-call growth metadata belongs to the JSON export only.
     payload.pop("growth_version", None)
-    columns = [k for k in calls[0] if k != "growth"] if calls else []
+    columns = [k for k in calls[0] if k not in ("growth", "pair")] if calls else []
+    # One character per call. Preserve the CSV columns and keep the full trace private.
+    if report.get("context_growth", {}).get("usage"):
+        from .growth import EXCLUSIONS
+
+        payload["pair_keys"] = ["eligible", *EXCLUSIONS]
+        codes_by_reason = {k: str(i) for i, k in enumerate(payload["pair_keys"])}
+        payload["pair_codes"] = "".join(
+            codes_by_reason[
+                (c["growth"]["reason"] if "growth" in c else c["pair"]) or "eligible"
+            ]
+            for c in calls
+        )
     # Only the HTML uses dictionary codes. JSON and CSV retain their public fields.
     fields = {
         "project_alias",

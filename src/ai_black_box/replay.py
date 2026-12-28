@@ -130,7 +130,18 @@ def run(path, lang):
         if number(data["growth_version"]) != 1:
             raise ValueError
         result = replay(calls)
-        matches = result == data["context_growth"] if "context_growth" in data else None
+        stored = data.get("context_growth")
+        if isinstance(stored, dict) and "usage" not in stored:
+            # 0.6.1 includes a complete trace but no coverage by reason.
+            stored = {**stored, "usage": result["usage"]}
+        matches = result == stored if "context_growth" in data else None
+        totals = data.get("totals")
+        if totals is not None and (
+            number(totals["calls"]) != len(calls)
+            or number(totals["uncached"])
+            != sum(group["uncached"] for group in result["usage"].values())
+        ):
+            matches = False
         status = (
             "mismatch" if matches is False else "verified" if matches else "recomputed"
         )

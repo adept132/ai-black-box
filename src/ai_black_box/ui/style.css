@@ -827,3 +827,15 @@ header a:focus-visible {outline-color: var(--peak)}
 
 .toolCoverage > div {min-width:0;padding:12px;background:var(--canvas);border:1px solid var(--slate);border-radius:8px;overflow-wrap:anywhere}
 .toolCoverage p {margin:6px 0}
+
+.usageGroups, .usageList {display:grid;gap:6px;margin:12px 0}
+.usageGroups small {padding:8px 0 2px}
+.usageGroups button, .usageList button {display:grid;align-items:center;text-align:left;grid-template-columns:1.5fr 1fr 1fr;gap:4px 12px;min-height:44px;width:100%;white-space:normal;overflow-wrap:anywhere}
+.usageGroups button strong, .usageList button span:last-child {text-align:right}
+.usageGroups button[aria-pressed=true] {background:var(--accent);color:white}
+.usageGroups button[aria-pressed=true] strong {color:inherit}
+.usageList button {grid-template-columns:1fr 1.2fr 1.3fr}
+@media(max-width:720px){
+  .usageGroups button, .usageList button {grid-template-columns:1fr 1fr}
+  .usageGroups button span:first-child,.usageList button span:last-child {grid-column:1/-1;text-align:left}
+}

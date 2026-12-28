@@ -88,6 +88,9 @@ def exclusion(prev, row, linked):
 class Growth:
     def __init__(self):
         self.excluded = Counter()
+        self.usage = {
+            key: dict(calls=0, uncached=0) for key in ("eligible", *EXCLUSIONS)
+        }
         self.sources = dict.fromkeys(SOURCES, 0)
         self.observed = dict(
             pairs=0,
@@ -114,6 +117,9 @@ class Growth:
         annotation = (
             "valid" if split else "invalid" if "allocation" in row else "missing"
         )
+        if not include_growth:
+            # HTML needs only the classification to open peaks in their stream.
+            call["pair"] = reason or "eligible"
         if include_growth:
             call["growth"] = dict(
                 status="excluded" if reason else "eligible",
@@ -129,6 +135,10 @@ class Growth:
         )
 
     def accumulate(self, call, previous, reason, events, annotation, split):
+        # Charge the current call once, even when no delta is meaningful.
+        group = self.usage[reason or "eligible"]
+        group["calls"] += 1
+        group["uncached"] += call["uncached"]
         if reason:
             self.excluded[reason] += 1
             return
@@ -178,6 +188,7 @@ class Growth:
     def result(self):
         return dict(
             observed=self.observed,
+            usage=self.usage,
             tool_coverage=self.tools,
             signals=dict(self.signals),
             excluded=dict(self.excluded),

@@ -197,3 +197,49 @@ def test_growth_panel(page, lang, width):
             "document.activeElement===document.querySelector('.growthPeak button')"
         )
         page.goto("about:blank")
+
+
+def test_cache_loss_without_input_growth():
+    g = scan([[dict(size=100, cached=100), dict(size=100, cached=0)]])
+    assert g["observed"]["growth"] == 0
+    assert g["observed"]["delta_uncached"] == 100
+    assert g["usage"]["eligible"] == dict(calls=1, uncached=100)
+    assert g["usage"]["first"] == dict(calls=1, uncached=0)
+    assert not g["peaks"]
+
+
+@pytest.mark.parametrize(("lang", "width"), [("en", 360), ("ru", 1366)])
+def test_usage_overview(page, lang, width):
+    with TemporaryDirectory() as tmp:
+        out = Path(tmp) / "usage.html"
+        out.write_text(render(sample(), True, lang=lang), encoding="utf8")
+        page.set_viewport_size(dict(width=width, height=820))
+        page.goto(out.as_uri())
+        page.select_option("#fclass", "A")
+        page.locator('#jump a[href="#usageOverview"]').press("Enter")
+        page.wait_for_selector(".usageList button")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert page.evaluate("""() => {
+          const group=D.context_growth.usage.eligible;
+          const s=$('usageBody').innerText;
+          return s.includes(pct(group.calls,all.length)) && s.includes(pct(group.uncached,D.totals.uncached));
+        }""")
+        if lang == "en":
+            assert not any("А" <= c <= "я" for c in page.inner_text("#usageOverview"))
+        for key in ("turn", "compaction", "first", "eligible", "excluded", "all"):
+            page.locator(f'.usageGroups [data-reason="{key}"]').press("Enter")
+            top = page.locator(".usageList button").first
+            top.press("Enter")
+            assert page.evaluate(
+                """key=>current===all.filter(x=>key==="all"||x.pair===key||
+              (key==="excluded" && x.pair!=="eligible")).sort(byU)[0]""",
+                key,
+            )
+            page.keyboard.press("Escape")
+            assert top.evaluate("el=>el===document.activeElement")
+        page.locator("#usageBody > button").press("Enter")
+        assert page.evaluate(
+            "document.activeElement===document.querySelectorAll('.usageList button')[10]"
+        )
+        assert page.input_value("#fclass") == "A"
+        page.goto("about:blank")

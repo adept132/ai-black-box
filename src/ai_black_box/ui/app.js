@@ -55,7 +55,7 @@ const df = new Intl.DateTimeFormat("sv-SE", {
   shift = (d, i) =>
     new Date(Date.parse(d) + 86400000 * i).toISOString().slice(0, 10);
 // Keep one shape for decoded calls and drop transport arrays once decoded.
-const shape = Object.fromEntries(["action", ...D.columns, "day", "role"].map(k => [k, null]));
+const shape = Object.fromEntries(["action", "pair", ...D.columns, "day", "role"].map(k => [k, null]));
 const logs = {}, days = new Map(), all = D.calls;
 const dayBucket = D.timezone === "UTC" ? 86400000 : 60000;
 const roles = [tr("Основной"), tr("Субагент")];
@@ -64,6 +64,7 @@ const choices = Object.fromEntries(
 );
 for (let row = 0; row < all.length; row++) {
   const a = all[row], x = { ...shape };
+  x.pair = D.pair_keys?.[D.pair_codes[row]];
   x.action = D.actions[a[D.columns.length]];
   for (let i = 0; i < D.columns.length; i++) {
     const dict = D.dictionaries[i];
@@ -966,9 +967,9 @@ function openRow(x) {
     tr(". Вне кеша ") +
     n(x.uncached) +
     ". " +
-    (i
+    (i && x.pair==="eligible"
       ? tr("Изменение входа ") + n(x.input - a[i - 1].input) + ". "
-      : tr("Нет предыдущего вызова. ")) +
+      : tr("Рост не рассчитан") + " · " + (pairLabels[x.pair] || tr("Нет данных")) + ". ") +
     (a[i + 1] ? "" : tr("Следующего вызова в окне нет.")) +
     tr("</p><p><b>Что известно</b> · Журнал не объясняет решение сервера о кеше. Совпадение во времени не доказывает причину.</p>");
   $("md").value = [
@@ -1780,6 +1781,108 @@ function setupTrends(card, experiment) {
   };
 }
 
+const pairLabels = {
+    eligible: tr("Сопоставимые вызовы"),
+    first: tr("Начало потока"), gap: tr("Разрыв или смена проекта"),
+    order: tr("Неоднозначный порядок"), model: tr("Другая или неизвестная модель"),
+    turn: tr("Граница задачи или хода"), compaction: tr("Сжатие контекста"),
+    image: tr("Изображение без счётчика"),
+  };
+
+function setupUsage() {
+  const usage = D.context_growth?.usage, section = $("usageOverview");
+  if (!usage || !D.pair_keys) {
+    section.hidden = true;
+    $("jump").querySelector('a[href="#usageOverview"]').hidden = true;
+    return;
+  }
+  section.ontoggle = () => {
+    if (!section.open) return;
+    section.ontoggle = null;
+    const box = $("usageBody");
+    const total = D.totals.uncached, covered = usage.eligible;
+    element(box,"p",tr("Весь снимок без фильтров")+" · "+tr("Вызовы")+" "+n(all.length)+" · "+n(total)+" U");
+    if (partial) element(box,"p",tr("Неполное покрытие"),"checkWarning");
+    element(box,"p",tr("Каждый вызов учитывается один раз. Для исключённых вызовов расход U известен, но рост входа не рассчитывается."));
+    const coverage = element(box,"div","","experimentFields toolCoverage");
+    for (const [title,amount,base,unit] of [
+      [tr("Покрытие по вызовам"),covered.calls,all.length,""],
+      [tr("Покрытие по расходу"),covered.uncached,total," U"],
+    ]) {
+      const card = element(coverage,"div","");
+      element(card,"strong",title+" · "+pct(amount,base));
+      element(card,"p",n(amount)+" / "+n(base)+unit);
+    }
+    const groups = element(box,"div","","usageGroups");
+    groups.setAttribute("role","group");
+    groups.setAttribute("aria-label",tr("Выбрать группу вызовов"));
+    const title = element(box,"h3",tr("Крупнейшие вызовы по U"));
+    const status = element(box,"p","");
+    status.setAttribute("role","status");
+    const list = element(box,"div","","usageList");
+    const more = element(box,"button",tr("Показать ещё"));
+    const buttons = new Map();
+    let shown = 0, ranked = [];
+    function append() {
+      const from = shown, end = Math.min(ranked.length,from+10);
+      for (;shown<end;shown++) {
+        const row = ranked[shown];
+        const button = element(list,"button","");
+        element(button,"strong","#"+n(shown+1)+" · "+n(row.uncached)+" U");
+        element(button,"span",row.project_alias+" · "+row.log_alias+" · "+tr("Вызов")+" "+n(row.call_index));
+        element(button,"span",pairLabels[row.pair]);
+        button.onclick = () => openRow(row);
+      }
+      more.hidden = shown >= ranked.length;
+      if (from) list.children[from].focus();
+    }
+    function choose(key) {
+      for (const [name,button] of buttons) button.setAttribute("aria-pressed",String(key===name));
+      // Retain only the largest 100. Ties keep the snapshot order after time.
+      ranked = [];
+      for (const row of all) {
+        if (!row.uncached || !(key==="all" || row.pair===key || (key==="excluded" && row.pair!=="eligible"))) continue;
+        if (ranked.length===100 && byU(row,ranked[99])>=0) continue;
+        let lo=0, hi=ranked.length;
+        while (lo<hi) {
+          const mid=(lo+hi)>>1;
+          if (byU(row,ranked[mid])<0) hi=mid;
+          else lo=mid+1;
+        }
+        ranked.splice(lo,0,row);
+        if (ranked.length>100) ranked.pop();
+      }
+      title.textContent = tr("Крупнейшие вызовы по U")+" · "+buttons.get(key).firstChild.textContent;
+      status.textContent = ranked.length ? tr("До 100 вызовов с U больше нуля")+" · "+n(ranked.length)+" · "+
+        n(sum(ranked))+" U · "+tr("Из них вне сравнения")+" "+n(ranked.filter(row=>row.pair!=="eligible").length)
+        : tr("В этой группе нет расхода вне кеша.");
+      shown = 0;
+      list.replaceChildren();
+      append();
+    }
+    function group(key,name,count,u) {
+      const button = element(groups,"button","");
+      button.dataset.reason = key;
+      buttons.set(key,button);
+      element(button,"span",name);
+      element(button,"span",tr("Вызовы")+" "+n(count));
+      element(button,"strong",n(u)+" U");
+      button.onclick = () => choose(key);
+    }
+    group("all",tr("Все вызовы"),all.length,total);
+    group("eligible",pairLabels.eligible,covered.calls,covered.uncached);
+    group("excluded",tr("Вне сравнения"),all.length-covered.calls,total-covered.uncached);
+    const reasons = Object.keys(usage).filter(k=>k!=="eligible" && usage[k].calls)
+      .sort((a,b)=>usage[b].uncached-usage[a].uncached);
+    if (reasons.length) {
+      element(groups,"small",tr("Причины исключения · входят в строку «Вне сравнения»"));
+      for (const key of reasons) group(key,pairLabels[key],usage[key].calls,usage[key].uncached);
+    }
+    more.onclick = append;
+    choose("all");
+  };
+}
+
 function setupGrowth() {
   const data = D.context_growth, section = $("growth");
   if (!data) {
@@ -1793,12 +1896,7 @@ function setupGrowth() {
     assistant: tr("Сохранённые ответы ассистента"), instructions: tr("Инструкции"),
     unknown: tr("Неизвестный источник"),
   };
-  const excluded = {
-    first: tr("Начало потока"), gap: tr("Разрыв или смена проекта"),
-    order: tr("Неоднозначный порядок"), model: tr("Другая или неизвестная модель"),
-    turn: tr("Граница задачи или хода"), compaction: tr("Сжатие контекста"),
-    image: tr("Изображение без счётчика"),
-  };
+  const excluded = pairLabels;
   const reasons = {
     missing: tr("Нет разметки входа"), invalid: tr("Разметка непригодна"),
     partial: tr("Размечена часть прироста"),
@@ -2423,6 +2521,7 @@ function setupPeriods() {
   panel.onchange = update;
   panel.ontoggle = () => { if (panel.open) update(); };
 }
+setupUsage();
 setupGrowth();
 setupCalendar();
 setupEpisodes(D.episode_review);

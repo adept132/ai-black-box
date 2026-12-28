@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.6.2 · Расход вне кеша
+
+Find expensive calls even when adjacent inputs cannot be compared. View coverage by calls and U, filter the ranking by exclusion reason and return to the selected peak.
+
+Раздел «Расход вне кеша» показывает пики U и долю расхода, охваченную сравнением. В карточке исключённого вызова показана причина исключения. [Методика](docs/versions/v0.6.2.md).
+
 ## 0.6.1 · Проверка роста по JSON
 
 Rebuild context growth offline with `replay-growth --input history.json`. The report separates tool events from the subset with nonempty text.
