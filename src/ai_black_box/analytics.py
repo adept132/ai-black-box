@@ -7,7 +7,7 @@ from collections import defaultdict
 
 from . import projects
 from .detectors import classify, comparisons
-from .growth import Growth, evidence, signal
+from .growth import EVENT_BITS, Growth, evidence, signal
 from .scanner import ERRORS, instant, scan
 
 
@@ -129,7 +129,7 @@ class Ledger:
         if kind == "response_item":
             source = signal(p)
             if source:
-                s["signal"] = source if s.get("signal", source) == source else "mixed"
+                s["signal"] = s.get("signal", 0) | EVENT_BITS[source]
             if p.get("type") == "message" and isinstance(p.get("content"), list):
                 if any(
                     obj(part).get("type") in ("image", "input_image", "image_url")
@@ -264,7 +264,7 @@ class Ledger:
             s["previous_record"] = rid
             self.records[rid] = dict(
                 predecessor=prior,
-                signal=s.get("signal") if same else None,
+                signal=s.get("signal", 0) if same else 0,
                 cwd=context if context is not None else self.cwd[owner],
                 origin="turn" if context is not None else "session",
                 owner=owner,
@@ -342,7 +342,7 @@ class Ledger:
             if (selected := [r for r in items if r["project"] == project])
         }
 
-    def report(self, scope=None, config=None):
+    def report(self, scope=None, config=None, *, include_growth=False):
         rows = (
             scope
             if isinstance(scope, dict)
@@ -422,7 +422,7 @@ class Ledger:
                     child=bool(self.parents[node]),
                 )
                 if growth is not None:
-                    growth.add(prev, r, linked, call)
+                    growth.add(prev, r, linked, call, include_growth)
                 classify(call)
                 calls.append(call)
                 prev = r
@@ -443,6 +443,7 @@ class Ledger:
         outside = self.c["unsupported_outside"] + self.c["rejected_outside"]
         return dict(
             schema_version=2,
+            **({"growth_version": 1} if growth and include_growth else {}),
             **({"context_growth": growth.result()} if growth is not None else {}),
             projects=projects.summarize(
                 self, calls, comparison["bounds"], config or {}

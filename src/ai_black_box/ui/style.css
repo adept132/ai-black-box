@@ -824,3 +824,6 @@ header a:focus-visible {outline-color: var(--peak)}
 .growthPeak {padding:12px 0;border-top:1px solid var(--slate)}
 .growthPeak p {margin:6px 0}
 .growthPeak button {min-height:44px;overflow-wrap:anywhere}
+
+.toolCoverage > div {min-width:0;padding:12px;background:var(--canvas);border:1px solid var(--slate);border-radius:8px;overflow-wrap:anywhere}
+.toolCoverage p {margin:6px 0}

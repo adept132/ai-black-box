@@ -1814,9 +1814,23 @@ function setupGrowth() {
       " · ΔC " + n(obs.delta_cached) + " · ΔU " + n(obs.delta_uncached));
     element(box,"small",tr("I — весь вход, C — кеш, U — вход вне кеша. ΔU = ΔI − ΔC."));
   } else element(box,"p",tr("Нет сопоставимых пар."));
+  const tools = data.tool_coverage;
+  if (!tools) element(box,"p",tr("Старый снимок. Нет раздельных счётчиков событий и непустого текста."),"checkWarning");
+  if (tools && obs.pairs) {
+    const coverage = element(box,"div","","experimentFields toolCoverage");
+    for (const [label,count,growth] of [
+      [tr("Событие инструмента"),tools.event_pairs,tools.event_growth],
+      [tr("Из них с непустым текстом"),tools.text_pairs,obs.with_tool],
+    ]) {
+      const card = element(coverage,"div","");
+      element(card,"strong",label);
+      element(card,"p",tr("Пар") + " · " + n(count) + " (" + pct(count,obs.pairs) + ")");
+      element(card,"p",tr("Рост входа") + " · " + n(growth) + " (" + pct(growth,obs.growth) + ")");
+    }
+    element(box,"small",tr("Доли от всех сопоставимых пар и от всего роста. Событие может не содержать измеримого текста. Показатели пересекаются.") + " " +
+      tr("Совпадение по времени не доказывает вклад инструмента."));
+  }
   if (obs.growth) {
-    element(box,"p",tr("Рост после вывода инструментов") + " · " + n(obs.with_tool) +
-      ". " + tr("Совпадение по времени не доказывает вклад инструмента."));
     const signals = element(box,"details","");
     element(signals,"summary",tr("Какие события предшествовали росту"));
     element(signals,"p",tr("Здесь весь прирост пары относится к одной группе событий. Это наблюдение, его нельзя прибавлять к оценкам ниже."));

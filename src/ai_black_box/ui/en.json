@@ -592,5 +592,11 @@
   "Здесь весь прирост пары относится к одной группе событий. Это наблюдение, его нельзя прибавлять к оценкам ниже.": "Each pair’s entire growth falls into one event group. Do not add these observations to the estimates below.",
   "Несколько типов": "Multiple types",
   "Нет распознанных событий": "No recognized events",
-  "Оценки зависят от разметки журнала. Ошибки в названиях источников могут остаться незамеченными.": "Estimates depend on log annotations. Incorrect source labels may go undetected."
+  "Оценки зависят от разметки журнала. Ошибки в названиях источников могут остаться незамеченными.": "Estimates depend on log annotations. Incorrect source labels may go undetected.",
+  "Старый снимок. Нет раздельных счётчиков событий и непустого текста.": "Older snapshot. Separate counts for tool events and nonempty text are unavailable.",
+  "Событие инструмента": "Tool result event",
+  "Из них с непустым текстом": "Of those, with nonempty text",
+  "Пар": "Pairs",
+  "Рост входа": "Input growth",
+  "Доли от всех сопоставимых пар и от всего роста. Событие может не содержать измеримого текста. Показатели пересекаются.": "Shares use all comparable pairs and all growth. Events may contain no measurable text. These figures overlap."
 }

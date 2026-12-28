@@ -1,0 +1,200 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pytest
+
+from ai_black_box.cli import main
+from ai_black_box.replay import replay
+
+
+@pytest.fixture
+def folder():
+    with TemporaryDirectory() as tmp:
+        yield Path(tmp)
+
+
+def fixture(folder, capsys):
+    logs = folder / "logs"
+    logs.mkdir()
+    events = []
+
+    def add(kind, **payload):
+        events.append(
+            dict(
+                type=kind,
+                payload=payload,
+                timestamp=f"2026-01-01T00:00:{len(events):02d}Z",
+            )
+        )
+
+    def call(i, **kw):
+        add(
+            "token_usage_record",
+            thread_id="private-stream",
+            response_id=f"private-{i}",
+            turn_id="private-turn",
+            usage=dict(
+                input_tokens=100 + i * 10, cached_input_tokens=0, output_tokens=2
+            ),
+            **kw,
+        )
+
+    add("session_meta", id="private-stream")
+    add("turn_context", model="private-model")
+    call(0)
+    add("response_item", type="function_call_output", output="")
+    call(1)
+    add("response_item", type="custom_tool_call_output", output="private-result")
+    add("response_item", type="message", role="assistant", content="private-comment")
+    call(
+        2,
+        abb_context=dict(
+            mode="append",
+            unit="input_tokens",
+            previous_response_id="private-1",
+            spans=[["tool", 110, 117]],
+        ),
+    )
+    add(
+        "response_item",
+        type="message",
+        role="user",
+        content=[dict(type="input_image", image_url="private-image")],
+    )
+    call(3)
+    call(4)
+    add(
+        "response_item",
+        type="function_call_output",
+        output=[dict(type="output_image", image_url="private-image")],
+    )
+    call(5)
+    call(6)
+    call(7, abb_context={})
+    call(8)
+    add("turn_context", model="other")
+    call(9)
+    call(10)
+    logfile = logs / "input.jsonl"
+    lines = [json.dumps(x) for x in events]
+    lines.insert(-1, "{")
+    logfile.write_text("\n".join(lines) + "\n", encoding="utf8")
+    html = folder / "out.html"
+    out = folder / "out.json"
+    assert (
+        main(
+            [
+                "scan",
+                "--from",
+                "2026-01-01T00:00:00Z",
+                "--to",
+                "2026-01-02T00:00:00Z",
+                "--input",
+                str(logs),
+                "--json",
+                str(out),
+                "--out",
+                str(html),
+            ]
+        )
+        == 3
+    )
+    capsys.readouterr()
+    assert "private-" not in out.read_text("utf8")
+    assert "private-" not in html.read_text("utf8")
+    assert '"growth_version"' not in html.read_text("utf8")
+    return out, json.loads(out.read_bytes())
+
+
+def test_growth_roundtrip(folder, capsys):
+    out, data = fixture(folder, capsys)
+    calls = data["calls"]
+    assert data["growth_version"] == 1
+    expected = data.pop("context_growth")
+    assert expected["excluded"] == dict(first=1, image=4, model=1, gap=1)
+    assert expected["tool_coverage"] == dict(
+        event_pairs=2, text_pairs=1, event_growth=20
+    )
+    assert expected["observed"]["with_tool"] == 10
+    assert expected["signals"] == dict(tool=10, mixed=10, none=20)
+    assert expected["unknown_reasons"] == dict(missing=20, partial=3, invalid=10)
+    assert [c["growth"]["reason"] for c in calls] == [
+        "first",
+        None,
+        None,
+        "image",
+        "image",
+        "image",
+        "image",
+        None,
+        None,
+        "model",
+        "gap",
+    ]
+    assert calls[3]["growth"]["input_image"] and not calls[3]["has_image"]
+    assert calls[5]["growth"]["result_image"]
+    assert calls[2]["growth"]["events"] == ["tool", "assistant"]
+    assert calls[2]["growth"]["estimates"]["tool"] == 7
+    assert replay(calls) == expected
+    command = ["replay-growth", "--input", str(out)]
+    assert main(command) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "verified"
+    out.write_text(json.dumps(data), "utf8")
+    assert main(command) == 0
+    assert json.loads(capsys.readouterr().out) == dict(
+        status="recomputed", context_growth=expected
+    )
+    data["context_growth"] = {}
+    out.write_text(json.dumps(data), "utf8")
+    assert main(command) == 3
+    assert json.loads(capsys.readouterr().out)["status"] == "mismatch"
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("reason", "secret"),
+        ("events", ["secret"]),
+        ("estimates", {"tool": 123}),
+        ("result_image", True),
+    ],
+)
+def test_invalid_snapshot(folder, capsys, field, value):
+    out, data = fixture(folder, capsys)
+    data["calls"][2]["growth"][field] = value
+    out.write_text(json.dumps(data), "utf8")
+    assert main(["replay-growth", "--input", str(out)]) == 2
+    msg = capsys.readouterr().out
+    assert "secret" not in msg and json.loads(msg)["status"] == "invalid"
+
+
+@pytest.mark.parametrize("lang", ["en", "ru"])
+def test_legacy_report(folder, capsys, lang):
+    out = folder / "snapshot.json"
+    out.write_text(
+        json.dumps(
+            dict(
+                schema_version=2,
+                calls=[{}],
+                context_growth=dict(observed=dict(growth=70, secret="private")),
+            )
+        ),
+        "utf8",
+    )
+    assert main(["replay-growth", "--input", str(out), "--lang", lang]) == 3
+    msg = json.loads(capsys.readouterr().out)
+    assert msg["status"] == "legacy" and msg["stored"] == {"growth": 70}
+    assert ("Нет полей" if lang == "ru" else "No per-call") in msg["warning"]
+
+
+def test_coverage_labels(folder, capsys, page):
+    fixture(folder, capsys)
+    page.goto((folder / "out.html").as_uri())
+    page.click("#growth > summary")
+    assert page.locator(".toolCoverage strong").all_text_contents() == [
+        "Событие инструмента",
+        "Из них с непустым текстом",
+    ]
+    assert "20" in page.locator(".toolCoverage div").first.inner_text()
+    assert "10" in page.locator(".toolCoverage div").last.inner_text()

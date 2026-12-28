@@ -5,6 +5,13 @@ from collections import Counter
 SOURCES = ("user", "tool", "assistant", "instructions")
 
 
+EVENT_BITS = {key: 1 << pos for pos, key in enumerate(SOURCES)}
+EVENTS = tuple(
+    tuple(k for k, b in EVENT_BITS.items() if mask & b) for mask in range(16)
+)
+EXCLUSIONS = ("first", "gap", "order", "model", "turn", "compaction", "image")
+
+
 def signal(item):
     """Classify event metadata, never its text. Multiple roles share one bucket."""
     kind = item.get("type")
@@ -94,15 +101,45 @@ class Growth:
         self.reasons = Counter()
         self.signals = Counter()
         self.peaks = []
+        self.tools = dict(event_pairs=0, text_pairs=0, event_growth=0)
 
-    def add(self, prev, row, linked, call):
+    def add(self, prev, row, linked, call, include_growth=False):
         reason = exclusion(prev, row, linked)
+        events = EVENTS[row["signal"]]
+        split = (
+            row.get("allocation")
+            if prev and row.get("source_parent") == prev["id"]
+            else None
+        )
+        annotation = (
+            "valid" if split else "invalid" if "allocation" in row else "missing"
+        )
+        if include_growth:
+            call["growth"] = dict(
+                status="excluded" if reason else "eligible",
+                reason=reason,
+                input_image=bool(row.get("input_image")),
+                result_image=row["image"],
+                events=events,
+                annotation=annotation,
+                estimates=dict(zip(SOURCES, split, strict=True)) if split else None,
+            )
+        self.accumulate(
+            call, prev["usage"][:2] if prev else None, reason, events, annotation, split
+        )
+
+    def accumulate(self, call, previous, reason, events, annotation, split):
         if reason:
             self.excluded[reason] += 1
             return
-        old, cached = prev["usage"][:2]
+        old, cached = previous
         di = call["input"] - old
         dc = call["cached"] - cached
+        if "tool" in events:
+            self.tools["event_pairs"] += 1
+            self.tools["event_growth"] += max(0, di)
+        if call["tool_chars"]:
+            self.tools["text_pairs"] += 1
         obs = self.observed
         obs["pairs"] += 1
         obs["delta_input"] += di
@@ -112,20 +149,17 @@ class Growth:
             return
         obs["positive"] += 1
         obs["growth"] += di
-        self.signals[row.get("signal") or "none"] += di
+        self.signals[
+            "mixed" if len(events) > 1 else events[0] if events else "none"
+        ] += di
         if call["tool_chars"]:
             obs["with_tool"] += di
-        split = (
-            row.get("allocation") if row.get("source_parent") == prev["id"] else None
-        )
         if split:
             for key, amount in zip(SOURCES, split, strict=True):
                 self.sources[key] += amount
         unknown = di - (sum(split) if split else 0)
         if unknown:
-            self.reasons[
-                "partial" if split else "invalid" if "allocation" in row else "missing"
-            ] += unknown
+            self.reasons["partial" if split else annotation] += unknown
         if len(self.peaks) < 5 or di > self.peaks[-1]["growth"]:
             self.peaks.append(
                 dict(
@@ -144,6 +178,7 @@ class Growth:
     def result(self):
         return dict(
             observed=self.observed,
+            tool_coverage=self.tools,
             signals=dict(self.signals),
             excluded=dict(self.excluded),
             estimates=self.sources,

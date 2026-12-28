@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.6.1 · Проверка роста по JSON
+
+Rebuild context growth offline with `replay-growth --input history.json`. The report separates tool events from the subset with nonempty text.
+
+В JSON добавлены сведения о сопоставимости, изображениях, типах событий и разметке. [Как проверить снимок](docs/versions/v0.6.1.md).
+
 ## 0.6.0 · Рост контекста
 
 Inspect positive input growth, cache changes, preceding events and the five largest increases. Optional input spans provide source estimates. Unexplained growth stays unknown.

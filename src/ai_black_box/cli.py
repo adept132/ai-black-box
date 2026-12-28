@@ -15,6 +15,8 @@ logger = logging.getLogger(NAME)
 
 
 HELP_RU = {
+    "Recalculate context growth from a numeric JSON report": "Пересчитать рост контекста из числового отчёта JSON",
+    "Numeric JSON from scan --json": "Числовой отчёт scan --json",
     "Local diagnostics for Codex sessions.": "Локальная диагностика сеансов Codex.",
     "show this help message and exit": "Показать справку и выйти",
     "show program's version number and exit": "Показать версию и выйти",
@@ -117,6 +119,11 @@ def build_parser(language="ru") -> Parser:
     doctor.add_argument(
         "--json", action="store_true", help="Print machine-readable output"
     )
+    replay = commands.add_parser(
+        "replay-growth",
+        help=label("Recalculate context growth from a numeric JSON report"),
+    )
+    replay.add_argument("--input", required=True, help="Numeric JSON from scan --json")
     scan = commands.add_parser("scan", help=label("Inspect a local snapshot"))
     sources = scan.add_mutually_exclusive_group()
     sources.add_argument(
@@ -271,6 +278,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     if args.command in ("demo", "scan"):
         return run_report(args)
+    if args.command == "replay-growth":
+        from .replay import run
+
+        return run(args.input, args.lang)
     if args.command != "doctor":
         from .actions import run
 
@@ -348,7 +359,7 @@ def run_report(args):
                     file=sys.stderr,
                 )
                 return code
-            report = book.report(config=config)
+            report = book.report(config=config, include_growth=args.json is not None)
             if args.episodes:
                 episode_keys = book.episode_keys()
             names = projects.local_names(book, config) if args.local_names else {}

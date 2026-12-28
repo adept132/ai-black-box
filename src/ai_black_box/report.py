@@ -36,7 +36,9 @@ def render(
         generated_ms=int(datetime.now(UTC).timestamp() * 1000),
     )
     calls = report["calls"]
-    columns = list(calls[0]) if calls else []
+    # Per-call growth metadata belongs to the JSON export only.
+    payload.pop("growth_version", None)
+    columns = [k for k in calls[0] if k != "growth"] if calls else []
     # Only the HTML uses dictionary codes. JSON and CSV retain their public fields.
     fields = {
         "project_alias",
