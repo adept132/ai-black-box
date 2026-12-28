@@ -2520,6 +2520,55 @@ function setupDelegation() {
     select.id = "delegationDialog";
     for (const [id,d] of [...dialogs].sort((a,b)=>b[1].episodes.length-a[1].episodes.length || b[1].own-a[1].own))
       select.add(new Option(id+" · "+n(d.episodes.length)+" · U "+n(d.own),id));
+    const relations = {direct:tr("Родитель и субагент"),siblings:tr("Субагенты одного родителя"),branches:tr("Другие ветви")};
+    let selectedScope = "snapshot";
+    function comparison(parent,task) {
+      if (!data.snapshot) return;
+      const scopes = {
+        snapshot:[tr("Весь снимок"),data.snapshot],
+        dialog:[tr("Весь диалог")+" · "+select.value,data.dialogs[select.value]],
+      };
+      if (task) scopes.task = [tr("Проект и задача")+" · "+task.project+" / "+task.task,task.comparison];
+      const panel = element(parent,"div","","branchComparison");
+      const scope = element(element(panel,"label",tr("Сравнение ветвей")),"select","");
+      scope.id = "branchScope";
+      for (const [key,[name]] of Object.entries(scopes)) scope.add(new Option(name,key));
+      scope.value = scopes[selectedScope] ? selectedScope : "dialog";
+      const box = element(panel,"div","");
+      box.setAttribute("aria-live","polite");
+      function show() {
+        box.replaceChildren();
+        const result = scopes[scope.value][1];
+        element(box,"p",tr("Весь U в выбранных границах")+" · "+n(result.scope_uncached));
+        for (const [key,title] of Object.entries({all:tr("Все связи"),...relations})) {
+          const v = result[key];
+          const row = element(box,"div","","branchRow");
+          row.dataset.relation = key;
+          element(row,"strong",title);
+          for (const [label,value] of [
+            [tr("Пары"),n(v.pairs)],
+            [tr("Участки"),n(v.intervals)],
+            [tr("Время без повторов"),n(v.union_ms/1000)+" "+tr("сек.")],
+            [tr("Пик потоков"),n(v.peak_streams)],
+            [tr("Вызовы"),n(v.calls)],
+            [tr("U пересечений"),n(v.uncached)],
+          ]) {
+            const field = element(row,"div","");
+            element(field,"small",label);
+            element(field,"span",value);
+            if (label===tr("Время без повторов") && v.union_ms>=60000) {
+              const seconds = Math.floor(v.union_ms/1000);
+              const clock = [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60];
+              element(field,"small",clock.map(x=>String(x).padStart(2,"0")).join(":")+" "+tr("ч:мм:сс"));
+            }
+          }
+        }
+      }
+      scope.onchange = () => {selectedScope = scope.value; show();};
+      show();
+      element(panel,"small",tr("Пик учитывает разные потоки, участвующие в пересечениях одновременно. Общие промежутки времени и завершающие вызовы учитываются один раз. Строки могут пересекаться, поэтому их нельзя складывать."));
+      element(panel,"small",tr("U пересечений включает весь вход вне кеша завершающих вызовов исходных интервалов. Этот показатель не измеряет экономию."));
+    }
     const facts = element(body,"div","");
     const path = id => {
       const chain = [];
@@ -2562,8 +2611,8 @@ function setupDelegation() {
         table.tabIndex = 0;
         table.setAttribute("role","region");
         table.setAttribute("aria-label",tr("Сводка по задачам"));
-        const columns = [tr("Проект и задача"),tr("Потоки"),tr("Пары"),tr("Участки"),tr("Фрагменты")];
-        table.innerHTML = tbl(columns,summaries.map(t=>["",n(t.streams),n(t.pairs),n(t.runs),n(t.fragments)]));
+        const columns = [tr("Проект и задача"),tr("Потоки"),tr("Пары"),tr("Участки"),tr("Фрагменты"),tr("U задачи"),tr("U пересечений")];
+        table.innerHTML = tbl(columns,summaries.map(t=>["",n(t.streams),n(t.pairs),n(t.runs),n(t.fragments),n(t.comparison?.scope_uncached),n(t.comparison?.all.uncached)]));
         table.querySelectorAll("tbody tr").forEach((row,i)=>{
           const t = summaries[i], key = t.project+" · "+t.task;
           if (!t.pairs) row.cells[0].textContent = key;
@@ -2576,6 +2625,7 @@ function setupDelegation() {
         });
       }
       if (!d.episodes.length) {
+        comparison(facts,null);
         element(facts,"p",tr("В доступных интервалах пересечений не найдено. Это не исключает повторов."));
         return;
       }
@@ -2591,10 +2641,11 @@ function setupDelegation() {
       for (const [key,pairs] of tasks)
         choice.add(new Option(key+" · "+tr("Пар")+" "+n(pairs.length),key));
       const detail = element(facts,"div","");
-      const relations = {direct:tr("Родитель и субагент"),siblings:tr("Субагенты одного родителя"),branches:tr("Другие ветви")};
       function showTask() {
         detail.replaceChildren();
         const pairs = tasks.get(choice.value);
+        const currentTask = summaries.find(t=>t.project===pairs[0].project && t.task===pairs[0].task);
+        comparison(detail,currentTask);
         const streams = new Set(pairs.flatMap(e=>e.evidence.map(s=>s.stream)));
         const count = pairs.reduce((s,e)=>s+(e.runs?.length || 0),0);
         element(detail,"p",tr("Потоков с пересечениями")+" "+n(streams.size)+" · "+tr("Пар")+" "+n(pairs.length)+
@@ -2637,6 +2688,8 @@ function setupDelegation() {
         }
         const tools = element(box,"div","");
         box.prepend(tools);
+        if (e.calls != null)
+          element(tools,"p",tr("Уникальные завершающие вызовы пары")+" · "+n(e.calls)+" · U "+n(e.uncached));
         const stats = element(tools,"div","","experimentFields gainStats");
         for (const [name,value] of [[tr("Участки пары"),n(e.runs.length)],
           [tr("Общая длительность пары"),duration(e.total_ms)],

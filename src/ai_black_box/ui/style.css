@@ -864,3 +864,11 @@ header a:focus-visible {outline-color: var(--peak)}
 #delegationBody .gainStats small {display:block;margin-bottom:4px}
 #delegationBody select {width:min(100%,34rem)}
 #delegationBody .gainStats {font-variant-numeric:tabular-nums}
+
+.branchComparison {margin:16px 0;border:1px solid var(--slate);padding:0 12px 12px;border-radius:10px}
+.branchComparison small {display:block;margin-top:6px}
+.branchRow {display:grid;grid-template-columns:1.7fr repeat(2,.65fr) 1.3fr repeat(2,.9fr) 1.2fr;gap:8px 12px;align-items:center;padding:12px 8px;border-top:1px solid var(--slate);font-variant-numeric:tabular-nums}
+.branchRow[data-relation="all"] {background:var(--canvas);font-weight:600}
+.branchRow small {margin:0 0 3px;font-weight:400}
+@media(max-width:980px){.branchRow {grid-template-columns:repeat(3,minmax(0,1fr))}.branchRow strong {grid-column:1/-1}}
+@media(max-width:580px){.branchRow {grid-template-columns:repeat(2,minmax(0,1fr))}}

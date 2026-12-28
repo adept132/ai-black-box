@@ -119,16 +119,84 @@ def _task_episodes(key, items, parents):
     return list(pairs.values())
 
 
+RELATIONS = ("direct", "siblings", "branches")
+
+
+def _endpoints(episode):
+    # Each run spans consecutive source intervals. The first call opens the
+    # first interval. All subsequent calls close one of the included intervals.
+    return {
+        (side["stream"], index)
+        for run in episode["runs"]
+        for side in run["evidence"]
+        for index in range(side["first"] + 1, side["last"] + 1)
+    }
+
+
+def _aggregate(episodes, usage):
+    ends = set()
+    events = []
+    for episode in episodes:
+        ends.update(_endpoints(episode))
+        left, right = (side["stream"] for side in episode["evidence"])
+        for run in episode["runs"]:
+            events.append((run["start_ms"], 1, left, right))
+            events.append((run["end_ms"], -1, left, right))
+
+    # Multiple simultaneous pairs can share one stream. Reference counts
+    # keep it active until its final pair ends. Ends precede starts on ties.
+    active = Counter()
+    previous = None
+    duration = peak = intervals = 0
+    for time, change, left, right in sorted(events):
+        if active:
+            duration += time - previous
+        elif previous is None or previous < time:
+            intervals += 1
+        for stream in (left, right):
+            active[stream] += change
+            if not active[stream]:
+                del active[stream]
+        peak = max(peak, len(active))
+        previous = time
+    return dict(
+        pairs=len(episodes),
+        intervals=intervals,
+        union_ms=duration,
+        peak_streams=peak,
+        calls=len(ends),
+        uncached=sum(usage[key] for key in ends),
+    )
+
+
+def _comparison(episodes, usage, scope_u):
+    return dict(
+        scope_uncached=scope_u,
+        all=_aggregate(episodes, usage),
+        **{
+            relation: _aggregate(
+                [e for e in episodes if e["relation"] == relation], usage
+            )
+            for relation in RELATIONS
+        },
+    )
+
+
 def summarize(tree, calls, broken=()):
     sizes = Counter(g["group_alias"] for g in tree)
     unreliable = {g["group_alias"] for g in tree if g.get("link_issue") or g["orphan"]}
     counts = Counter()
+    dialog_u = Counter()
+    task_u = Counter()
+    by_dialog = defaultdict(list)
+    usage = {}
     windows = defaultdict(list)
     tasks = defaultdict(set)
 
     def eligible():
         for i, row in enumerate(calls):
             group = row["group_alias"]
+            dialog_u[group] += row["uncached"]
             if group in unreliable:
                 counts["unreliable"] += 1
             elif sizes[group] < 2:
@@ -136,6 +204,9 @@ def summarize(tree, calls, broken=()):
             elif row["project_alias"] == "P00" or not row["task_alias"]:
                 counts["missing"] += 1
             else:
+                task_u[group, row["project_alias"], row["task_alias"]] += row[
+                    "uncached"
+                ]
                 counts["eligible"] += 1
                 yield i, row
 
@@ -151,20 +222,34 @@ def summarize(tree, calls, broken=()):
         if len(tasks[key]) < 2:
             continue
         examples = _task_episodes(key, items, parents)
+        if examples:
+            for _, b in items:
+                usage[b["log_alias"], b["call_index"]] = b["uncached"]
+            for e in examples:
+                ends = _endpoints(e)
+                e["calls"] = len(ends)
+                e["uncached"] = sum(usage[i] for i in ends)
         episodes.extend(examples)
+        by_dialog[key[0]].extend(examples)
         summaries.append(
             dict(
                 dialog=key[0],
                 project=key[1],
                 task=key[2],
                 streams=len(tasks[key]),
+                comparison=_comparison(examples, usage, task_u[key]),
                 pairs=len(examples),
                 runs=sum(len(e["runs"]) for e in examples),
                 fragments=sum(e["fragments"] for e in examples),
             )
         )
     return dict(
-        version=2,
+        version=3,
+        snapshot=_comparison(episodes, usage, sum(dialog_u.values())),
+        dialogs={
+            group: _comparison(by_dialog[group], usage, u)
+            for group, u in dialog_u.items()
+        },
         max_gap_ms=MAX_GAP_MS,
         coverage=dict(counts),
         shared_tasks=len(summaries),

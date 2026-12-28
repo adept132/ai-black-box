@@ -22,6 +22,7 @@ def streams():
         dict(
             group_alias="G01",
             log_alias=g["log_alias"],
+            uncached=10,
             timestamp_ms=t + i * 1000,
             call_index=j + 1,
             project_alias="P01",
@@ -210,6 +211,10 @@ def test_merge_touching_fragments_and_preserve_breaks():
     e = d["episodes"][0]
     assert e["overlap_ms"] == 1000 and e["total_ms"] == 8000
     assert e["longest_index"] == 1 and e["fragments"] == 5
+    # L001 #2 closes both disjoint intersections; charge it only once.
+    assert (e["calls"], e["uncached"]) == (6, 60)
+    assert d["snapshot"]["all"]["uncached"] == 60
+    assert d["snapshot"]["all"]["intervals"] == 2
     assert [(r["start_ms"], r["end_ms"], r["fragments"]) for r in e["runs"]] == [
         (1000, 3000, 2),
         (5000, 11000, 3),
@@ -251,4 +256,98 @@ def test_run_picker(page):
         assert page.evaluate("current.call_index") == 6
         page.keyboard.press("Escape")
         assert buttons.last.evaluate("el=>el===document.activeElement")
+        page.goto("about:blank")
+
+
+def test_three_streams_one_interval():
+    tree, rows = streams()
+    tree.append(dict(tree[1], log_alias="L003"))
+    rows.extend(dict(r, log_alias="L003") for r in rows[:2])
+    for i, row in enumerate(rows):
+        row.update(timestamp_ms=i % 2 * 2000, uncached=i + 1)
+    d = summarize(tree, rows)
+    assert d["version"] == 3
+    summary = d["snapshot"]
+    assert d["dialogs"]["G01"] == d["tasks"][0]["comparison"] == summary
+    assert summary["scope_uncached"] == 21
+    assert summary["all"] == dict(
+        pairs=3, intervals=1, union_ms=2000, peak_streams=3, calls=3, uncached=12
+    )
+    assert summary["direct"]["uncached"] == 12
+    assert summary["direct"]["peak_streams"] == 3
+    assert summary["siblings"]["uncached"] == 10
+    assert summary["branches"]["peak_streams"] == 0
+    assert sum(e["uncached"] for e in d["episodes"]) == 24
+    tree[2]["parent"] = "L002"
+    nested = summarize(tree, rows)["snapshot"]
+    assert nested["all"] == summary["all"]
+    assert nested["branches"]["uncached"] == 8
+    assert nested["siblings"]["pairs"] == 0
+
+
+def test_parallel_dialogs_and_touching_boundaries():
+    tree, rows = streams()
+    more = [
+        dict(
+            g,
+            log_alias="L00" + str(i + 3),
+            group_alias="G02",
+            parent=None if not i else "L003",
+        )
+        for i, g in enumerate(tree)
+    ]
+    second = [
+        dict(row, group_alias="G02", log_alias=more[i // 2]["log_alias"])
+        for i, row in enumerate(rows)
+    ]
+    for offset, expected, peak, blocks in [
+        (0, 1000, 4, 1),
+        (1000, 2000, 2, 1),
+        (1001, 2000, 2, 2),
+    ]:
+        d = summarize(
+            tree + more,
+            rows + [dict(r, timestamp_ms=r["timestamp_ms"] + offset) for r in second],
+        )
+        assert d["snapshot"]["all"] == dict(
+            pairs=2,
+            intervals=blocks,
+            union_ms=expected,
+            peak_streams=peak,
+            calls=4,
+            uncached=40,
+        )
+        assert d["snapshot"]["scope_uncached"] == 80
+        assert all(t["comparison"]["all"]["union_ms"] == 1000 for t in d["tasks"])
+
+
+@pytest.mark.parametrize("lang,width", [("en", 360), ("ru", 1366)])
+def test_branch_scope_switch(page, lang, width):
+    with TemporaryDirectory() as tmp:
+        file = Path(tmp) / "branches.html"
+        data = sample(episodes=True)
+        file.write_text(render(data, True, lang=lang), encoding="utf8")
+        page.set_viewport_size(dict(width=width, height=830))
+        page.goto(file.as_uri())
+        page.click("#delegation > summary")
+        page.wait_for_selector("#branchScope")
+        assert page.locator(".branchRow").count() == 4
+        assert "00:01:55" in page.locator(".branchRow").first.inner_text()
+        for scope in ("task", "dialog", "snapshot"):
+            page.select_option("#branchScope", value=scope)
+            assert page.evaluate("""()=>{
+              const d=D.delegation,id=$('delegationDialog').value;
+              const task=d.tasks.find(t=>t.dialog===id && t.project+' · '+t.task===$('delegationTask').value);
+              const expected=({task:task.comparison,dialog:d.dialogs[id],snapshot:d.snapshot})[$('branchScope').value];
+              return [...document.querySelectorAll('.branchRow')].every(row=>{
+                const m=expected[row.dataset.relation];
+                const values=[m.pairs,m.intervals,m.union_ms/1000,m.peak_streams,m.calls,m.uncached];
+                return [...row.querySelectorAll('span')].every((v,i)=>v.textContent.startsWith(n(values[i])));
+              });
+            }""")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        if lang == "en":
+            assert not any(
+                "А" <= c <= "я" for c in page.inner_text(".branchComparison")
+            )
         page.goto("about:blank")

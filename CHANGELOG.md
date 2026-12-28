@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.7.2 · Сравнение ветвей
+
+Compare stream relationships at snapshot, conversation and task level. Shared time and ending calls count once in each total.
+
+В «Делегировании» появились время объединения интервалов, пик одновременных потоков и U уникальных завершающих вызовов. Итоги рассчитаны отдельно для каждого типа связи и для их объединения. [Методика](docs/versions/v0.7.2.md).
+
 ## 0.7.1 · История пересечений
 
 Inspect every continuous overlap for a stream pair, navigate from the task summary to the longest interval and reopen the original 0.7.0 example.
