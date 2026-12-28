@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.5.3 · Сценарии по источникам расхода
+
+Compare conservative, base and optimistic assumptions for repeated calls, tool output, other context and cache. The original percentage calculator remains available.
+
+Калькулятор сравнивает три сценария. Изменение кеша применяется к остатку после сокращений. [Методика и пример](docs/versions/v0.5.3.md).
+
 ## 0.5.2 · Динамика эксперимента
 
 The experiment calendar now compares daily usage, cache share and subagent activity on a shared scale. It shows median, P75, P90 and P95 for both tasks and calls and flags incomplete days and small samples.

@@ -612,6 +612,7 @@ function draw() {
 
   const empty = invalid || !view.length;
   scenarioBase = empty ? null : u;
+  scenarioCached = cached;
   calculateScenario();
   const limits = Object.keys(options)
     .map((k) => $("f" + k))
@@ -1452,28 +1453,75 @@ function updateProject() {
     }
   };
 }
-let scenarioBase = null;
+let scenarioBase = null, scenarioCached = 0;
+// Each source owns a disjoint share of U. Cache only the surviving input.
+// Rates use half-percentage points so even 1% can be halved exactly.
+function modelScenario(total, cached, shares, rates, factor) {
+  const cuts = rates.map(rate => Math.min(200, rate * factor));
+  const removed = shares.reduce((s, share, i) => s + share * cuts[i], 0);
+  const residual = total * BigInt(20000 - removed);
+  const newlyCached = residual * BigInt(cuts[3]);
+  const saved = (total * 4000000n - residual * 200n + newlyCached + 2000000n) / 4000000n;
+  return {
+    cuts: cuts.map(x => x / 2),
+    saved, remaining: total - saved,
+    cacheShare: pct(Number(cached * 4000000n + newlyCached), Number(cached * 4000000n + residual * 200n)),
+  };
+}
+
+function showScenarios(output, total, periods) {
+  const shares = ["repeatShare","toolShare","contextShare"].map(id => $(id).valueAsNumber);
+  const rates = ["repeatCut","toolCut","contextCut","cacheGain"].map(id => $(id).valueAsNumber);
+  const allocated = shares.reduce((a,b) => a+b, 0);
+  if (allocated > 100) {
+    element(output, "p", tr("Сумма долей превышает 100%. Распределите каждый токен только один раз."), "checkWarning");
+    return;
+  }
+  const cached = BigInt(scenarioCached) * periods;
+  element(output,"p",tr("При прежнем объёме") + " · " + n(total) + " U · " +
+    tr("Доля кеша") + " " + pct(scenarioCached,scenarioCached+scenarioBase));
+  element(output,"p",tr("Вне трёх групп") + " · " + n(100-allocated) + "%");
+  const grid = element(output,"div","","experimentFields");
+  const titles = [tr("Консервативный"),tr("Базовый"),tr("Оптимистичный")];
+  const labels = [tr("Повторные вызовы"),tr("Вывод инструментов"),tr("Другой контекст"),tr("В кеш из остатка")];
+  [1,2,4].forEach((factor,i) => {
+    const result = modelScenario(total,cached,shares,rates,factor);
+    const card = element(grid,"div","","estimate");
+    element(card,"strong",titles[i]);
+    element(card,"p",tr("По сценарию") + " · " + n(result.remaining) + " U");
+    element(card,"b",tr("Разница") + " · " + n(result.saved) + " U");
+    element(card,"p",tr("Доля кеша") + " · " + result.cacheShare);
+    result.cuts.forEach((cut,j) => element(card,"small",labels[j] + " · " +
+      (j < 3 ? n(shares[j]) + "% × " : "") + n(cut) + "%"));
+  });
+}
+
 function calculateScenario() {
   const output = $("scenarioResult"), rate = $("reduction"), times = $("periods");
   $("scenarioBase").textContent = scenarioBase == null ? "" :
     tr("Измерено в выборке · U") + " " + n(scenarioBase) + (partial ? " · " + tr("Неполное покрытие") : "");
   output.replaceChildren();
-  for (const field of [rate, times]) field.setAttribute("aria-invalid", String(!field.validity.valid));
+  const bySource = $("scenarioMode").value === "sources";
+  $("simpleRate").hidden = bySource;
+  $("sourceRates").hidden = !bySource;
+  const fields = bySource ? [times,...$("sourceRates").querySelectorAll("input")] : [rate,times];
+  for (const field of fields) field.setAttribute("aria-invalid", String(!field.validity.valid));
   if (scenarioBase == null) {
     output.textContent = tr("Для расчёта выберите вызовы.");
     return;
   }
-  if (!rate.validity.valid || !times.validity.valid) {
+  if (fields.some(field => !field.validity.valid)) {
     output.textContent = tr("Введите целые числа от 0 до 100 для процента и от 1 до 365 для периодов.");
     return;
   }
   const total = BigInt(scenarioBase) * BigInt(times.valueAsNumber);
+  if (bySource) return showScenarios(output,total,BigInt(times.valueAsNumber));
   const change = (total * BigInt(rate.valueAsNumber) + 50n) / 100n;
   element(output, "strong", tr("Сценарий · расчёт в токенах"));
   element(output, "p", tr("При прежнем объёме") + " " + n(total) + " → " +
     tr("По сценарию") + " " + n(total - change) + " · " + tr("Разница") + " " + n(change));
 }
-for (const id of ["reduction","periods"]) $(id).oninput = calculateScenario;
+$("scenario").oninput = calculateScenario;
 
 function setupTrends(card, experiment) {
   const series = experiment.series;

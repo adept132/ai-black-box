@@ -46,8 +46,21 @@
 <summary>Калькулятор сценариев в токенах</summary>
 <p>База — вход вне кеша в текущей выборке. Измените фильтры выше, чтобы выбрать другой объём. Допущения не влияют на эксперименты.</p>
 <div class="experimentFields">
-<label>Предполагаемое снижение, %<input id="reduction" type="number" required min="0" max="100" step="1" value="10"></label>
+<label>Способ расчёта<select id="scenarioMode"><option value="simple">Общее снижение</option><option value="sources">По источникам расхода</option></select></label>
+<label id="simpleRate">Предполагаемое снижение, %<input id="reduction" type="number" required min="0" max="100" step="1" value="10"></label>
 <label>Число таких периодов<input id="periods" type="number" required min="1" max="365" step="1" value="1"></label>
+</div>
+<div id="sourceRates" hidden>
+<p>Значения ниже — примеры допущений. Сначала выделите U повторных вызовов. В остальных вызовах разделите U между выводом инструментов и другим контекстом. Не включайте один и тот же расход дважды.</p>
+<div class="experimentFields"><label>Повторные вызовы, % U<input id="repeatShare" type="number" required min="0" max="100" step="1" value="10"></label>
+<label>Сократить повторы, %<input id="repeatCut" type="number" required min="0" max="100" step="1" value="50"></label>
+<label>Вывод инструментов, % U<input id="toolShare" type="number" required min="0" max="100" step="1" value="20"></label>
+<label>Сократить вывод, %<input id="toolCut" type="number" required min="0" max="100" step="1" value="30"></label>
+<label>Другой контекст, % U<input id="contextShare" type="number" required min="0" max="100" step="1" value="30"></label>
+<label>Сократить контекст, %<input id="contextCut" type="number" required min="0" max="100" step="1" value="10"></label>
+<label>В кеш из остатка, %<input id="cacheGain" type="number" required min="0" max="100" step="1" value="5"></label></div>
+<p>Для каждого источника задайте долю всего U и сокращение внутри этой доли. В кеш переходит часть оставшегося U. Прежний кеш сохраняется.</p>
+<p>Базовый вариант использует ваши ставки. Консервативный делит их пополам, оптимистичный удваивает до предела 100%. Доли источников одинаковы во всех вариантах.</p>
 </div>
 <p id="scenarioBase"></p>
 <div id="scenarioResult" role="status" aria-atomic="true"></div>

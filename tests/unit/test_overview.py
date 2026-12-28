@@ -1033,3 +1033,59 @@ def test_daily_experiment_metrics(page, folder, lang, width):
     assert (
         "Not measured yet" if lang == "en" else "Ещё нет замера"
     ) in page.inner_text(".dayReading")
+
+
+@pytest.mark.parametrize(("lang", "width"), [("en", 360), ("ru", 1280)])
+def test_source_scenarios(page, folder, lang, width):
+    page.set_viewport_size({"width": width, "height": 800})
+    out = folder / "sources.html"
+    out.write_text(render(sample(), True, lang=lang), "utf8")
+    page.goto(out.as_uri())
+    page.click("#scenario summary")
+    page.fill("#reduction", "101")
+    page.select_option("#scenarioMode", "sources")
+    assert page.locator(".estimate").count() == 3
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if lang == "en":
+        assert not any("А" <= c <= "я" for c in page.inner_text("#scenario"))
+    page.evaluate("scenarioBase=1000; scenarioCached=1000")
+    page.fill("#periods", "2")
+    # Base removes 14% of 2000, then caches 5% of 1720. Round savings only once.
+    assert page.evaluate("""() => [...document.querySelectorAll(".estimate b")].every(
+        (el,i)=>el.textContent.endsWith(n([187,366,704][i])+" U"))""")
+    assert page.evaluate(
+        """document.querySelectorAll(".estimate")[1].innerText.includes(pct(2086,3720))"""
+    )
+    page.fill("#repeatShare", "51")
+    assert not page.locator(".estimate").count()
+    assert "100%" in page.inner_text("#scenarioResult")
+    page.fill("#repeatShare", "50")
+    page.fill("#cacheGain", "100")
+    assert page.evaluate(
+        'document.querySelectorAll(".estimate b")[1].textContent.endsWith(n(2000)+" U")'
+    )
+    page.fill("#toolCut", "0.5")
+    assert not page.locator(".estimate").count()
+    page.fill("#toolCut", "0")
+    page.select_option("#fclass", "A")
+    assert page.evaluate(
+        "scenarioCached===sum(view,'cached') && scenarioBase===sum(view)"
+    )
+    page.select_option("#scenarioMode", "simple")
+    assert not page.locator("#scenarioResult strong").count()
+
+
+def test_source_scenario_limits(page, folder):
+    out = folder / "limits.html"
+    out.write_text(render(sample(), True), "utf8")
+    page.goto(out.as_uri())
+    assert page.evaluate("""() => {
+      const total=9007199254740991n*365n;
+      const run=(u, rates, factor=2) => modelScenario(u,0n,[100,0,0],rates,factor);
+      return run(total,[0,0,0,0]).saved===0n &&
+        run(total,[75,0,0,100],4).saved===total &&
+        run(total,[100,0,0,100]).cacheShare==="—" &&
+        run(0n,[100,0,0,100]).saved===0n &&
+        run(1000n,[1,0,0,0],1).saved===5n &&
+        run(1000n,[50,0,0,50]).remaining===250n;
+    }""")
