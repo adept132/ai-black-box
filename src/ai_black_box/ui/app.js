@@ -1647,6 +1647,76 @@ $("compareProjects").onclick = () => {
 };
 
 // Store only option positions and ISO dates for this generated snapshot.
+function setupEpisodes(review) {
+  if (!review) return;
+  const {episodes, partial, observed_tasks, excluded_calls} = review;
+  const panel = $("episodeReview"), rule = $("episodeRule"), task = $("episodeTask");
+  panel.hidden = false;
+  $("episodeCoverage").textContent = [
+    partial ? tr("Неполный снимок") : "",
+    tr("Задач в анализе") + " · " + n(observed_tasks),
+    tr("Исключено вызовов") + " · " + n(excluded_calls),
+    tr("Сигналов") + " · " + n(episodes.length),
+  ].filter(Boolean).join(" / ");
+  const facts = $("episodeFacts");
+  if (!episodes.length) {
+    facts.textContent = tr("Совпадений по правилам нет. Это не исключает повторов.");
+    return;
+  }
+  const rules = {
+    long_task: [tr("Длительная серия"), tr("От 10 вызовов за 30 минут или дольше. Проверьте, не входили ли в интервал ожидание или опрос статуса.")],
+    tool_cycle: [tr("Повтор размера вывода"), tr("Три одинаковые длины от 8 000 символов. Проверьте разные страницы данных и повтор после ошибки. Длина не раскрывает содержание.")],
+    sibling_overlap: [tr("Сходство субагентов"), tr("Два субагента работали одновременно. Размеры трёх результатов совпали по порядку. Проверьте, работали ли они с разными данными.")],
+  };
+  const buckets = new Map();
+  for (const item of episodes) {
+    if (!buckets.has(item.rule)) buckets.set(item.rule, []);
+    buckets.get(item.rule).push(item);
+  }
+  for (const [key, items] of buckets) {
+    rule.add(new Option(rules[key][0] + " · " + n(items.length), key));
+  }
+  $("episodeControls").hidden = false;
+  function showFacts() {
+    const item = buckets.get(rule.value)[task.selectedIndex];
+    facts.replaceChildren();
+    element(facts, "strong", item.confidence === "medium"
+      ? tr("Средняя уверенность") : tr("Низкая уверенность"));
+    element(facts, "p", rules[item.rule][1]);
+    $("episodeAccuracy").textContent = item.rule === "tool_cycle"
+      ? tr("Дополнительная проверка на четырёх примерах — два ложных сигнала из двух, один пропуск из двух.")
+      : tr("Дополнительная проверка на четырёх примерах — один ложный сигнал из двух, один пропуск из двух.");
+    for (const e of item.evidence) {
+      const stream = logs[e.stream], first = stream[e.first - 1], last = stream[e.last - 1];
+      const box = element(facts, "div", "", "episodeRange");
+      element(box, "b", (e.parent ? e.parent + " → " : "") + e.stream +
+        " · #" + e.first + "–" + e.last + " · U " + n(e.uncached));
+      element(box, "p", df.format(first.timestamp_ms) + " — " + df.format(last.timestamp_ms) + " · " + D.timezone);
+      element(box, "p", e.sizes ? tr("Символы") + " · " + e.sizes.map(n).join(" → ")
+        : tr("Максимальная пауза, с") + " · " + n(e.max_gap_ms / 1000));
+      const buttons = element(box, "div", "", "line");
+      const indices = e.sizes ? [e.first, e.first + 1, e.last] : [e.first, e.last];
+      for (const index of indices) {
+        const button = element(buttons, "button", tr("Вызов") + " #" + index);
+        button.setAttribute("aria-label", e.stream + " · " + button.textContent);
+        button.onclick = () => openRow(stream[index - 1]);
+      }
+    }
+  }
+  function chooseRule() {
+    task.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (const item of buckets.get(rule.value)) {
+      fragment.append(new Option([item.project, item.dialog, item.task].join(" · ")));
+    }
+    task.append(fragment);
+    showFacts();
+  }
+  rule.onchange = chooseRule;
+  task.onchange = showFacts;
+  chooseRule();
+}
+
 function setupPreset() {
   if (!all.length) return;
   $("savedFilters").hidden = false;
@@ -1797,6 +1867,7 @@ function setupPeriods() {
   panel.onchange = update;
   panel.ontoggle = () => { if (panel.open) update(); };
 }
+setupEpisodes(D.episode_review);
 setupPreset();
 setupPeriods();
 draw();

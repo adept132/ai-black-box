@@ -766,3 +766,10 @@ header a:focus-visible {outline-color: var(--peak)}
 #paging:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: .6rem; flex-wrap: wrap; }
 #pageNumber { width: 7em; }
 #savedPreview { overflow-wrap: anywhere; }
+
+#episodeControls:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem;margin:1rem 0}
+#episodeControls select {width:100%;min-width:0}
+#episodeFacts > strong {color:var(--warning)}
+.episodeRange {background:var(--canvas);border-left:3px solid var(--accent);padding:1rem;margin-top:.75rem;overflow-wrap:anywhere}
+.episodeRange .line {justify-content:flex-start}
+.episodeRange button {padding-inline:.45rem}

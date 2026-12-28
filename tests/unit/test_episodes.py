@@ -2,11 +2,13 @@ import json
 import runpy
 from copy import deepcopy
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
+from ai_black_box.cli import main
 from ai_black_box.episodes import RULES, analyze
-from ai_black_box.report import sample
+from ai_black_box.report import render, sample
 
 tools = runpy.run_path(
     str(Path(__file__).resolve().parents[2] / "tools/evaluate_episodes.py")
@@ -106,3 +108,75 @@ def test_long_task_partial_and_threshold():
     data["warnings"] = ["partial"]
     (hit,) = analyze(data)["episodes"]
     assert hit["confidence"] == "low"
+
+
+@pytest.fixture
+def episode_dir():
+    with TemporaryDirectory() as tmp:
+        yield Path(tmp)
+
+
+@pytest.mark.parametrize("lang", ["en", "ru"])
+@pytest.mark.parametrize("width", [360, 1366])
+def test_review_navigation(episode_dir, new_page, lang, width):
+    report = episode_dir / "examples.html"
+    assert main(["demo", "--episodes", "--lang", lang, "--out", str(report)]) == 0
+    page = new_page(offline=True, viewport={"width": width, "height": 768})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(report.as_uri())
+    page.select_option("#fclass", "A")
+    page.click("#episodeReview summary")
+    assert page.locator("#episodeRule option").count() == 3
+    assert page.locator(".episodeRange button").count() == 2
+    page.select_option("#episodeRule", "tool_cycle")
+    assert page.locator(".episodeRange button").count() == 3
+    page.select_option("#episodeRule", "sibling_overlap")
+    assert page.locator(".episodeRange").count() == 2
+    if lang == "en":
+        assert not any("А" <= c <= "я" for c in page.inner_text("#episodeReview"))
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    button = page.locator(".episodeRange button").last
+    button.press("Enter")
+    assert page.evaluate("current.log_alias==='L008' && current.call_index===4")
+    page.keyboard.press("Escape")
+    assert page.evaluate(
+        "document.activeElement===Array.from(document.querySelectorAll('.episodeRange button')).at(-1)"
+    )
+    assert page.input_value("#fclass") == "A"
+    assert not errors
+
+
+def test_review_opt_in_and_empty(episode_dir, page):
+    data = sample()
+    before = deepcopy(data)
+    target = episode_dir / "demo.html"
+    target.write_text(render(data, True), "utf8")
+    page.goto(target.as_uri())
+    assert page.is_hidden("#episodeReview")
+    assert page.evaluate("!Object.hasOwn(D,'episode_review')")
+    target.write_text(render(data, True, episodes=True), "utf8")
+    page.reload()
+    page.click("#episodeReview summary")
+    assert page.is_hidden("#episodeControls")
+    assert "Совпадений" in page.inner_text("#episodeFacts")
+    assert data == before
+
+
+def test_challenge_includes_useful_repeats_and_retries():
+    evaluation = tools["evaluate"](tools["CHALLENGE"])
+    assert len(evaluation["cases"]) == 12
+    false_alarms = {
+        row["case"]
+        for row in evaluation["cases"]
+        if not row["expected"] and row["actual"]
+    }
+    assert false_alarms == {
+        "waiting_for_pipeline",
+        "retry_fixed_error_buffer",
+        "useful_paged_read",
+        "distinct_modules_same_template",
+    }
+    for rule, metrics in evaluation["metrics"].items():
+        assert metrics["false_negative_rate"] == 0.5
+        assert metrics["false_positive_rate"] == (1 if rule == "tool_cycle" else 0.5)

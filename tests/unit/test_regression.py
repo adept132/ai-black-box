@@ -165,18 +165,22 @@ def test_export_preflight(root, capsys, monkeypatch):
     assert target.read_bytes() == b"original"
 
 
-def test_recheck_all_before_export(root, capsys, monkeypatch):
+@pytest.mark.parametrize("enabled", [False, True])
+def test_recheck_all_before_export(root, capsys, monkeypatch, enabled):
     from ai_black_box import report
 
     html = root / "report.html"
     metrics = root / "PRIVATE_output.json"
 
-    def concurrent(*args, lang):
+    def concurrent(*args, lang, episodes):
+        assert episodes is enabled
         metrics.write_bytes(b"created during scan")
         return "html"
 
     monkeypatch.setattr(report, "render", concurrent)
     args = ["scan", "--input", str(FIX), "--out", str(html), "--json", str(metrics)]
+    if enabled:
+        args.append("--episodes")
     assert main(args) == 5
     assert not html.exists() and metrics.read_bytes() == b"created during scan"
     assert "PRIVATE_" not in capsys.readouterr().err

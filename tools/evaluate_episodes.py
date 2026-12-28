@@ -42,6 +42,48 @@ CASES = {
 }
 
 
+# Additional boundary and counterexample cases for the frozen v1 rules.
+# Keep the original 18-case baseline independently reproducible.
+CHALLENGE = {
+    "long_task": [
+        ("sustained_debugging", True, [0] * 16, 120000),
+        ("few_slow_steps", True, [0] * 9, 240000),
+        ("waiting_for_pipeline", False, [0] * 13, 150000),
+        ("brief_interaction", False, [0] * 15, 60000),
+    ],
+    "tool_cycle": [
+        ("repeated_trace", True, [0, 19111, 19111, 19111]),
+        ("loop_with_counter", True, [0, 15400, 15401, 15402, 15403]),
+        ("retry_fixed_error_buffer", False, [0, 8192, 8192, 8192]),
+        ("useful_paged_read", False, [0, 8192, 8192, 8192, 273]),
+    ],
+    "sibling_overlap": [
+        ("shared_search", True, [0, 17000, 9100, 8030], [0, 17000, 9100, 8030], 19999),
+        (
+            "same_files_reordered",
+            True,
+            [0, 17000, 9100, 8030],
+            [0, 9100, 17000, 8030],
+            100,
+        ),
+        (
+            "distinct_modules_same_template",
+            False,
+            [0, 9180, 9100, 8030],
+            [0, 9180, 9100, 8030],
+            5000,
+        ),
+        (
+            "nonoverlapping_jobs",
+            False,
+            [0, 8800, 8900, 9000],
+            [0, 8800, 8900, 9000],
+            30000,
+        ),
+    ],
+}
+
+
 def fixture(rule, sizes, *args):
     groups = [dict(log_alias="L001", parent=None, orphan=False)]
     calls = []
@@ -76,12 +118,12 @@ def fixture(rule, sizes, *args):
     return dict(calls=calls, groups=groups, warnings=[])
 
 
-def evaluate():
+def evaluate(cases=CASES):
     metrics = {}
     results = []
     for rule in RULES:
         counts = dict(tp=0, fp=0, tn=0, fn=0)
-        for name, expected, *spec in CASES[rule]:
+        for name, expected, *spec in cases[rule]:
             report = fixture(rule, *spec)
             hits = analyze(report)["episodes"]
             actual = any(hit["rule"] == rule for hit in hits)
@@ -105,7 +147,11 @@ def evaluate():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--report", type=Path, help="Local schema 2 scan JSON")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--challenge", action="store_true", help="Run the additional 0.4.0 cases"
+    )
+    group.add_argument("--report", type=Path, help="Local schema 2 scan JSON")
     args = parser.parse_args()
     if args.report:
         try:
@@ -116,5 +162,5 @@ if __name__ == "__main__":
         except (ValueError, KeyError, TypeError, OSError):
             parser.error("Cannot read numeric scan report")
     else:
-        result = evaluate()
+        result = evaluate(CHALLENGE if args.challenge else CASES)
     print(json.dumps(result, indent=2))

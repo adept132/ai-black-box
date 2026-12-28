@@ -10,12 +10,18 @@ from .analytics import Ledger
 UI = Path(__file__).parent / "ui"
 
 
-def render(report, demo=False, names=None, experiments=None, *, lang="ru"):
+def render(
+    report, demo=False, names=None, experiments=None, *, lang="ru", episodes=False
+):
     from .actions import RULES, recommend
 
     if lang not in ("ru", "en"):
         raise ValueError("Unsupported report language")
     payload = report.copy()
+    if episodes:
+        from .episodes import analyze
+
+        payload["episode_review"] = analyze(report)
     payload.update(
         project_names=names or {},
         experiments=experiments,
@@ -72,11 +78,14 @@ def render(report, demo=False, names=None, experiments=None, *, lang="ru"):
     )
 
 
-def sample():
+def sample(*, episodes=False):
     start = 1767225600000
     with TemporaryDirectory() as tmp:
-        for j in range(6):
-            project = Path(tmp) / ("research", "analytics", "mobile")[j % 5 % 3]
+        for j in range(8 if episodes else 6):
+            project = (
+                Path(tmp)
+                / ("research", "analytics", "mobile")[0 if j >= 6 else j % 5 % 3]
+            )
             project.mkdir(exist_ok=True)
             (project / "src").mkdir(exist_ok=True)
             with (Path(tmp) / f"{j}.jsonl").open("wb") as f:
@@ -100,9 +109,50 @@ def sample():
                     "session_meta",
                     id=str(j),
                     cwd=str(project),
-                    parent_thread_id="0" if j == 5 else None,
+                    parent_thread_id="0" if j >= 5 else None,
                 )
                 put(start, "turn_context", model=str(j % 2))
+                if j >= 6:
+                    # Sibling streams with partially overlapping tool sequences.
+                    task = "0-0-0"
+                    t = start + 8 * 3600000 + j * 1000
+                    put(
+                        t,
+                        "event_msg",
+                        type="task_started",
+                        turn_id=str(j),
+                        root_turn_id=task,
+                    )
+                    for i, size in enumerate((0, 8100, 8200, 8300)):
+                        t += 18000
+                        if size:
+                            put(
+                                t,
+                                "response_item",
+                                type="function_call_output",
+                                output=str(j) * size,
+                            )
+                        put(
+                            t,
+                            "token_usage_record",
+                            thread_id=str(j),
+                            response_id=f"sibling-{j}-{i}",
+                            turn_id=str(j),
+                            root_turn_id=task,
+                            usage=dict(
+                                input_tokens=15000,
+                                cached_input_tokens=2000,
+                                output_tokens=150,
+                            ),
+                        )
+                    put(
+                        t,
+                        "event_msg",
+                        type="task_complete",
+                        turn_id=str(j),
+                        root_turn_id=task,
+                    )
+                    continue
                 for d in range(30):
                     for k in range(1 + (d * 7 + j * 3) % 5):
                         task = f"{d}-{k}-{j % 5}"
@@ -114,12 +164,20 @@ def sample():
                             root_turn_id=task,
                             type="task_started",
                         )
-                        for i in range(3):
-                            t += 18000
+                        extended = episodes and j == d == k == 0
+                        for i in range(11 if extended else 3):
+                            t += 190000 if extended else 18000
+                            if extended and 4 <= i <= 6:
+                                put(
+                                    t,
+                                    "response_item",
+                                    type="function_call_output",
+                                    output="x" * 9000,
+                                )
                             u = 900 + (d * 823 + j * 985 + k * 733 + i * 814) % 8000
                             if i == 0 and (d + k + j) % 3 == 0:
                                 u += 105000
-                            if i == 1 and (k + j + d) % 7 == 0:
+                            if not extended and i == 1 and (k + j + d) % 7 == 0:
                                 put(t, "compacted")
                                 u += 55000
                             if i == 2 and (d + k) % 6 == 0:

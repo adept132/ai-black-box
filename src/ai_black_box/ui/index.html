@@ -10,6 +10,19 @@
 <div id="units">Вход вне кеша (U) = вход − кеш. Это объём в токенах, по нему нельзя определить списание подписки.</div>
 <div id="activeScope"></div><section id="cards"></section>
 <section id="lead" tabindex="-1" aria-live="polite"></section>
+<details id="episodeReview" hidden>
+<summary>Эпизоды для проверки · эксперимент</summary>
+<p id="episodeCoverage"></p>
+<p>Весь снимок, независимо от фильтров. Один пример на правило и задачу в диалоге проекта. Диапазоны могут пересекаться. Суммы U не показывают экономию.</p>
+<div id="episodeControls" hidden>
+<label>Сигнал<select id="episodeRule"></select></label>
+<label>Проект · диалог · задача<select id="episodeTask"></select></label>
+</div>
+<div id="episodeFacts" aria-live="polite"></div>
+<details><summary>Как часто ошибается правило</summary>
+<p>На 18 синтетических примерах каждое правило дало один ложный сигнал из трёх отрицательных случаев и пропустило один из трёх положительных. Качество на реальной истории неизвестно.</p>
+<p id="episodeAccuracy"></p></details>
+</details>
 <form id="filters"></form>
 <details id="savedFilters" hidden>
 <summary>Сохранённые фильтры</summary>

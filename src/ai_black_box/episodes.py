@@ -1,4 +1,4 @@
-"""Experimental episode rules for Ledger reports. No default scan or UI hooks."""
+"""Experimental episode rules for Ledger reports. HTML review requires explicit opt-in."""
 
 from collections import defaultdict
 

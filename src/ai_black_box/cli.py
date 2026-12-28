@@ -37,6 +37,7 @@ HELP_RU = {
     "Include local project names only in the private HTML": "Показать имена проектов только в личном HTML",
     "Local directory labels and profiles (JSON)": "Локальные названия и профили каталогов (JSON)",
     "Include active deadlines and latest checked results in private HTML": "Добавить сроки и результаты наблюдений в личный отчёт",
+    "Include experimental episode review in HTML": "Добавить экспериментальный разбор эпизодов в HTML",
     "Open the saved HTML in the default browser": "Открыть HTML в браузере по умолчанию",
     "HTML destination outside log directories. Default report.html or demo.html": "Путь вне каталогов журналов. По умолчанию report.html или demo.html",
 }
@@ -168,6 +169,11 @@ def build_parser(language="ru") -> Parser:
         action="store_true",
     )
     for cmd in (demo, scan):
+        cmd.add_argument(
+            "--episodes",
+            action="store_true",
+            help="Include experimental episode review in HTML",
+        )
         cmd.add_argument(
             "--open",
             help="Open the saved HTML in the default browser",
@@ -322,7 +328,7 @@ def run_report(args):
     try:
         targets = destinations(args, paths)
         if demo:
-            report = sample()
+            report = sample(episodes=args.episodes)
             code = 0
             names = {}
             experiments = None
@@ -350,7 +356,11 @@ def run_report(args):
                 local_map = {alias: key[-6:] for key, alias in book.aliases.items()}
             # Release private records before materializing the self-contained HTML.
             del book
-        contents = [render(report, demo, names, experiments, lang=args.lang)]
+        contents = [
+            render(
+                report, demo, names, experiments, lang=args.lang, episodes=args.episodes
+            )
+        ]
         if not demo and args.json is not None:
             contents.append(json.dumps(report))
         if not demo and args.local_map is not None:
