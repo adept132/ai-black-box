@@ -1,0 +1,180 @@
+"""Delegation joins use public aliases only. No text comparison required."""
+
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pytest
+from test_metrics import START
+from test_regression import journal
+
+from ai_black_box.analytics import Ledger
+from ai_black_box.delegation import summarize
+from ai_black_box.report import render, sample
+
+
+def streams():
+    tree = [
+        dict(log_alias="L001", parent=None, group_alias="G01", orphan=False),
+        dict(log_alias="L002", parent="L001", group_alias="G01", orphan=False),
+    ]
+    rows = [
+        dict(
+            group_alias="G01",
+            log_alias=g["log_alias"],
+            timestamp_ms=t + i * 1000,
+            call_index=j + 1,
+            project_alias="P01",
+            task_alias="T1",
+            gap_ms=2000 if j else None,
+            new_turn=False if j else None,
+            compacted=False,
+        )
+        for i, g in enumerate(tree)
+        for j, t in enumerate((0, 2000))
+    ]
+    return tree, rows
+
+
+def test_interval_intersection():
+    tree, rows = streams()
+    d = summarize(tree, rows)
+    assert d["shared_tasks"] == 1 and len(d["episodes"]) == 1
+    assert d["episodes"][0]["overlap_ms"] == 1000
+    assert len(d["episodes"][0]["evidence"]) == 2
+    assert not summarize(tree, rows, {3})["episodes"]
+    rows[2]["timestamp_ms"] = 2000
+    rows[3]["timestamp_ms"] = 4000
+    assert not summarize(tree, rows)["episodes"]
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("new_turn", True),
+        ("new_turn", None),
+        ("compacted", True),
+        ("gap_ms", None),
+        ("call_index", 3),
+        ("project_alias", "P02"),
+        ("task_alias", None),
+        ("task_alias", "T9"),
+    ],
+)
+def test_no_stitching(field, value):
+    tree, rows = streams()
+    rows[-1][field] = value
+    assert not summarize(tree, rows)["episodes"]
+
+
+def test_gap_boundary_and_invalid_links():
+    tree, rows = streams()
+    for duration, expected in [(300000, 1), (300001, 0)]:
+        rows[3].update(timestamp_ms=1000 + duration, gap_ms=duration)
+        assert len(summarize(tree, rows)["episodes"]) == expected
+    for issue in ("missing", "cycle", "conflict"):
+        tree[0]["link_issue"] = issue
+        assert summarize(tree, rows)["coverage"] == dict(unreliable=4)
+
+
+def test_branch_and_broken_roots():
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for name, parent in (
+            ("root", None),
+            ("left", "root"),
+            ("right", "root"),
+            ("leaf", "left"),
+            ("orphan", "absent"),
+            ("a", "b"),
+            ("b", "a"),
+        ):
+            journal(root, name, parent)
+        d = Ledger([root], START, START + 10000, "UTC").report()
+        assert sum(x["own"] for x in d["groups"]) == d["totals"]["uncached"] == 1400
+        assert (
+            sum(x["own"] + x["children"] for x in d["groups"] if not x["parent"])
+            == 1400
+        )
+        assert max(x["children"] for x in d["groups"]) == 600
+        assert {x["link_issue"] for x in d["groups"]} == {"missing", "cycle", None}
+        assert d["delegation"]["coverage"]["unreliable"] == 3
+        assert "absent" not in json.dumps(d["delegation"])
+
+
+@pytest.mark.parametrize("lang,width", [("en", 360), ("ru", 1366)])
+def test_episode_navigation(page, lang, width):
+    with TemporaryDirectory() as tmp:
+        target = Path(tmp) / "report.html"
+        report = sample(episodes=True)
+        target.write_text(render(report, True, lang=lang), encoding="utf8")
+        page.set_viewport_size(dict(width=width, height=820))
+        page.goto(target.as_uri())
+        page.locator('#jump a[href="#delegation"]').press("Enter")
+        buttons = page.locator(".delegationSide button")
+        buttons.first.wait_for()
+        assert buttons.count() == 4
+        page.locator("#delegationBody details summary").press("Enter")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        if lang == "en":
+            assert not any("А" <= c <= "я" for c in page.inner_text("#delegation"))
+        for index, e in enumerate(report["delegation"]["episodes"]):
+            page.select_option("#delegationTask", index=index)
+            for i, side in enumerate(e["evidence"]):
+                for j, k in enumerate(("first", "last")):
+                    button = buttons.nth(2 * i + j)
+                    button.press("Enter")
+                    assert page.evaluate("[current.log_alias,current.call_index]") == [
+                        side["stream"],
+                        side[k],
+                    ]
+                    page.keyboard.press("Escape")
+                    assert button.evaluate("b=>b===document.activeElement")
+        page.goto("about:blank")
+
+
+def test_conflicting_spawn_metadata():
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        journal(root, "main")
+        file = journal(root, "child", "main")
+        lines = file.read_text("utf8").splitlines()
+        meta = json.loads(lines[0])
+        meta["payload"]["source"] = dict(
+            subagent=dict(thread_spawn=dict(parent_thread_id="other"))
+        )
+        lines[0] = json.dumps(meta)
+        file.write_text("\n".join(lines) + "\n", "utf8")
+        report = Ledger([root], START, START + 10000, "UTC").report()
+        assert report["coverage"]["conflicts"] == 1
+        assert report["delegation"]["coverage"] == {"unreliable": 2}
+        assert report["totals"]["uncached"] == 400
+
+
+def test_all_branches_once_per_task():
+    tree, rows = streams()
+    tree.append(dict(tree[1], log_alias="L003"))
+    rows.extend([dict(r, log_alias="L003") for r in rows[-2:]])
+    ordered = []
+    for i in range(0, 6, 2):
+        ordered.extend(rows[i : i + 2])
+        ordered.append(
+            dict(
+                rows[i + 1],
+                call_index=3,
+                timestamp_ms=rows[i + 1]["timestamp_ms"] + 2000,
+            )
+        )
+    d = summarize(tree, ordered)
+    assert d["overlapping_tasks"] == 1
+    assert sorted(e["relation"] for e in d["episodes"]) == [
+        "direct",
+        "direct",
+        "siblings",
+    ]
+    assert (
+        len(
+            {frozenset(side["stream"] for side in e["evidence"]) for e in d["episodes"]}
+        )
+        == 3
+    )

@@ -178,6 +178,9 @@ def sample(*, episodes=False, episode_keys=None):
                     for k in range(1 + (d * 7 + j * 3) % 5):
                         task = f"{d}-{k}-{j % 5}"
                         t = start + d * 86400000 + (8 + k * 2) * 3600000 + j * 64000
+                        # One parent/child interval in the standard offline demo.
+                        if j == 5 and d == 1 and k == 0:
+                            t -= 310000
                         put(
                             t,
                             "event_msg",

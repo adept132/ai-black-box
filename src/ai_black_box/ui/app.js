@@ -771,43 +771,7 @@ function draw() {
     contribution.textContent = tr("Нет совпадений A–C по выбранным условиям");
   }
   drawDays(byDay, a, b);
-  const nodes = new Map(
-    D.groups.map((g) => [
-      g.log_alias,
-      { ...g, own: sum(groups.get(g.log_alias) || []), kids: [], total: 0 },
-    ]),
-  );
-  for (let g of nodes.values()) if (g.parent) nodes.get(g.parent).kids.push(g);
-  let tree = [];
-  function visit(g, level) {
-    let v = groups.get(g.log_alias) || [],
-      line = [
-        (level
-          ? tr("Дочерний поток ") + g.log_alias
-          : '<button data-g="' +
-            g.group_alias +
-            tr('">Весь диалог ') +
-            g.group_alias +
-            tr("</button> · Поток ") +
-            g.log_alias) + (g.orphan ? tr(" · Родительский поток не найден") : ""),
-        n(g.own),
-      ];
-    let at = tree.length;
-    tree.push(line);
-    let kids = g.kids.reduce((s, k) => s + visit(k, level + 1), 0);
-    if (!v.length && !kids) tree.splice(at, 1);
-    const episodes = v.filter((x) => x.class !== "D");
-    line.push(n(kids), episodes.length + " / " + n(sum(episodes)));
-    return kids + g.own;
-  }
-  for (let g of [...nodes.values()]
-    .filter((g) => !g.parent)
-    .sort((a, b) => a.group_alias.localeCompare(b.group_alias)))
-    visit(g, 0);
-  $("tree").innerHTML = tbl(
-    [tr("Диалог и поток"), tr("Свой U"), tr("Потомки"), "A–C / U"],
-    tree,
-  );
+  delegationTree(groups);
   $("pauses").innerHTML = tbl(
     [tr("Минуты"), tr("Случаи"), tr("Доля"), tr("Медиана U")],
     ["< 5", "5 – 30", "30 – 60", "≥ 60"].map((k, i) => {
@@ -2478,6 +2442,150 @@ $("compareProjects").onclick = () => {
 };
 
 // Store only option positions and ISO dates for this generated snapshot.
+const linkIssues = {
+  missing: tr("Родительский поток не найден"),
+  cycle: tr("Цикл разомкнут"),
+  conflict: tr("Противоречивые метаданные"),
+};
+
+function delegationTree(groups) {
+  const nodes = new Map(D.groups.map(g => [g.log_alias,
+    {...g, rows:groups.get(g.log_alias) || [], kids:[], descendants:0, visible:false}]));
+  const stack = [];
+  for (const node of nodes.values()) {
+    if (node.parent) nodes.get(node.parent).kids.push(node);
+    else stack.push(node);
+  }
+  stack.sort((a,b) => b.group_alias.localeCompare(a.group_alias));
+  const order = [];
+  while (stack.length) {
+    const node = stack.pop();
+    order.push(node);
+    for (let i=node.kids.length-1;i>=0;i--) stack.push(node.kids[i]);
+  }
+  // Propagate each subtree exactly once, including zero-U calls and empty ancestors.
+  for (let i=order.length-1;i>=0;i--) {
+    const node = order[i];
+    node.own = sum(node.rows);
+    node.visible ||= !!node.rows.length;
+    if (node.parent) {
+      const parent = nodes.get(node.parent);
+      parent.visible ||= node.visible;
+      parent.descendants += node.own + node.descendants;
+    }
+  }
+  const tree = [];
+  for (const g of order) {
+    if (!g.visible) continue;
+    let name = g.parent ? g.parent+" → "+tr("Дочерний поток ")+g.log_alias :
+      '<button data-g="'+g.group_alias+tr('">Весь диалог ')+g.group_alias+tr("</button> · Поток ")+g.log_alias;
+    const issue = g.link_issue || (g.orphan ? "missing" : "");
+    if (issue) name += " · "+linkIssues[issue];
+    const peaks = g.rows.filter(x=>x.class!=="D");
+    tree.push([name,n(g.own),n(g.descendants),n(peaks.length)+" / "+n(sum(peaks))]);
+  }
+  $("tree").innerHTML = tbl([tr("Диалог и поток"),tr("Свой U"),tr("Потомки"),"A–C / U"],tree);
+}
+
+function setupDelegation() {
+  const data = D.delegation, panel = $("delegation");
+  if (!data) {
+    panel.hidden = true;
+    $("jump").querySelector('a[href="#delegation"]').hidden = true;
+    return;
+  }
+  panel.ontoggle = () => {
+    if (!panel.open) return;
+    panel.ontoggle = null;
+    const body = $("delegationBody"), coverage = data.coverage;
+    const nodes = new Map(D.groups.map(g=>[g.log_alias,g]));
+    const dialogs = new Map();
+    for (const g of D.groups) {
+      if (!dialogs.has(g.group_alias)) dialogs.set(g.group_alias,{nodes:[],episodes:[],own:0});
+      const dialog = dialogs.get(g.group_alias);
+      dialog.nodes.push(g);
+      dialog.own += g.own;
+    }
+    for (const e of data.episodes) dialogs.get(e.dialog).episodes.push(e);
+    element(body,"p",tr("Весь снимок без фильтров")+" · "+tr("Задач с интервалами нескольких потоков")+" "+n(data.shared_tasks)+
+      " · "+tr("С пересечением")+" "+n(data.overlapping_tasks)+" · "+tr("Пар потоков по задачам")+" "+n(data.episodes.length));
+    if (partial) element(body,"p",tr("Неполное покрытие"),"checkWarning");
+    element(body,"p",tr("Сравниваются соседние вызовы одного хода с интервалом до пяти минут в одной задаче и проекте. Для каждой пары потоков показано первое пересечение в задаче. Внутри интервала могло быть ожидание."));
+    element(body,"small",tr("Вызовы в диалогах без ветвления")+" "+n(coverage.single || 0)+" · "+
+      tr("Ненадёжная связь")+" "+n(coverage.unreliable || 0)+" · "+tr("Нет проекта или задачи")+" "+n(coverage.missing || 0));
+    element(body,"p",tr("Доля субагентов и совпадение по времени не доказывают дублирование. Сравните задания и результаты обоих потоков."));
+    if (!dialogs.size) return;
+    const filter = element(body,"label",tr("Диалог и число пересечений"));
+    const select = element(filter,"select","");
+    select.id = "delegationDialog";
+    for (const [id,d] of [...dialogs].sort((a,b)=>b[1].episodes.length-a[1].episodes.length || b[1].own-a[1].own))
+      select.add(new Option(id+" · "+n(d.episodes.length)+" · U "+n(d.own),id));
+    const facts = element(body,"div","");
+    const path = id => {
+      const chain = [];
+      while (id) {
+        chain.push(id);
+        id = nodes.get(id).parent;
+      }
+      return chain.reverse().join(" → ");
+    };
+    function update() {
+      facts.replaceChildren();
+      const d = dialogs.get(select.value);
+      const root = d.nodes.find(g=>!g.parent);
+      const cards = element(facts,"div","","experimentFields gainStats");
+      for (const [label,value] of [[tr("Весь диалог"),d.own],[tr("Свой U")+" · "+root.log_alias,root.own],[tr("Потомки"),root.children]]) {
+        const card = element(cards,"div","");
+        element(card,"small",label);
+        element(card,"strong","U "+n(value));
+      }
+      element(facts,"small",tr("Итог равен сумме собственного U всех потоков. Вложенные суммы уже входят в итог."));
+      const links = element(facts,"details","");
+      element(links,"summary",tr("Связи потоков")+" · "+n(d.nodes.length));
+      for (const g of d.nodes) {
+        const row = element(links,"div","","line");
+        element(row,"span",(g.parent ? g.parent+" → " : "")+g.log_alias+" · "+tr("Свой U")+" "+n(g.own)+" · "+tr("Потомки")+" "+n(g.children));
+        const first = logs[g.log_alias]?.[0];
+        if (first) element(row,"button",tr("Первый вызов")+" · "+g.log_alias).onclick = () => openRow(first);
+      }
+      const issue = d.nodes.find(g=>g.link_issue);
+      if (issue) {
+        element(facts,"p",issue.log_alias+" · "+linkIssues[issue.link_issue]+" · "+tr("Пересечения не проверялись."),"checkWarning");
+        return;
+      }
+      if (!d.episodes.length) {
+        element(facts,"p",tr("В доступных интервалах пересечений не найдено. Это не исключает повторов."));
+        return;
+      }
+      const label = element(facts,"label",tr("Проект и задача"));
+      const choice = element(label,"select","");
+      choice.id = "delegationTask";
+      const relations = {direct:tr("Родитель и субагент"),siblings:tr("Субагенты одного родителя"),branches:tr("Другие ветви")};
+      for (const e of d.episodes) choice.add(new Option(e.project+" · "+e.task+" · "+e.evidence.map(x=>x.stream).join(" / ")));
+      const detail = element(facts,"div","");
+      detail.setAttribute("aria-live","polite");
+      function showPair() {
+        detail.replaceChildren();
+        const e = d.episodes[choice.selectedIndex];
+        element(detail,"p",relations[e.relation]+" · "+tr("Пересечение интервалов")+" · "+n(e.overlap_ms)+" "+tr("мс")+" · "+D.timezone);
+        const columns = element(detail,"div","","experimentFields gainStats");
+        for (const side of e.evidence) {
+          const card = element(columns,"div","","delegationSide");
+          element(card,"strong",path(side.stream));
+          for (const index of [side.first,side.last]) {
+            const x = logs[side.stream][index-1];
+            element(card,"button",side.stream+" #"+n(index)+" · "+df.format(x.timestamp_ms)+" · U "+n(x.uncached)).onclick = () => openRow(x);
+          }
+        }
+      }
+      choice.onchange = showPair;
+      showPair();
+    }
+    select.onchange = update;
+    update();
+  };
+}
+
 function setupEpisodes(review) {
   if (!review) return;
   const {episodes, partial, observed_tasks, excluded_calls} = review;
@@ -2711,6 +2819,7 @@ setupUsage();
 setupGrowth();
 setupCalendar();
 setupEpisodes(D.episode_review);
+setupDelegation();
 setupPreset();
 setupPeriods();
 draw();

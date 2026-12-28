@@ -853,3 +853,10 @@ header a:focus-visible {outline-color: var(--peak)}
 .gainCard details {padding-left:10px;border-left:3px solid var(--accent)}
 .gainCall {text-align:left;min-height:44px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
 .gainPages .line {flex-wrap:wrap;margin:12px 0}
+
+#delegationBody {overflow-wrap:anywhere}
+#delegationBody label {display:block;margin:12px 0}
+#delegationBody select {display:block;margin-top:4px;max-width:100%;min-height:44px}
+#delegationBody button {min-height:44px;max-width:100%;white-space:normal;text-align:left}
+#delegationBody .line {flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--slate)}
+.delegationSide button {display:block;margin-top:8px;width:100%}

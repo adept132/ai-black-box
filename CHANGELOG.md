@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.7.0 · Делегирование
+
+Inspect parent links, trace each branch to its root, and open both intervals of a shared task. The report distinguishes overlap from evidence of duplication.
+
+Раздел «Делегирование» показывает связи потоков и пересечения внутри задачи. Для каждого примера доступны четыре граничных вызова. [Методика](docs/versions/v0.7.0.md).
+
 ## 0.6.5 · Проверка достоверности
 
 Reproduce paired source attribution errors and measure open-panel filtering, CSV consistency and keyboard return at up to 500,000 calls. Event signals remain observations.

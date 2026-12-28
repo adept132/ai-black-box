@@ -5,7 +5,7 @@ import re
 import secrets
 from collections import defaultdict
 
-from . import projects
+from . import delegation, projects
 from .detectors import classify, comparisons
 from .growth import EVENT_BITS, Growth, evidence, signal
 from .scanner import ERRORS, instant, scan
@@ -156,12 +156,14 @@ class Ledger:
         if kind == "session_meta" and not owner and (owner := text(p.get("id"))):
             s["owner"] = owner
             spawn = obj(obj(obj(p.get("source")).get("subagent")).get("thread_spawn"))
-            parent = text(p.get("parent_thread_id")) or text(
-                spawn.get("parent_thread_id")
-            )
-            if self.parents.get(owner, parent) != parent or self.cwd.get(
-                owner, text(p.get("cwd"))
-            ) != text(p.get("cwd")):
+            direct = text(p.get("parent_thread_id"))
+            nested = text(spawn.get("parent_thread_id"))
+            parent = direct or nested
+            if (
+                (direct and nested and direct != nested)
+                or self.parents.get(owner, parent) != parent
+                or self.cwd.get(owner, text(p.get("cwd"))) != text(p.get("cwd"))
+            ):
                 self.ambiguous.add(owner)
                 c["conflicts"] += 1
             self.parents.setdefault(owner, parent)
@@ -313,12 +315,14 @@ class Ledger:
     def forest(self):
         self.root = {}
         self.orphans = set()
+        self.cycle_breaks = set()
         for node in sorted(self.parents):
             trail = {}
             while node not in self.root:
                 if node in trail:
                     node = min(list(trail)[trail[node] :])
                     self.parents[node] = None
+                    self.cycle_breaks.add(node)
                     self.c["cycles"] += 1
                     break
                 trail[node] = len(trail)
@@ -369,12 +373,22 @@ class Ledger:
                 own=own.get(x, 0),
                 children=sums[x] - own.get(x, 0),
                 orphan=x in self.orphans,
+                link_issue=(
+                    "cycle"
+                    if x in self.cycle_breaks
+                    else "missing"
+                    if x in self.orphans
+                    else "conflict"
+                    if x in self.ambiguous
+                    else None
+                ),
             )
             for x in logs
         ]
         tasks = {}
         models = {}
         calls = []
+        broken_intervals = set()
         growth = Growth() if scope is None else None
         for node in nodes:
             prev = None
@@ -422,6 +436,12 @@ class Ledger:
                     child=bool(self.parents[node]),
                 )
                 if growth is not None:
+                    if (
+                        r.get("disconnected")
+                        or r.get("ambiguous_time")
+                        or (prev and prev.get("ambiguous_time"))
+                    ):
+                        broken_intervals.add(len(calls))
                     growth.add(prev, r, linked, call, include_growth)
                 classify(call)
                 calls.append(call)
@@ -455,6 +475,11 @@ class Ledger:
             coverage=self.c,
             totals=totals,
             groups=tree,
+            **(
+                {"delegation": delegation.summarize(tree, calls, broken_intervals)}
+                if scope is None
+                else {}
+            ),
             calls=calls,
             comparisons=comparison,
             warnings=["partial"] if self.code else [],
