@@ -3,9 +3,14 @@
 param()
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-& (Join-Path $root 'CHECK-RUNTIME.ps1') | Out-Host
+$expectedVersion = '0.1.1'
+foreach ($name in 'CHECK-RUNTIME.ps1','ai-black-box.exe','_internal/python313.dll','demo.html','demo-en.html') {
+    if (!(Test-Path -LiteralPath (Join-Path $root $name) -PathType Leaf)) {
+        throw "Incomplete package ($name). Extract the entire ZIP into a new folder."
+    }
+}
+$null = & (Join-Path $root 'CHECK-RUNTIME.ps1')
 $exe = Join-Path $root 'ai-black-box.exe'
-if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Extract the entire ZIP first' }
 $previousHome = $env:CODEX_HOME
 $oldPath = $env:PATH
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('ABB smoke ' + [guid]::NewGuid().ToString('N'))
@@ -15,6 +20,7 @@ try {
     $env:CODEX_HOME = Join-Path $folder 'empty'
     $info = & $exe doctor --json | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or $info.status -ne 'ok') {throw 'Runtime diagnostic failed'}
+    if ($info.version -ne $expectedVersion) {throw 'Version mismatch. Extract the entire ZIP into a new folder.'}
     foreach ($lang in 'en','ru') {
         $out = Join-Path $folder "$lang.html"
         $demo = & $exe demo --lang $lang --out $out | ConvertFrom-Json

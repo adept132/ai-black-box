@@ -18,6 +18,9 @@ def test_version_and_install_guides():
         for suffix in ["Windows-x64.zip", "SHA256SUMS.txt"]:
             assert f"AI-Black-Box-{TAG}-{suffix}" in text
         assert VERSION in text and "CHECK-RUNTIME.ps1" in text
+        assert "CHECK-INSTALL.ps1" in text and "reg.exe query" in text
+        for lang in ("en", "ru"):
+            assert f"demo --lang {lang} --out" in text
     assert f"$Version = '{VERSION}'" in (ROOT / "tools/verify-package.ps1").read_text(
         "utf8"
     )
@@ -51,3 +54,8 @@ def test_release_links_in_windows_archive():
                 .as_posix()
             )
             assert rel in included
+
+
+def test_install_check_matches_package():
+    check = (ROOT / "CHECK-INSTALL.ps1").read_text("utf8")
+    assert f"$expectedVersion = '{VERSION}'" in check

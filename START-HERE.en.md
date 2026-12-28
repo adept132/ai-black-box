@@ -1,4 +1,4 @@
-# First run · AI Black Box 0.1.0 for Windows x64
+# First run · AI Black Box 0.1.1 for Windows x64
 
 [Русский](START-HERE.md) · [English overview](README.md)
 
@@ -7,8 +7,8 @@
 The Windows EXE is unsigned. Use a trusted copy of the checksum file. Keep it beside the ZIP and run these commands in PowerShell.
 
 ~~~powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\AI-Black-Box-v0.1.0-Windows-x64.zip
-Get-Content .\AI-Black-Box-v0.1.0-SHA256SUMS.txt
+Get-FileHash -Algorithm SHA256 -LiteralPath .\AI-Black-Box-v0.1.1-Windows-x64.zip
+Get-Content .\AI-Black-Box-v0.1.1-SHA256SUMS.txt
 ~~~
 
 Compare all 64 hexadecimal digits with the Windows ZIP entry. Stop on any difference. A matching digest checks integrity. It does not identify the publisher. If Windows blocks the download or the source is uncertain, keep the protections enabled and verify the source. See THIRD-PARTY.md and licenses/ for bundled components.
@@ -19,15 +19,35 @@ Extract the entire ZIP into a writable folder. Keep _internal beside ai-black-bo
 
 Before starting the EXE, run `./CHECK-RUNTIME.ps1` in 64-bit PowerShell. Requires [Microsoft Visual C++ Redistributable v14 x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170) version 14.44.35211.0 or later. If missing or outdated, install or repair the x64 package from Microsoft, then repeat the check. The script makes no changes. If scripts are blocked, keep Windows protections enabled and check Installed apps or contact your administrator. The HTML demo needs no runtime.
 
-In the extracted ai-black-box folder, open PowerShell and run
+### Verify the installation
+
+Run `.\CHECK-INSTALL.ps1` in 64-bit PowerShell from the folder containing the EXE. No session logs are required. Expect one JSON object with `result = passed`, version 0.1.1 and languages en and ru. The script checks 1,620 calls and 33,379,519 uncached input tokens for each language.
+
+- For `Incomplete package` or `Version mismatch`, verify the SHA-256 and extract the entire ZIP into a new folder. Keep different versions in separate folders.
+- If Windows or SmartScreen blocks the app, stop and record the warning without personal paths. Keep protections enabled.
+
+### If PowerShell blocks scripts
+
+For “running scripts is disabled”, keep the policy unchanged and skip both PS1 files. Check Microsoft Visual C++ x64 in Settings → Apps → Installed apps. To see the version, use a 64-bit terminal.
+
+~~~powershell
+reg.exe query HKLM\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64
+~~~
+
+Look for Installed = 0x1 and Version v14.44.35211.0 or higher. If missing or outdated, install the x64 package from Microsoft using the link above or contact your administrator. Check again after installation. If the EXE is blocked, preview demo-en.html instead.
+
+### Check the CLI manually
+
+In the extracted folder, run these commands as a standard user. They do not read Codex history.
 
 ~~~powershell
 .\ai-black-box.exe --version
 .\ai-black-box.exe doctor --json
 .\ai-black-box.exe demo --lang en --out example.html --open
+.\ai-black-box.exe demo --lang ru --out example-ru.html
 ~~~
 
-Expect 0.1.0 in the CLI, status ok in doctor and 1,620 calls in the demo. Select Inspect to see the peak of 138,000 uncached input tokens. The full sample has 33,379,519 uncached input tokens. Choose a fresh filename for each run. If the browser does not open, open the saved HTML manually.
+Expect 0.1.1 in the CLI, status ok in doctor and 1,620 calls in the demo. Select Inspect to see the peak of 138,000 uncached input tokens. The full sample has 33,379,519 uncached input tokens. Choose a fresh filename for each run. If the browser does not open, open the saved HTML manually.
 
 ## Scan your own sessions
 

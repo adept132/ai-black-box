@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Zip,
     [Parameter(Mandatory=$true)][string]$Destination,
-    [string]$Version = '0.1.0',
+    [string]$Version = '0.1.1',
     [string]$Checksum = "$Zip.sha256"
 )
 $ErrorActionPreference = 'Stop'
@@ -92,8 +92,14 @@ try {
     } finally {
         $probe.Dispose()
     }
-    $install = & (Join-Path $root 'CHECK-INSTALL.ps1') | ConvertFrom-Json
-    if ($install.result -ne 'passed' -or $install.version -ne $Version) {throw 'First-run check failed'}
+    # Check the actual stdout of a fresh process, including accidental host output.
+    $shell = (Get-Process -Id $PID).Path
+    $output = & $shell -NoProfile -NonInteractive -File (Join-Path $root 'CHECK-INSTALL.ps1')
+    if ($LASTEXITCODE -ne 0) {throw 'First-run check failed'}
+    $install = ($output -join [Environment]::NewLine) | ConvertFrom-Json
+    if ($install.result -ne 'passed' -or $install.version -ne $Version -or
+        $install.calls -ne 1620 -or $install.uncached -ne 33379519 -or
+        ($install.demoLanguages -join ',') -ne 'en,ru') {throw 'Unexpected first-run JSON'}
     Write-Output "Verified $Version, SHA-256, file index, notices, doctor and demo without Python or Codex on PATH"
 } finally {
     $env:Path = $previous
