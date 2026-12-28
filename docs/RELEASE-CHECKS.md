@@ -2,7 +2,9 @@
 
 ## 0.4.1 · Сопоставление вывода
 
-[Методика и парная проверка](versions/v0.4.1.md). Личные журналы, метрики и отчёты не входят в комплект. Живые T14/T21, NVDA и физическое касание повторно не проверялись. Сборка локальная, EXE без подписи.
+[Методика и парная проверка](versions/v0.4.1.md). Личные журналы, метрики и отчёты не входят в комплект. Живые T14/T21, NVDA и физическое касание повторно не проверялись. EXE без подписи.
+
+28 декабря 2026 опубликован [v0.4.1](https://github.com/adept132/ai-black-box/releases/tag/v0.4.1) из 6df9b6d. Прошли [CI ветки](https://github.com/adept132/ai-black-box/actions/runs/52358649236), [Windows](https://github.com/adept132/ai-black-box/actions/runs/52358651319), [CI тега](https://github.com/adept132/ai-black-box/actions/runs/52359064999) и [Pages](https://github.com/adept132/ai-black-box/actions/runs/52359485867). Все 14 страниц ответили HTTP 200. SHA-256 шести файлов совпали после анонимного скачивания. Windows ZIP (SHA-256 `a077bcdffbd45057e26ba7f756722ef0ef845ada01212e565aa253755aa03b72`) прошёл verify-package.ps1 без Python и Codex в PATH.
 
 ## 0.4.0 · Разбор эпизодов
 
