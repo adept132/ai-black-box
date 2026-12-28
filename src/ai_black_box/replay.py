@@ -134,6 +134,9 @@ def run(path, lang):
         if isinstance(stored, dict) and "usage" not in stored:
             # 0.6.1 includes a complete trace but no coverage by reason.
             stored = {**stored, "usage": result["usage"]}
+        if isinstance(stored, dict) and "tool_groups" not in stored:
+            # Snapshots through 0.6.2 lack the distribution but retain numeric inputs.
+            stored = {**stored, "tool_groups": result["tool_groups"]}
         matches = result == stored if "context_growth" in data else None
         totals = data.get("totals")
         if totals is not None and (

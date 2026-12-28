@@ -839,3 +839,8 @@ header a:focus-visible {outline-color: var(--peak)}
   .usageGroups button, .usageList button {grid-template-columns:1fr 1fr}
   .usageGroups button span:first-child,.usageList button span:last-child {grid-column:1/-1;text-align:left}
 }
+
+.toolGroup {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px;border-top:1px solid var(--slate);padding:14px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.toolGroup > div:first-child {grid-column:1/-1}
+.toolGroup small {display:block;margin-bottom:3px}
+@media(max-width:650px){.toolGroup {grid-template-columns:repeat(2,minmax(0,1fr))}}

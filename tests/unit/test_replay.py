@@ -240,3 +240,32 @@ def test_costly_gap_navigation(page, folder, capsys):
         page.keyboard.press("Escape")
         assert selected.evaluate("el=>el===document.activeElement")
     assert page.evaluate("!D.columns.includes('growth') && !D.columns.includes('pair')")
+
+
+def test_tool_groups_replay(folder, capsys):
+    out, data = fixture(folder, capsys)
+    cmd = ["replay-growth", "--input", str(out)]
+    groups = data["context_growth"].pop("tool_groups")
+    out.write_text(json.dumps(data), "utf8")
+    assert main(cmd) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "verified"
+    assert result["context_growth"]["tool_groups"] == groups
+    groups["no_text"]["pairs"] += 1
+    data["context_growth"]["tool_groups"] = groups
+    out.write_text(json.dumps(data), "utf8")
+    assert main(cmd) == 3
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+def test_tool_groups_report(folder, capsys, page, lang):
+    fixture(folder, capsys)
+    page.set_viewport_size(dict(width=360, height=800))
+    page.goto((folder / "out.html").as_uri() + "?lang=" + lang)
+    page.click("#growth > summary")
+    page.click(".toolDiagnostics > summary")
+    assert page.locator(".toolGroup").count() == 6
+    body = page.inner_text(".toolDiagnostics")
+    assert ("Малая выборка" if lang == "ru" else "Small sample") in body
+    assert ("не доказывает" if lang == "ru" else "does not establish") in body
+    assert page.evaluate("document.documentElement.scrollWidth") <= 360

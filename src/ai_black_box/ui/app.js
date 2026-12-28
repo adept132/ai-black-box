@@ -1883,6 +1883,37 @@ function setupUsage() {
   };
 }
 
+function toolDiagnostics(box, groups, obs) {
+  const panel = element(box,"details","","toolDiagnostics");
+  element(panel,"summary",tr("Объём вывода инструментов"));
+  element(panel,"p",tr("Каждая сопоставимая пара входит в одну группу. Смешанные пары содержат несколько типов событий. Связь с объёмом вывода не доказывает причину роста."));
+  element(panel,"p",tr("Медиана и P95 учитывают нулевой рост при неизменном или меньшем входе. U относится ко второму вызову. Стрелки показывают число пар с ростом, без изменений и со снижением U."));
+  const labels = {
+    no_tool: tr("Без события инструмента"), no_text: tr("Событие без измеренного текста"),
+    "1_511": "1–511", "512_1999": "512–1 999", "2000_7999": "2 000–7 999", "8000_plus": "8 000+",
+  };
+  for (const [key,label] of Object.entries(labels)) {
+    const g = groups[key], row = element(panel,"div","","toolGroup");
+    const title = element(row,"div","");
+    element(title,"strong",label + (key.startsWith("no_") ? "" : " " + tr("символов")));
+    element(title,"small",tr("Пар")+" · "+n(g.pairs)+" ("+pct(g.pairs,obs.pairs)+")");
+    if (g.pairs && g.pairs < 20) element(title,"small",tr("Малая выборка (менее 20 пар)"),"checkWarning");
+    if (!g.pairs) continue;
+    for (const [heading,value] of [
+      [tr("Пар с ростом"),n(g.positive)+" ("+pct(g.positive,g.pairs)+")"],
+      [tr("Медиана роста / P95"),n(g.median)+" / "+n(g.p95)],
+      [tr("Доля общего роста"),pct(g.growth,obs.growth)+" · "+n(g.growth)],
+      [tr("Смешанные пары"),n(g.mixed)],
+      ["U",n(g.uncached)],
+      ["ΔU","↑ "+n(g.up)+" · = "+n(g.flat)+" · ↓ "+n(g.down)],
+    ]) {
+      const field = element(row,"div","");
+      element(field,"small",heading);
+      element(field,"span",value);
+    }
+  }
+}
+
 function setupGrowth() {
   const data = D.context_growth, section = $("growth");
   if (!data) {
@@ -1928,6 +1959,7 @@ function setupGrowth() {
     element(box,"small",tr("Доли от всех сопоставимых пар и от всего роста. Событие может не содержать измеримого текста. Показатели пересекаются.") + " " +
       tr("Совпадение по времени не доказывает вклад инструмента."));
   }
+  if (data.tool_groups && obs.pairs) toolDiagnostics(box,data.tool_groups,obs);
   if (obs.growth) {
     const signals = element(box,"details","");
     element(signals,"summary",tr("Какие события предшествовали росту"));

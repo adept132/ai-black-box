@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.6.3 · Объём вывода инструментов
+
+Compare growth, uncached input and mixed events across six tool output groups in Context growth. Replay older numeric snapshots offline.
+
+В «Росте контекста» можно сравнить частоту и величину роста, расход вне кеша и направление его изменения для шести групп. [Методика](docs/versions/v0.6.3.md).
+
 ## 0.6.2 · Расход вне кеша
 
 Find expensive calls even when adjacent inputs cannot be compared. View coverage by calls and U, filter the ranking by exclusion reason and return to the selected peak.

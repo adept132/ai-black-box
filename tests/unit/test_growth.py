@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import pytest
 
 from ai_black_box.analytics import Ledger
-from ai_black_box.growth import evidence
+from ai_black_box.growth import Growth, evidence
 from ai_black_box.report import render, sample
 
 
@@ -243,3 +243,59 @@ def test_usage_overview(page, lang, width):
         )
         assert page.input_value("#fclass") == "A"
         page.goto("about:blank")
+
+
+def test_tool_group_boundaries():
+    ledger = Growth()
+    for chars in (0, 1, 511, 512, 1999, 2000, 7999, 8000):
+        call = dict(
+            input=105,
+            cached=80,
+            uncached=25,
+            tool_chars=chars,
+            log_alias="L001",
+            call_index=2,
+        )
+        ledger.accumulate(call, (100, 80), None, ("tool", "assistant"), "missing", None)
+    ledger.accumulate(call, None, "gap", ("tool",), "missing", None)
+    groups = ledger.result()["tool_groups"]
+    assert {k: v["pairs"] for k, v in groups.items()} == {
+        "no_tool": 0,
+        "no_text": 1,
+        "1_511": 2,
+        "512_1999": 2,
+        "2000_7999": 2,
+        "8000_plus": 1,
+    }
+    assert groups["no_tool"]["median"] is groups["no_tool"]["p95"] is None
+    for row in groups.values():
+        assert row["mixed"] == row["pairs"] == row["up"] == row["positive"]
+        assert row["uncached"] == 25 * row["pairs"]
+        assert row["growth"] == 5 * row["pairs"]
+
+
+def test_tool_group_quantiles_and_cache_loss():
+    ledger = Growth()
+    for i in range(-1, 19):
+        call = dict(
+            input=100 + i,
+            cached=50 if i else 40,
+            uncached=50 + i if i else 60,
+            tool_chars=0,
+            log_alias="L001",
+            call_index=i + 3,
+        )
+        ledger.accumulate(call, (100, 50), None, (), "missing", None)
+    group = ledger.result()["tool_groups"]["no_tool"]
+    assert group == dict(
+        pairs=20,
+        positive=18,
+        mixed=0,
+        growth=171,
+        median=8.5,
+        p95=17,
+        uncached=1180,
+        up=19,
+        flat=0,
+        down=1,
+    )

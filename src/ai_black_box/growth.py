@@ -1,6 +1,7 @@
 """Context growth on adjacent inputs. All source offsets are input-token offsets."""
 
 from collections import Counter
+from statistics import median
 
 SOURCES = ("user", "tool", "assistant", "instructions")
 
@@ -85,6 +86,45 @@ def exclusion(prev, row, linked):
     return None
 
 
+TOOL_GROUPS = ("no_tool", "no_text", "1_511", "512_1999", "2000_7999", "8000_plus")
+
+
+def tool_group(events, chars):
+    if "tool" not in events:
+        return "no_tool"
+    if not chars:
+        return "no_text"
+    if chars < 512:
+        return "1_511"
+    if chars < 2000:
+        return "512_1999"
+    return "2000_7999" if chars < 8000 else "8000_plus"
+
+
+class ToolGroup:
+    def __init__(self):
+        self.gains = []
+        self.counts = dict(positive=0, mixed=0, uncached=0, up=0, flat=0, down=0)
+
+    def add(self, events, uncached, di, du):
+        self.gains.append(max(0, di))
+        self.counts["positive"] += di > 0
+        self.counts["mixed"] += len(events) > 1
+        self.counts["uncached"] += uncached
+        self.counts["up" if du > 0 else "down" if du < 0 else "flat"] += 1
+
+    def result(self):
+        gains = sorted(self.gains)
+        count = len(gains)
+        return dict(
+            **self.counts,
+            pairs=count,
+            growth=sum(gains),
+            median=median(gains) if count else None,
+            p95=gains[(95 * count - 1) // 100] if count else None,
+        )
+
+
 class Growth:
     def __init__(self):
         self.excluded = Counter()
@@ -104,6 +144,7 @@ class Growth:
         self.reasons = Counter()
         self.signals = Counter()
         self.peaks = []
+        self.groups = {key: ToolGroup() for key in TOOL_GROUPS}
         self.tools = dict(event_pairs=0, text_pairs=0, event_growth=0)
 
     def add(self, prev, row, linked, call, include_growth=False):
@@ -145,6 +186,9 @@ class Growth:
         old, cached = previous
         di = call["input"] - old
         dc = call["cached"] - cached
+        self.groups[tool_group(events, call["tool_chars"])].add(
+            events, call["uncached"], di, di - dc
+        )
         if "tool" in events:
             self.tools["event_pairs"] += 1
             self.tools["event_growth"] += max(0, di)
@@ -190,6 +234,7 @@ class Growth:
             observed=self.observed,
             usage=self.usage,
             tool_coverage=self.tools,
+            tool_groups={key: group.result() for key, group in self.groups.items()},
             signals=dict(self.signals),
             excluded=dict(self.excluded),
             estimates=self.sources,
