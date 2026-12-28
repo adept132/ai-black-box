@@ -346,13 +346,15 @@ def run_report(args):
                 if args.include_experiments
                 else None
             )
+            if args.local_map is not None:
+                local_map = {alias: key[-6:] for key, alias in book.aliases.items()}
+            # Release private records before materializing the self-contained HTML.
+            del book
         contents = [render(report, demo, names, experiments, lang=args.lang)]
         if not demo and args.json is not None:
             contents.append(json.dumps(report))
         if not demo and args.local_map is not None:
-            contents.append(
-                json.dumps({alias: key[-6:] for key, alias in book.aliases.items()})
-            )
+            contents.append(json.dumps(local_map))
 
         # Recheck every destination before writing any output after a long scan.
         targets = destinations(args, paths)

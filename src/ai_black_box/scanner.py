@@ -128,22 +128,25 @@ def lines(blocks, c):
     buf = bytearray()
     skip = False
     for block in blocks:
+        view = memoryview(block)
         pos = 0
         while pos < len(block):
             end = block.find(b"\n", pos)
-            part = block[pos:] if end < 0 else block[pos:end]
-            if not skip:
-                if len(buf) + len(part) > LIMIT:
-                    c["oversize"] += 1
-                    skip = True
-                    yield None
-                else:
-                    buf.extend(part)
+            stop = len(block) if end < 0 else end
+            if not skip and len(buf) + stop - pos > LIMIT:
+                c["oversize"] += 1
+                skip = True
+                yield None
             if end < 0:
+                if not skip:
+                    buf.extend(view[pos:])
                 break
             if not skip:
+                # Most events fit one block. Copy only lines crossing a boundary.
+                if buf:
+                    buf.extend(view[pos:end])
                 try:
-                    obj = orjson.loads(buf)
+                    obj = orjson.loads(buf if buf else view[pos:end])
                     if not isinstance(obj, dict) or not isinstance(
                         obj.get("payload", {}), dict
                     ):
