@@ -883,3 +883,12 @@ def test_filter_storage_privacy_and_new_snapshot(page, folder):
     page.reload()
     assert page.input_value("#fproject_alias") == ""
     assert page.evaluate("Object.entries(localStorage)") == stored
+
+
+def test_html_decoding_preserves_every_call(page, folder):
+    from ai_black_box.actions import recommend
+
+    data = sample()
+    load(page, folder, data)
+    decoded = page.evaluate("all.map(({action,day,role,...call})=>[call,action])")
+    assert decoded == [[call, recommend(call)] for call in data["calls"]]

@@ -22,10 +22,43 @@ def render(report, demo=False, names=None, experiments=None, *, lang="ru"):
         snapshot_id=uuid4().hex,
         generated_ms=int(datetime.now(UTC).timestamp() * 1000),
     )
-    payload.update(rules=RULES, recommendations=[recommend(x) for x in report["calls"]])
-    columns = list(report["calls"][0]) if report["calls"] else []
+    calls = report["calls"]
+    columns = list(calls[0]) if calls else []
+    # Only the HTML uses dictionary codes. JSON and CSV retain their public fields.
+    fields = {
+        "project_alias",
+        "project_source",
+        "log_alias",
+        "group_alias",
+        "model",
+        "new_turn",
+        "compacted",
+        "has_image",
+        "child",
+        "low",
+        "class",
+        "pause_bin",
+    }
+    codes = [{} if key in fields else None for key in columns]
+    actions = {}
+    rows = []
+    for call in calls:
+        row = []
+        for key, lookup in zip(columns, codes, strict=True):
+            value = call[key]
+            row.append(
+                value if lookup is None else lookup.setdefault(value, len(lookup))
+            )
+        action = recommend(call)
+        row.append(actions.setdefault(action, len(actions)))
+        rows.append(row)
     payload.update(
-        columns=columns, calls=[list(r.values()) for r in report["calls"]], demo=demo
+        demo=demo,
+        rules=RULES,
+        columns=columns,
+        calls=rows,
+        actions=list(actions),
+        dictionaries=[list(code) if code is not None else None for code in codes],
     )
     data = orjson.dumps(payload).decode().replace("<", "\\u003c")
     return (

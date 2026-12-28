@@ -54,12 +54,14 @@ const df = new Intl.DateTimeFormat("sv-SE", {
   date = (t) => df.format(t).slice(0, 10),
   shift = (d, i) =>
     new Date(Date.parse(d) + 86400000 * i).toISOString().slice(0, 10);
-let allIndex = 0;
 const logs = {},
   days = new Map(),
   all = D.calls.map((a) => {
-    let x = { action: D.recommendations[allIndex++] };
-    D.columns.forEach((k, i) => (x[k] = a[i]));
+    const x = { action: D.actions[a[D.columns.length]] };
+    D.columns.forEach((k, i) => {
+      const dict = D.dictionaries[i];
+      x[k] = dict === null ? a[i] : dict[a[i]];
+    });
     (logs[x.log_alias] ??= []).push(x);
     let m = Math.floor(x.timestamp_ms / 60000);
     if (!days.has(m)) days.set(m, date(x.timestamp_ms));

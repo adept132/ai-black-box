@@ -27,13 +27,17 @@ ERRORS = [
 ]
 
 
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+MILLISECOND = timedelta(milliseconds=1)
+
+
 def instant(s):
     if not isinstance(s, str):
         raise ValueError
     t = datetime.fromisoformat(s)
     if t.tzinfo is None:
         raise ValueError
-    return (t - datetime(1970, 1, 1, tzinfo=UTC)) // timedelta(milliseconds=1)
+    return (t - EPOCH) // MILLISECOND
 
 
 def window(a):
@@ -162,6 +166,10 @@ def lines(blocks, c):
         c["incomplete_tail"] += 1
 
 
+def read_events(stream, size, compressed, counters):
+    return lines(chunks(stream, size, compressed), counters)
+
+
 def scan(paths, start, end, consume=None, progress=False):
     c = Counter(
         dict.fromkeys(
@@ -199,7 +207,7 @@ def scan(paths, start, end, consume=None, progress=False):
             if linked(p):
                 raise OSError
             with p.open("rb") as f:
-                for line, e in enumerate(lines(chunks(f, size, compressed), c)):
+                for line, e in enumerate(read_events(f, size, compressed, c)):
                     if e is not None:
                         kind = e.get("type")
                         if kind == "token_usage_record":
