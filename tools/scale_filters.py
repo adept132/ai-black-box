@@ -69,4 +69,13 @@ if __name__ == "__main__":
     print(
         "days calls MiB", args.days, args.calls, round(html.stat().st_size / 2**20, 2)
     )
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="msedge")
+        tab = browser.new_page(viewport={"width": 1366, "height": 768}, offline=True)
+        tab.goto(html.resolve().as_uri(), timeout=120000)
+        tab.wait_for_selector("#inspect", timeout=30000)
+        print("load to inspect ms", round(tab.evaluate("performance.now()"), 1))
+        browser.close()
     filters(html, args.cycles)

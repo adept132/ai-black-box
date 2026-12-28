@@ -762,3 +762,7 @@ header a:focus-visible {outline-color: var(--peak)}
 }
 #periodResult th:first-child { width: 36%; }
 #periodResult td { font-variant-numeric: tabular-nums; }
+
+#paging:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: .6rem; flex-wrap: wrap; }
+#pageNumber { width: 7em; }
+#savedPreview { overflow-wrap: anywhere; }

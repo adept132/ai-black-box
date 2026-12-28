@@ -1,4 +1,10 @@
 {
+  "Страница": "Page",
+  "Перейти": "Go",
+  "К вызовам выборки": "Go to selected calls",
+  "Набор активен": "Saved filters active",
+  "Текущие фильтры отличаются": "Current filters differ from this saved set",
+  "Все вызовы": "All calls",
   "Сохранённые фильтры": "Saved filters",
   "Один набор для каждого языка отчёта в этом браузере. При открытии он применится автоматически. Сброс меняет только текущий вид.": "One set per report and language in this browser. It applies automatically on open. Reset changes only the current view.",
   "Сохранить фильтры": "Save filters",

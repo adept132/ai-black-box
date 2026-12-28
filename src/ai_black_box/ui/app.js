@@ -54,21 +54,35 @@ const df = new Intl.DateTimeFormat("sv-SE", {
   date = (t) => df.format(t).slice(0, 10),
   shift = (d, i) =>
     new Date(Date.parse(d) + 86400000 * i).toISOString().slice(0, 10);
-const logs = {},
-  days = new Map(),
-  all = D.calls.map((a) => {
-    const x = { action: D.actions[a[D.columns.length]] };
-    D.columns.forEach((k, i) => {
-      const dict = D.dictionaries[i];
-      x[k] = dict === null ? a[i] : dict[a[i]];
-    });
-    (logs[x.log_alias] ??= []).push(x);
-    let m = Math.floor(x.timestamp_ms / 60000);
-    if (!days.has(m)) days.set(m, date(x.timestamp_ms));
-    x.day = days.get(m);
-    x.role = x.child ? tr("Субагент") : tr("Основной");
-    return x;
-  });
+// Keep one shape for decoded calls and drop transport arrays once decoded.
+const shape = Object.fromEntries(["action", ...D.columns, "day", "role"].map(k => [k, null]));
+const logs = {}, days = new Map(), all = D.calls;
+const dayBucket = D.timezone === "UTC" ? 86400000 : 60000;
+const roles = [tr("Основной"), tr("Субагент")];
+const choices = Object.fromEntries(
+  ["project_alias", "group_alias", "model", "role", "class", "flags"].map(k => [k,new Set()]),
+);
+for (let row = 0; row < all.length; row++) {
+  const a = all[row], x = { ...shape };
+  x.action = D.actions[a[D.columns.length]];
+  for (let i = 0; i < D.columns.length; i++) {
+    const dict = D.dictionaries[i];
+    x[D.columns[i]] = dict === null ? a[i] : dict[a[i]];
+  }
+  (logs[x.log_alias] ??= []).push(x);
+  const bucket = Math.floor(x.timestamp_ms / dayBucket);
+  if (!days.has(bucket)) days.set(bucket, date(x.timestamp_ms));
+  x.day = days.get(bucket);
+  x.role = roles[Number(x.child)];
+  choices.project_alias.add(x.project_alias);
+  choices.group_alias.add(x.group_alias);
+  choices.model.add(x.model);
+  choices.role.add(x.role);
+  choices.class.add(x.class);
+  for (const flag of x.flags) choices.flags.add(flag);
+  all[row] = x;
+}
+days.clear();
 const [start, end] = D.period,
   first = date(start),
   last = date(end - 1),
@@ -243,7 +257,7 @@ $("filters").innerHTML =
         '<select id="f' +
         k +
         tr('"><option value="">Все</option>') +
-        [...new Set(all.flatMap((x) => x[k]))]
+        [...choices[k]]
           .sort()
           .map(
             (v) =>
@@ -437,6 +451,31 @@ let selectionMs = 0,
   renderedPage,
   renderedRows = [];
 
+// Keep at most two selections, only in this tab. Sort operations copy the array.
+const largeReport = all.length >= 50000;
+const selections = new Map();
+let weeklyObserver;
+function renderWeeks() {
+  const weeks = $("weeks");
+  if (weeks.dataset.filter !== weeklyKey) {
+    compare(weeklyRows);
+    weeks.dataset.filter = weeklyKey;
+  }
+}
+if (largeReport && "IntersectionObserver" in window) {
+  function revealWeeks() {
+    if (!weeklyObserver) return;
+    weeklyObserver.disconnect();
+    weeklyObserver = null;
+    renderWeeks();
+  }
+  $("weekly").addEventListener("focusin", revealWeeks, { once: true });
+  weeklyObserver = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting)) revealWeeks();
+  }, {rootMargin:"300px"});
+  weeklyObserver.observe($("weekly"));
+}
+
 // Calls are immutable within a report. Only these four filters affect the weekly comparison.
 function selectRows(a, b) {
   const project = $("fproject_alias").value,
@@ -449,7 +488,7 @@ function selectRows(a, b) {
   const key = JSON.stringify([project, group, model, role, all.length]);
   const startTime = performance.now();
   if (key !== weeklyKey) {
-    weeklyRows = all.filter(
+    weeklyRows = !project && !group && !model && !role ? all : all.filter(
       (x) =>
         (!project || x.project_alias === project) &&
         (!group || x.group_alias === group) &&
@@ -457,6 +496,16 @@ function selectRows(a, b) {
         (!role || x.role === role),
     );
     weeklyKey = key;
+  }
+  const selectionKey = JSON.stringify([key, kind, flag, a, b, order]);
+  const previous = selections.get(selectionKey);
+  if (previous) {
+    selections.delete(selectionKey);
+    selections.set(selectionKey, previous);
+    view = previous.view;
+    peaks = previous.peaks;
+    selectionMs = performance.now() - startTime;
+    return previous;
   }
   const classes = Object.fromEntries(
     Object.keys(names).map((k) => [k, { k, v: [], u: 0 }]),
@@ -501,7 +550,8 @@ function selectRows(a, b) {
   if (order === "uncached")
     peaks = view.filter((x) => x.class !== "D" || x.flags.length);
   selectionMs = performance.now() - startTime;
-  return {
+  const result = {
+    view, peaks,
     u,
     input,
     cached,
@@ -512,9 +562,16 @@ function selectRows(a, b) {
     groups,
     pauses,
   };
+  if (largeReport) {
+    if (selections.size === 2) selections.delete(selections.keys().next().value);
+    selections.set(selectionKey, result);
+  }
+  return result;
 }
 
+let updatePreset = () => {};
 function draw() {
+  updatePreset();
   const a = $("d0").value || first,
     b = $("d1").value || last;
   const { u, input, cached, output, primary, cats, byDay, groups, pauses } =
@@ -756,18 +813,14 @@ function draw() {
       ];
     }),
   );
-  const weeks = $("weeks");
-  if (weeks.dataset.filter !== weeklyKey) {
-    compare(weeklyRows);
-    weeks.dataset.filter = weeklyKey;
-  }
+  if (!weeklyObserver) renderWeeks();
   page = 0;
   show();
 }
 function sortTable() {
   page = 0;
   let k = $("sort").value;
-  view.sort((a, b) => b[k] - a[k] || a.timestamp_ms - b.timestamp_ms);
+  view = view.slice().sort((a, b) => b[k] - a[k] || a.timestamp_ms - b.timestamp_ms);
   show();
 }
 function show() {
@@ -823,6 +876,11 @@ function show() {
     n(Math.min(view.length, (page + 1) * 100)) +
     tr(" из ") +
     n(view.length);
+  const pages = Math.ceil(view.length / 100);
+  $("paging").hidden = pages <= 1;
+  $("pageNumber").max = pages;
+  $("pageNumber").value = page + 1;
+  $("pageTotal").textContent = tr("из") + " " + n(pages);
   $("back").disabled = !page;
   $("next").disabled = (page + 1) * 100 >= view.length;
 }
@@ -1136,6 +1194,13 @@ $("reset").onclick = () => {
 };
 $("sort").onchange = sortTable;
 $("border").onchange = () => compare(weeklyRows);
+$("paging").onsubmit = event => {
+  event.preventDefault();
+  page = $("pageNumber").valueAsNumber - 1;
+  show();
+  $("table").focus();
+  $("table").scrollIntoView({ block: "center" });
+};
 $("back").onclick = () => {
   page--;
   show();
@@ -1588,7 +1653,26 @@ function setupPreset() {
   const key = "abb.filters.v1." + D.snapshot_id + "." + language;
   const fields = Array.from($("filters").querySelectorAll("select"));
   const status = $("saveStatus");
+  let saved;
+  const snapshot = () => [fields.map(f => f.selectedIndex), $("d0").value, $("d1").value];
+  updatePreset = () => {
+    const preview = $("savedPreview");
+    preview.hidden = !saved;
+    if (!saved) {
+      preview.textContent = "";
+      return;
+    }
+    const [positions, a, b] = saved;
+    const parts = fields.flatMap((f, i) => positions[i]
+      ? [options[f.id.slice(1)] + " · " + f.options[positions[i]].textContent] : []);
+    if (a || b) parts.push((a || first) + " — " + (b || last));
+    const same = JSON.stringify(snapshot()) === JSON.stringify(saved);
+    preview.textContent = (same ? tr("Набор активен") : tr("Текущие фильтры отличаются")) +
+      " · " + (parts.join(" / ") || tr("Все вызовы"));
+  };
   function enabled(hasSaved) {
+    if (!hasSaved) saved = null;
+    updatePreset();
     $("restoreFilters").disabled = $("forgetFilters").disabled = !hasSaved;
     $("saveFilters").textContent = hasSaved ? tr("Заменить набор") : tr("Сохранить фильтры");
   }
@@ -1615,12 +1699,14 @@ function setupPreset() {
       if (!Array.isArray(positions) || positions.length !== fields.length ||
           !positions.every((v, i) => Number.isInteger(v) && v >= 0 && v < fields[i].length) ||
           !valid(a) || !valid(b) || (a && b && a > b)) throw new Error();
+      saved = [positions, a, b];
       fields.forEach((field, i) => field.selectedIndex = positions[i]);
       $("d0").value = a;
       $("d1").value = b;
       savedPeriod = null;
       status.textContent = tr("Набор применён.");
     } catch {
+      saved = null;
       status.textContent = tr("Набор повреждён. Сохраните новый или удалите старый.");
     }
   }
@@ -1634,7 +1720,9 @@ function setupPreset() {
       return;
     }
     try {
-      localStorage.setItem(key, JSON.stringify([fields.map(f => f.selectedIndex), a, b]));
+      const value = snapshot();
+      localStorage.setItem(key, JSON.stringify(value));
+      saved = value;
       enabled(true);
       status.textContent = tr("Фильтры сохранены в этом браузере.");
     } catch { blocked(); }

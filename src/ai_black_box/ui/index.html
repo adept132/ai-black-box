@@ -16,6 +16,7 @@
 <p>Один набор для каждого языка отчёта в этом браузере. При открытии он применится автоматически. Сброс меняет только текущий вид.</p>
 <div class="line"><button id="saveFilters">Сохранить фильтры</button><button id="restoreFilters">Применить</button><button id="forgetFilters">Удалить набор</button></div>
 <p>Браузер хранит номера выбранных пунктов и даты. После перемещения файла набор может стать недоступен. Новый отчёт открывается без набора.</p>
+<p id="savedPreview" hidden></p>
 <p id="saveStatus" role="status"></p>
 </details>
 <details id="periodCompare" hidden>
@@ -47,15 +48,16 @@
 <section id="intelligence">
 <div class="line"><h2>Проекты <small id="projectCount"></small></h2><button id="compareProjects">Сравнить проекты</button></div>
 <small id="projectScope"></small><details><summary>Как определён проект</summary><p>Каталог хода уточняет проект. При его отсутствии используются данные сеанса или родительского потока. P — метка проекта в рейтинге, не код предпросмотра CLI.</p><div id="resolution"></div></details>
-<div id="projectGrid"><div id="projectList"></div><div id="projectDetail"></div></div>
+<a href="#table">К вызовам выборки</a><div id="projectGrid"><div id="projectList"></div><div id="projectDetail"></div></div>
 </section>
 <dialog id="comparison" aria-labelledby="comparisonTitle"><div class="line"><h2 id="comparisonTitle">Завершённые задачи одного проекта</h2><button onclick="this.closest('dialog').close()">Закрыть</button></div>
 <p id="windowDates"></p><div class="scroll" id="projectWeeks" role="region" aria-label="Динамика по проектам" tabindex="0"></div><p>Для оценки изменения нужны 10 задач в каждой неделе. Исключены незавершённые задачи, задачи за границами недели и задачи нескольких проектов. Число исключённых задач указано отдельно для каждой недели. Вызовы без ключа задачи подсчитаны отдельно. Изменение состава работ может влиять на результат.</p>
 <h2>Эксперименты</h2><p id="snapshot"></p><div id="checks" role="region" aria-label="Последние проверки" tabindex="0" class="scroll"></div></dialog>
-<div class="grid"><section id="dialogs"><h2>Диалоги и субагенты</h2><p>Кнопка выбирает весь диалог G со всеми потоками L. Остальные фильтры сохраняются.</p><div id="tree" role="region" aria-label="Диалоги и потоки" tabindex="0" class="scroll"></div></section>
+<div class="grid"><section id="dialogs"><h2>Диалоги и субагенты</h2><p>Кнопка выбирает весь диалог G со всеми потоками L. Остальные фильтры сохраняются.</p><a href="#table">К вызовам выборки</a><div id="tree" role="region" aria-label="Диалоги и потоки" tabindex="0" class="scroll"></div></section>
 <section><h2>После паузы</h2><p>Первые вызовы новых ходов с входом от 100 000 без сжатия. Низкий кеш — менее 25%.</p><div class="scroll" id="pauses" role="region" aria-label="После паузы" tabindex="0"></div></section></div>
 <section id="weekly"><div class="line"><h2>Наблюдаемые задачи в выборке</h2><label>Подвижная граница <input type="date" id="border"></label></div><p>Здесь учитываются и незавершённые задачи. Период фильтра, класс и метка не действуют. Изменение границы влияет только на эту таблицу.</p><p id="weekScope" role="status"></p><div id="weeks" role="region" aria-label="Наблюдаемые задачи по неделям" tabindex="0" class="scroll"></div></section>
-<section id="calls"><div class="line"><h2 id="count"></h2><span><select id="sort" aria-label="Сортировка"><option value="uncached">Вне кеша по убыванию</option><option value="timestamp_ms">Сначала новые</option><option value="output">Выход по убыванию</option><option value="tool_chars">Вывод по убыванию</option></select> <button id="csv" aria-describedby="csvScope">Скачать CSV</button></span></div><p id="csvScope">CSV включает точное время и все строки выборки, включая другие страницы. Для обсуждения отдельного вызова <button id="previewCard">посмотрите карточку Markdown</button>.</p><div class="scroll" id="table" role="region" aria-label="Вызовы" tabindex="0"></div><div class="line"><button id="back">Назад</button><span id="page" role="status" aria-atomic="true"></span><button id="next">Далее</button></div></section>
+<section id="calls"><div class="line"><h2 id="count"></h2><span><select id="sort" aria-label="Сортировка"><option value="uncached">Вне кеша по убыванию</option><option value="timestamp_ms">Сначала новые</option><option value="output">Выход по убыванию</option><option value="tool_chars">Вывод по убыванию</option></select> <button id="csv" aria-describedby="csvScope">Скачать CSV</button></span></div><p id="csvScope">CSV включает точное время и все строки выборки, включая другие страницы. Для обсуждения отдельного вызова <button id="previewCard">посмотрите карточку Markdown</button>.</p><div class="scroll" id="table" role="region" aria-label="Вызовы" tabindex="0"></div><div class="line"><button id="back">Назад</button><span id="page" role="status" aria-atomic="true"></span><button id="next">Далее</button></div>
+<form id="paging" hidden><label for="pageNumber">Страница</label> <input id="pageNumber" type="number" min="1" required> <span id="pageTotal"></span> <button type="submit">Перейти</button></form></section>
 </div>
 <footer>Личный отчёт · Даже числовая сводка раскрывает ритм работы. Не публикуйте файл целиком.</footer></main>
 <dialog id="panel" aria-labelledby="title" aria-describedby="episodeStatus">

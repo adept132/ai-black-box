@@ -892,3 +892,41 @@ def test_html_decoding_preserves_every_call(page, folder):
     load(page, folder, data)
     decoded = page.evaluate("all.map(({action,day,role,...call})=>[call,action])")
     assert decoded == [[call, recommend(call)] for call in data["calls"]]
+
+
+@pytest.mark.parametrize(
+    ("lang", "width"), [("en", 360), ("ru", 1366), ("ru", 360), ("en", 1366)]
+)
+def test_large_report_navigation(page, folder, lang, width):
+    page.set_viewport_size({"width": width, "height": 768})
+    out = folder / "large.html"
+    html = render(sample(), True, lang=lang)
+    out.write_text(html.replace("all.length >= 50000", "all.length >= 1"), "utf8")
+    page.goto(out.as_uri())
+    assert page.evaluate("selections.size") == 1
+    initial = page.evaluate("view.slice(0, 101).map(x => x.timestamp_ms)")
+    page.select_option("#fclass", "A")
+    page.click("#savedFilters summary")
+    page.click("#saveFilters")
+    active = "Saved filters active" if lang == "en" else "Набор активен"
+    assert active in page.inner_text("#savedPreview")
+    page.click("#reset")
+    assert active not in page.inner_text("#savedPreview")
+    assert "A" in page.inner_text("#savedPreview")
+    page.select_option("#sort", "timestamp_ms")
+    page.select_option("#sort", "uncached")
+    page.click("#restoreFilters")
+    page.click("#reset")
+    assert page.evaluate("view.slice(0, 101).map(x => x.timestamp_ms)") == initial
+    page.fill("#pageNumber", "999")
+    page.press("#pageNumber", "Enter")
+    assert page.evaluate("page") == 0
+    page.fill("#pageNumber", "2")
+    page.press("#pageNumber", "Enter")
+    assert page.evaluate("document.activeElement.id") == "table"
+    assert page.evaluate("renderedRows[0].timestamp_ms") == initial[100]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.focus("#border")
+    page.wait_for_selector("#weeks table")
+    page.click("#forgetFilters")
+    assert page.is_hidden("#savedPreview")
