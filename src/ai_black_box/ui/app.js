@@ -267,10 +267,12 @@ $("filters").innerHTML =
     .join("") +
   tr('<button type="button" id="reset">Сбросить</button>');
 $("border").value = shift(fullEnd, -7);
+const weekWarning = partial ? " " + tr("Покрытие снимка неполное. Показаны подтверждённые вызовы. Пропуски могут влиять на обе недели.") : "";
 function compare(base) {
   const b = $("border").value;
   $("weekScope").textContent = "";
-  if (!b || shift(b, -7) < fullStart || shift(b, 7) > fullEnd) {
+  const from = b && shift(b, -7), until = b && shift(b, 7);
+  if (!b || from < fullStart || until > fullEnd) {
     $("weeks").textContent = tr("Нужны два полных окна по семь дней");
     return;
   }
@@ -279,7 +281,7 @@ function compare(base) {
     return options[k] + " · " + field.selectedOptions[0].textContent;
   });
   $("weekScope").textContent =
-    shift(b, -7) +
+    from +
     " — " +
     shift(b, -1) +
     tr(" и ") +
@@ -287,10 +289,10 @@ function compare(base) {
     " — " +
     shift(b, 6) +
     ". " +
-    applied.join(" / ");
+    applied.join(" / ") + weekWarning;
   const bins = [
-    base.filter((x) => x.day >= shift(b, -7) && x.day < b),
-    base.filter((x) => x.day >= b && x.day < shift(b, 7)),
+    base.filter((x) => x.day >= from && x.day < b),
+    base.filter((x) => x.day >= b && x.day < until),
   ];
   const keys = new Set(bins[0].map((x) => x.task_alias)),
     cross = new Set(
@@ -317,6 +319,8 @@ function compare(base) {
       ...["uncached", "output"].map((k) =>
         n(med([...tasks.values()].map((v) => sum(v, k)))),
       ),
+      partial && !v.length ? "—" : n(v.length),
+      partial && !v.length ? "—" : n(sum(v, "uncached")),
     ];
   });
   $("weeks").innerHTML =
@@ -330,6 +334,8 @@ function compare(base) {
         tr("Задачи"),
         tr("U / задача"),
         tr("Выход / задача"),
+        tr("Вызовы"),
+        tr("Всего U"),
       ],
       r,
     ) +
@@ -1525,7 +1531,7 @@ $("compareProjects").onclick = () => {
     shift(date(hi), -1) +
     tr(". Все определённые проекты без фильтров. Вызовов без ключа задачи до / после · ") +
     unkeyed.map((v, i) => (complete[i] ? n(v) : "—")).join(" / ") +
-    ".";
+    "." + weekWarning;
   $("projectWeeks").innerHTML = tbl(
     [
       tr("Проект"),

@@ -33,7 +33,7 @@ def instant(s):
     t = datetime.fromisoformat(s)
     if t.tzinfo is None:
         raise ValueError
-    return int(t.timestamp() * 1000)
+    return (t - datetime(1970, 1, 1, tzinfo=UTC)) // timedelta(milliseconds=1)
 
 
 def window(a):

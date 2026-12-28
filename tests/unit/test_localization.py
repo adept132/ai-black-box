@@ -4,7 +4,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from ai_black_box.actions import RULES
 from ai_black_box.cli import main
@@ -37,16 +36,15 @@ def test_language_cli(capsys):
         assert "time range" in capsys.readouterr().err
 
 
-def test_offline_language_switch():
-    with TemporaryDirectory() as tmp, sync_playwright() as engine:
+def test_offline_language_switch(new_page):
+    with TemporaryDirectory() as tmp:
         report = sample()
         file = Path(tmp) / "example.html"
         file.write_text(render(report, True, lang="en"), "utf8")
-        browser = engine.chromium.launch(channel="msedge")
-        page = browser.new_page(
+
+        page = new_page(
             offline=True, locale="en-US", viewport={"width": 360, "height": 800}
         )
-        page.set_default_timeout(4000)
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(file.as_uri())
@@ -79,7 +77,6 @@ def test_offline_language_switch():
         page.reload()
         assert "Проект" in page.inner_text("#projectList")
         assert not errors
-        browser.close()
 
 
 @pytest.mark.parametrize(

@@ -90,3 +90,22 @@ def test_confirmed_totals(folder, suffix):
     assert partial.code == 3
     assert partial.c["invalid_usage"] == partial.c["conflicts"] == 1
     assert partial.report()["totals"]["uncached"] == 100
+
+
+def test_exact_millisecond_boundaries():
+    from ai_black_box.scanner import instant
+
+    assert instant("1970-01-01T00:00:01.001Z") == 1001
+    assert instant("1970-01-01T01:00:01.001+01:00") == 1001
+    assert instant("1969-12-31T23:59:59.999999Z") == -1
+
+
+@pytest.mark.parametrize(("end", "hours"), [("2026-03-09", 167), ("2026-11-02", 169)])
+def test_local_weeks_across_dst(end, hours):
+    from ai_black_box.detectors import comparisons
+    from ai_black_box.scanner import instant
+
+    stop = instant(end + "T12:00:00Z")
+    lo, mid, hi = comparisons([], 0, stop, "America/New_York")["bounds"]
+    assert hi - mid == hours * 3600000
+    assert mid - lo == 168 * 3600000

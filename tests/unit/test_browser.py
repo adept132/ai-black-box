@@ -1,17 +1,14 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from playwright.sync_api import sync_playwright
 from test_metrics import example
 
 from ai_black_box.report import render, sample
 
 
-def test_file_report():
-    with TemporaryDirectory() as tmp, sync_playwright() as p:
-        browser = p.chromium.launch(channel="msedge")
-        page = browser.new_page()
-        page.set_default_timeout(3000)
+def test_file_report(new_page):
+    with TemporaryDirectory() as tmp:
+        page = new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on(
@@ -66,4 +63,3 @@ def test_file_report():
             if size:
                 assert "общих задач 1" in text
         assert not errors
-        browser.close()

@@ -2,20 +2,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from ai_black_box.analytics import Ledger
 from ai_black_box.report import render, sample
-
-
-@pytest.fixture(scope="module")
-def page():
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="msedge")
-        tab = browser.new_page()
-        tab.set_default_timeout(3000)
-        yield tab
-        browser.close()
 
 
 @pytest.fixture
@@ -324,12 +313,9 @@ def test_keyboard_chart_and_period(demo):
     assert p.evaluate("document.activeElement.parentElement.id") == "dailyValues"
 
 
-def test_touch_chart_and_mobile_neighbors(page, folder):
-    touch = page.context.browser.new_page(
-        viewport={"width": 360, "height": 800}, has_touch=True
-    )
+def test_touch_chart_and_mobile_neighbors(new_page, folder):
+    touch = new_page(viewport={"width": 360, "height": 800}, has_touch=True)
     try:
-        touch.set_default_timeout(3000)
         load(touch, folder, sample())
         day = touch.locator("#chart button").nth(2)
         assert day.bounding_box()["width"] >= 44
@@ -670,14 +656,11 @@ def test_adjacent_keyboard(page, folder, lang):
 
 
 @pytest.mark.parametrize("lang", ["ru", "en"])
-def test_adjacent_touch_and_filters(page, folder, lang):
+def test_adjacent_touch_and_filters(new_page, folder, lang):
     out = folder / "demo.html"
     out.write_text(render(sample(), True, lang=lang), "utf8")
-    touch = page.context.browser.new_page(
-        viewport={"width": 360, "height": 780}, has_touch=True
-    )
+    touch = new_page(viewport={"width": 360, "height": 780}, has_touch=True)
     try:
-        touch.set_default_timeout(3500)
         touch.goto(out.as_uri())
         touch.select_option("#fclass", "C")
         before = touch.evaluate("view.length")
@@ -730,3 +713,50 @@ def test_mixed_coverage_message(page, folder, lang):
         "only token_count controls" if lang == "en" else "только контрольные события"
     )
     assert reason in page.text_content("#coverage")
+
+
+@pytest.mark.parametrize("lang", ["en", "ru"])
+def test_partial_week_totals(page, folder, lang):
+    data = sample()
+    data.update(warnings=["partial"], archive_only=False)
+    out = folder / "weeks.html"
+    out.write_text(render(data, True, lang=lang), "utf8")
+    page.goto(out.as_uri())
+    page.select_option("#fproject_alias", "P01")
+    warning = "Gaps may affect" if lang == "en" else "Пропуски могут влиять"
+    assert warning in page.inner_text("#weekScope")
+    for i, (lo, hi) in enumerate(
+        zip(
+            data["comparisons"]["bounds"][:-1],
+            data["comparisons"]["bounds"][1:],
+            strict=True,
+        )
+    ):
+        rows = [
+            x
+            for x in data["calls"]
+            if x["project_alias"] == "P01" and lo <= x["timestamp_ms"] < hi
+        ]
+        cells = page.locator("#weeks tbody tr").nth(i).locator("td").all_inner_texts()
+        assert [int("".join(filter(str.isdigit, x))) for x in cells[-2:]] == [
+            len(rows),
+            sum(r["uncached"] for r in rows),
+        ]
+    page.click("#compareProjects")
+    assert warning in page.inner_text("#windowDates")
+
+
+def test_week_totals_match_separate_scans(page, folder):
+    from test_projects import DAY, START, journal, ledger
+
+    logs = folder / "logs"
+    logs.mkdir()
+    journal(folder, "root", folder, [(str(i), None, 100 + i) for i in range(15)])
+    load(page, folder, ledger(folder).report())
+    for i in range(2):
+        lo = START + i * 7 * DAY
+        totals = Ledger([logs], lo, lo + 7 * DAY, "UTC").report()["totals"]
+        cells = page.locator("#weeks tbody tr").nth(i).locator("td").all_inner_texts()
+        assert cells[-2:] == [str(totals["calls"]), str(totals["uncached"])]
+    page.fill("#border", "2026-01-09")
+    assert page.locator("#weeks tbody tr").count() == 0

@@ -4,7 +4,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from ai_black_box import actions
 from ai_black_box.analytics import Ledger
@@ -111,7 +110,7 @@ def test_stale_header_and_no_project(workspace):
     assert data["coverage"]["project_unknown"] == 1
 
 
-def test_private_labels_and_filter(workspace):
+def test_private_labels_and_filter(new_page, workspace):
     base, a, b = workspace
     journal(base, "main", a, [("x", a, 100), ("y", b, 200)])
     cfg = base / "labels.json"
@@ -139,25 +138,23 @@ def test_private_labels_and_filter(workspace):
     assert main([*args, "--local-names", "--force"]) == 0
     assert "PRIVATE_" not in metrics.read_text("utf8")
     assert str(base) not in out.read_text("utf8")
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="msedge")
-        page = browser.new_page(viewport={"width": 360, "height": 760})
-        page.set_default_timeout(3000)
-        page.goto(out.as_uri())
-        page.click('[data-project="P02"]')
-        assert name in page.inner_text("#projectDetail")
-        assert page.locator("img").count() == 0
-        assert page.evaluate("view.length") == 1
-        assert page.evaluate("document.documentElement.scrollWidth<=360")
-        with page.expect_download() as event:
-            page.click("#csv")
-        assert "PRIVATE_" not in event.value.path().read_text("utf8")
-        page.click("#compareProjects")
-        assert page.locator("#projectWeeks tbody tr").count() == 2
-        page.keyboard.press("Escape")
-        page.click("#reset")
-        assert page.evaluate("view.length") == 2
-        browser.close()
+
+    page = new_page(viewport={"width": 360, "height": 760})
+    page.goto(out.as_uri())
+    page.click('[data-project="P02"]')
+    assert name in page.inner_text("#projectDetail")
+    assert page.locator("img").count() == 0
+    assert page.evaluate("view.length") == 1
+    assert page.evaluate("document.documentElement.scrollWidth<=360")
+    with page.expect_download() as event:
+        page.click("#csv")
+    assert "PRIVATE_" not in event.value.path().read_text("utf8")
+    page.click("#compareProjects")
+    assert page.locator("#projectWeeks tbody tr").count() == 2
+    page.keyboard.press("Escape")
+    page.click("#reset")
+    assert page.evaluate("view.length") == 2
+
     cfg.write_text(json.dumps({str(a): dict(profile="bad")}))
     with pytest.raises(ValueError):
         local_config(cfg)
