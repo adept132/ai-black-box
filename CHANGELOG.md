@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.5.5 · Навигация и аудит отчёта
+
+Jump to priorities, scenarios and the calendar from the selection menu. Keyboard focus follows new recommendations when the list expands.
+
+Добавлены переходы к трём разделам и возврат в меню. Исправлен фокус при раскрытии рекомендаций. [Аудит, замеры и методика для 0.6.0](docs/versions/v0.5.5.md).
+
 ## 0.5.4 · Приоритеты рекомендаций
 
 Rank project actions in the current selection. Inspect the largest matching call, the assumptions behind each estimate and the criteria for testing and reversing a change.

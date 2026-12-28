@@ -812,3 +812,7 @@ header a:focus-visible {outline-color: var(--peak)}
 .priorityCard p,.trialPlan p {margin:6px 0}
 .priorityCard button {margin:6px 0}
 .trialPlan {margin-top:10px}
+
+.backToSections:not([hidden]) {display:inline-flex;align-items:center;min-height:44px;color:var(--accent)}
+#jump a {display:inline-flex;align-items:center;min-height:44px}
+.priorityCard strong:focus {display:block;outline:3px solid var(--focus);outline-offset:2px}

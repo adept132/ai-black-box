@@ -627,6 +627,7 @@ function draw() {
     empty || !limits.length ? "" : tr("В выборке · ") + limits.join(" / ");
   $("filters").hidden = !all.length;
   $("jump").hidden = empty;
+  for (const back of document.querySelectorAll(".backToSections")) back.hidden = empty;
   $("analysis").hidden = empty;
   $("cards").hidden = invalid || (!view.length && !!all.length);
   $("cards").innerHTML = [
@@ -1114,6 +1115,7 @@ function renderPriorities() {
   const more = element(list,"button",tr("Показать ещё"));
   let index = 0;
   function next() {
+    const previous = index;
     const end = Math.min(index+10,groups.length);
     const block = document.createDocumentFragment();
     for (;index<end;index++) {
@@ -1130,9 +1132,31 @@ function renderPriorities() {
     }
     list.insertBefore(block,more);
     more.hidden = index === groups.length;
+    if (previous) {
+      const first = list.children[previous].querySelector("strong");
+      first.tabIndex = -1;
+      first.focus();
+    }
   }
   more.onclick = next;
   next();
+}
+// Keep the return route available even after the last page of results.
+for (const link of $("jump").querySelectorAll("a")) {
+  const target = $(link.hash.slice(1));
+  if (!target) continue;
+  if (target.tagName === "DETAILS") {
+    const back = element(target,"a",tr("К разделам выборки"),"backToSections");
+    back.href = "#jump";
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      target.open = true;
+      target.scrollIntoView({block:"start"});
+      target.querySelector("summary").focus({preventScroll:true});
+    });
+  } else {
+    target.tabIndex = -1;
+  }
 }
 $("priorities").ontoggle = renderPriorities;
 for (const name of ["handoff","trim-output","checkpoints"]) {

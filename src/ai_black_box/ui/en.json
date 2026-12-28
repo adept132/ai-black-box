@@ -554,5 +554,9 @@
   "Верните прежнее распределение задач и проверьте пропущенные области.": "Restore the previous assignments and check for omitted work.",
   "Сравните соседние вызовы и повторите эпизод на синтетических данных.": "Compare adjacent calls and reproduce the episode with synthetic data.",
   "Пик воспроизводится и описан без личных данных. Экономия не оценивается.": "The spike is reproducible and documented without personal data. No savings estimate.",
-  "Удалите локальный черновик. Ничего не отправляется.": "Discard the local draft. Nothing is sent."
+  "Удалите локальный черновик. Ничего не отправляется.": "Discard the local draft. Nothing is sent.",
+  "Приоритеты": "Priorities",
+  "Сценарии": "Scenarios",
+  "Календарь": "Calendar",
+  "К разделам выборки": "Back to selection navigation"
 }

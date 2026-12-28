@@ -1129,3 +1129,31 @@ def test_priorities(page, folder, lang, width):
         rank(1)[0].action==="trim-output" && rank(10,true).every(g=>g.confidence===1) &&
         rankSignals([],false,{}).length===0;
     }""")
+
+
+@pytest.mark.parametrize(("lang", "width"), [("ru", 360), ("en", 1366)])
+def test_jump_to_tools_and_back(page, folder, lang, width):
+    out = folder / "jump.html"
+    page.set_viewport_size({"width": width, "height": 800})
+    out.write_text(render(sample(), True, lang=lang), "utf8")
+    page.goto(out.as_uri())
+    for section in ("scenario", "calendar", "priorities"):
+        page.locator(f'#jump a[href="#{section}"]').press("Enter")
+        page.wait_for_selector(f"#{section}[open] > summary")
+        assert page.evaluate("document.activeElement.parentElement.id") == section
+        if section == "priorities":
+            page.wait_for_selector(".priorityCard")
+            more = page.locator("#priorityList > button")
+            assert more.is_visible()
+            more.press("Enter")
+            assert page.evaluate(
+                "document.activeElement===document.querySelectorAll('.priorityCard strong')[10]"
+            )
+            page.keyboard.press("Tab")
+            assert page.evaluate(
+                "document.activeElement===document.querySelectorAll('.priorityCard button')[10]"
+            )
+        page.locator(f"#{section} .backToSections").press("Enter")
+        assert page.evaluate("document.activeElement.id") == "jump"
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert page.evaluate("localStorage.length") == 0
