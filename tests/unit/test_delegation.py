@@ -417,6 +417,7 @@ def test_queue_boundary_filter(page):
         page.goto(target.as_uri())
         page.click("#delegation > summary")
         page.click("#reviewQueue > summary")
+        page.wait_for_selector(".queueCard")
         page.select_option("#queueRelation", "siblings")
         assert page.locator(".queueCard").count() == 5
         page.select_option("#fmodel", "keep")
