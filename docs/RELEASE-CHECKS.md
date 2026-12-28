@@ -2,7 +2,9 @@
 
 ## 0.3.3 · Аналитические эпизоды
 
-[Методика и результаты](versions/v0.3.3.md). Воспроизведение — `uv run --locked python tools/evaluate_episodes.py`. Проверки охватывают пороги, границы задач, разрывы, родство потоков, неполное покрытие и неизменность отчёта Ledger. Анализ не подключён к обычному сканированию. Живые T14/T21 не повторялись. Сборка локальная, EXE без подписи.
+[Методика и результаты](versions/v0.3.3.md). Воспроизведение — `uv run --locked python tools/evaluate_episodes.py`. Проверки охватывают пороги, границы задач, разрывы, родство потоков, неполное покрытие и неизменность отчёта Ledger. Анализ не подключён к обычному сканированию. Живые T14/T21 не повторялись. EXE без подписи.
+
+28 декабря 2026 опубликован [v0.3.3](https://github.com/adept132/ai-black-box/releases/tag/v0.3.3) из 20a906b. Прошли [CI ветки](https://github.com/adept132/ai-black-box/actions/runs/52351982395), [Windows](https://github.com/adept132/ai-black-box/actions/runs/52351981683), [CI тега](https://github.com/adept132/ai-black-box/actions/runs/52352360468) и [Pages](https://github.com/adept132/ai-black-box/actions/runs/52352759404). Все 14 страниц ответили HTTP 200. SHA-256 шести файлов совпали после анонимного скачивания. Windows ZIP (SHA-256 `5323aaf90848e9cee0951e94d096950b9595b596417b7012e45030f4bdd3af64`) прошёл verify-package.ps1 без Python и Codex в PATH.
 
 ## 0.3.2 · Большие отчёты
 
