@@ -1,6 +1,8 @@
 """Private ledger. Only report() returns exportable fields."""
 
+import hashlib
 import re
+import secrets
 from collections import defaultdict
 
 from . import projects
@@ -51,12 +53,38 @@ def counts(u):
     return (i, k, o, r) if k <= i and r <= o else None
 
 
+def _output_key(out, size, key, previous=b""):
+    # Chain results so equality requires the same order and boundaries.
+    # Skip the entire call if any result is unsupported or explicitly failed.
+    if previous is None or not size:
+        return None
+    if not isinstance(out, str):
+        parts = out if isinstance(out, list) else [out]
+        texts = [text(p) or text(obj(p).get("text")) for p in parts]
+        if not all(texts):
+            return None
+        out = "\n".join(texts)
+    marker = out.find("Output:", 0, 280)
+    if marker >= 0:
+        if re.search(r"Process exited with code (?!0\b)", out[:marker]):
+            return None
+        out = out[-size:]
+    digest = hashlib.blake2b(key=key, digest_size=16)
+    digest.update(b"1" if previous else b"0")
+    digest.update(previous)
+    digest.update(out.encode("utf-8", "surrogatepass"))
+    return digest.digest()
+
+
 def reset(s):
+    s.pop("output_key", None)
     s.update(chars=0, image=False, compact=False)
 
 
 class Ledger:
-    def __init__(self, paths, start, end, zone, progress=False):
+    def __init__(self, paths, start, end, zone, progress=False, *, episodes=False):
+        self._episode_key = secrets.token_bytes(32) if episodes else None
+        self._output_keys = {}
         self.start, self.end, self.zone = start, end, str(zone)
         self.parents = {}
         self.cwd = {}
@@ -94,6 +122,17 @@ class Ledger:
         if kind == "response_item":
             if p.get("type") in ("function_call_output", "custom_tool_call_output"):
                 n, img = result_size(p.get("output"))
+                if self._episode_key:
+                    s["output_key"] = (
+                        None
+                        if img
+                        else _output_key(
+                            p.get("output"),
+                            n,
+                            self._episode_key,
+                            s.get("output_key", b""),
+                        )
+                    )
                 s["chars"] = s.get("chars", 0) + n
                 s["image"] = s.get("image", False) or img
             return
@@ -215,8 +254,26 @@ class Ledger:
                 chars=s["chars"] if same else 0,
                 image=same and s["image"],
             )
+            if (
+                self._episode_key
+                and same
+                and not broken
+                and s["chars"] >= 512
+                and s.get("output_key")
+                and self.start <= t < self.end
+            ):
+                self._output_keys[rid] = s["output_key"]
             s.update(last=usage, time=t, broken=False, turn=turn, task=task)
             reset(s)
+
+    def episode_keys(self):
+        """Transient join for the full report only. Never serialize these keys."""
+        return {
+            (self.aliases[node], i): self._output_keys[row["id"]]
+            for node, rows in self.rows.items()
+            for i, row in enumerate(rows, 1)
+            if row["id"] in self._output_keys
+        }
 
     def forest(self):
         self.root = {}

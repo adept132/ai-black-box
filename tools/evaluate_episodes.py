@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from ai_black_box.analytics import _output_key
 from ai_black_box.episodes import RULES, VERSION, analyze
 
 # Each label represents the intent of the synthetic scenario, independent of
@@ -118,14 +119,48 @@ def fixture(rule, sizes, *args):
     return dict(calls=calls, groups=groups, warnings=[])
 
 
-def evaluate(cases=CASES):
+# Identical lengths alone do not specify content. These are explicit
+# assumptions for a paired synthetic comparison, not independent labels.
+PAIRED = {rule: CASES[rule] + CHALLENGE[rule] for rule in RULES}
+PAIRED["tool_cycle"] += [
+    ("interleaved_trace", True, [0, 2048, 700, 2048, 600, 2048]),
+    ("unchanged_health_check", False, [0, 4096, 4096, 4096]),
+]
+PAIRED["sibling_overlap"] += [
+    ("duplicate_inspection", True, [0, 1400, 1600], [0, 1400, 1600], 1000),
+    ("shared_prerequisites", False, [0, 1400, 1600], [0, 1400, 1600], 1000),
+]
+
+
+def synthetic_keys(name, report):
+    keys = {}
+    for row in report["calls"]:
+        index, stream, size = row["call_index"], row["log_alias"], row["tool_chars"]
+        if size < 512:
+            continue
+        char = "a"
+        if name in {"useful_pages", "useful_paged_read"}:
+            char = chr(65 + index)
+        elif name in {"independent_shards", "distinct_modules_same_template"}:
+            char = stream[-1]
+        body = char * size
+        if name in {"retry_after_error", "retry_fixed_error_buffer"}:
+            body = "Process exited with code 1\nOutput:\n" + body
+        key = _output_key(body, size, b"synthetic")
+        if key:
+            keys[stream, index] = key
+    return keys
+
+
+def evaluate(cases=CASES, *, content=False):
     metrics = {}
     results = []
     for rule in RULES:
         counts = dict(tp=0, fp=0, tn=0, fn=0)
         for name, expected, *spec in cases[rule]:
             report = fixture(rule, *spec)
-            hits = analyze(report)["episodes"]
+            keys = synthetic_keys(name, report) if content else None
+            hits = analyze(report, keys=keys)["episodes"]
             actual = any(hit["rule"] == rule for hit in hits)
             counts[("t" if actual == expected else "f") + ("p" if actual else "n")] += 1
             results.append(
@@ -142,7 +177,7 @@ def evaluate(cases=CASES):
             false_positive_rate=counts["fp"] / (counts["fp"] + counts["tn"]),
             false_negative_rate=counts["fn"] / (counts["fn"] + counts["tp"]),
         )
-    return dict(version=VERSION, metrics=metrics, cases=results)
+    return dict(version=2 if content else VERSION, metrics=metrics, cases=results)
 
 
 if __name__ == "__main__":
@@ -151,9 +186,18 @@ if __name__ == "__main__":
     group.add_argument(
         "--challenge", action="store_true", help="Run the additional 0.4.0 cases"
     )
-    group.add_argument("--report", type=Path, help="Local schema 2 scan JSON")
+    group.add_argument(
+        "--paired",
+        action="store_true",
+        help="Compare length and content rules on matched synthetic cases",
+    )
+    group.add_argument(
+        "--report", type=Path, help="Length-only v1 replay of local schema 2 JSON"
+    )
     args = parser.parse_args()
-    if args.report:
+    if args.paired:
+        result = dict(length=evaluate(PAIRED), content=evaluate(PAIRED, content=True))
+    elif args.report:
         try:
             data = json.loads(args.report.read_bytes())
             if data["schema_version"] != 2:

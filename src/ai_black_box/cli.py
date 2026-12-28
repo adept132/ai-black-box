@@ -37,7 +37,7 @@ HELP_RU = {
     "Include local project names only in the private HTML": "Показать имена проектов только в личном HTML",
     "Local directory labels and profiles (JSON)": "Локальные названия и профили каталогов (JSON)",
     "Include active deadlines and latest checked results in private HTML": "Добавить сроки и результаты наблюдений в личный отчёт",
-    "Include experimental episode review in HTML": "Добавить экспериментальный разбор эпизодов в HTML",
+    "Compare tool outputs locally and include experimental episode review in HTML": "Сравнить вывод инструментов локально и добавить экспериментальный разбор эпизодов в HTML",
     "Open the saved HTML in the default browser": "Открыть HTML в браузере по умолчанию",
     "HTML destination outside log directories. Default report.html or demo.html": "Путь вне каталогов журналов. По умолчанию report.html или demo.html",
 }
@@ -172,7 +172,7 @@ def build_parser(language="ru") -> Parser:
         cmd.add_argument(
             "--episodes",
             action="store_true",
-            help="Include experimental episode review in HTML",
+            help="Compare tool outputs locally and include experimental episode review in HTML",
         )
         cmd.add_argument(
             "--open",
@@ -327,13 +327,16 @@ def run_report(args):
             return 5
     try:
         targets = destinations(args, paths)
+        episode_keys = {} if args.episodes else None
         if demo:
-            report = sample(episodes=args.episodes)
+            report = sample(episodes=args.episodes, episode_keys=episode_keys)
             code = 0
             names = {}
             experiments = None
         else:
-            book = Ledger(paths, start, end, zone, progress=args.lang)
+            book = Ledger(
+                paths, start, end, zone, progress=args.lang, episodes=args.episodes
+            )
             code = book.code
             if code == 4:
                 print(
@@ -346,6 +349,8 @@ def run_report(args):
                 )
                 return code
             report = book.report(config=config)
+            if args.episodes:
+                episode_keys = book.episode_keys()
             names = projects.local_names(book, config) if args.local_names else {}
             experiments = (
                 projects.results(book, paths, include_status=True)
@@ -358,7 +363,13 @@ def run_report(args):
             del book
         contents = [
             render(
-                report, demo, names, experiments, lang=args.lang, episodes=args.episodes
+                report,
+                demo,
+                names,
+                experiments,
+                lang=args.lang,
+                episodes=args.episodes,
+                episode_keys=episode_keys,
             )
         ]
         if not demo and args.json is not None:

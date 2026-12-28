@@ -1656,6 +1656,7 @@ function setupEpisodes(review) {
     partial ? tr("Неполный снимок") : "",
     tr("Задач в анализе") + " · " + n(observed_tasks),
     tr("Исключено вызовов") + " · " + n(excluded_calls),
+    tr("Сопоставлено выводов") + " · " + n(review.compared_calls),
     tr("Сигналов") + " · " + n(episodes.length),
   ].filter(Boolean).join(" / ");
   const facts = $("episodeFacts");
@@ -1665,8 +1666,8 @@ function setupEpisodes(review) {
   }
   const rules = {
     long_task: [tr("Длительная серия"), tr("От 10 вызовов за 30 минут или дольше. Проверьте, не входили ли в интервал ожидание или опрос статуса.")],
-    tool_cycle: [tr("Повтор размера вывода"), tr("Три одинаковые длины от 8 000 символов. Проверьте разные страницы данных и повтор после ошибки. Длина не раскрывает содержание.")],
-    sibling_overlap: [tr("Сходство субагентов"), tr("Два субагента работали одновременно. Размеры трёх результатов совпали по порядку. Проверьте, работали ли они с разными данными.")],
+    tool_cycle: [tr("Повтор вывода"), tr("Три вызова получили одинаковый текст результатов. Между ними могли быть другие вызовы. Проверьте, требовалось ли повторное чтение.")],
+    sibling_overlap: [tr("Общие результаты субагентов"), tr("Два субагента получили два одинаковых результата за пересекающиеся интервалы. Общие исходные данные не доказывают дублирование работы.")],
   };
   const buckets = new Map();
   for (const item of episodes) {
@@ -1683,19 +1684,27 @@ function setupEpisodes(review) {
     element(facts, "strong", item.confidence === "medium"
       ? tr("Средняя уверенность") : tr("Низкая уверенность"));
     element(facts, "p", rules[item.rule][1]);
-    $("episodeAccuracy").textContent = item.rule === "tool_cycle"
-      ? tr("Дополнительная проверка на четырёх примерах — два ложных сигнала из двух, один пропуск из двух.")
-      : tr("Дополнительная проверка на четырёх примерах — один ложный сигнал из двух, один пропуск из двух.");
+    $("episodeAccuracy").textContent = {
+      long_task: tr("Два ложных сигнала из пяти отрицательных примеров. Два пропуска из пяти положительных."),
+      tool_cycle: tr("Два ложных сигнала из шести отрицательных примеров. Два пропуска из шести положительных."),
+      sibling_overlap: tr("Один ложный сигнал из шести отрицательных примеров. Нет пропусков в шести положительных примерах."),
+    }[item.rule];
     for (const e of item.evidence) {
       const stream = logs[e.stream], first = stream[e.first - 1], last = stream[e.last - 1];
       const box = element(facts, "div", "", "episodeRange");
       element(box, "b", (e.parent ? e.parent + " → " : "") + e.stream +
-        " · #" + e.first + "–" + e.last + " · U " + n(e.uncached));
+        " · #" + e.first + "–" + e.last);
+      element(box, "p", tr("U за весь диапазон") + " · " + n(e.uncached));
+      if (e.matches) {
+        const matched = e.matches.map(index => stream[index - 1]);
+        element(box, "p", tr("U в отмеченных вызовах") + " · " + n(sum(matched)) +
+          " (" + n(matched.length) + tr(" из ") + n(e.calls) + ")", "matchedUsage");
+      }
       element(box, "p", df.format(first.timestamp_ms) + " — " + df.format(last.timestamp_ms) + " · " + D.timezone);
       element(box, "p", e.sizes ? tr("Символы") + " · " + e.sizes.map(n).join(" → ")
         : tr("Максимальная пауза, с") + " · " + n(e.max_gap_ms / 1000));
       const buttons = element(box, "div", "", "line");
-      const indices = e.sizes ? [e.first, e.first + 1, e.last] : [e.first, e.last];
+      const indices = e.matches || [e.first, e.last];
       for (const index of indices) {
         const button = element(buttons, "button", tr("Вызов") + " #" + index);
         button.setAttribute("aria-label", e.stream + " · " + button.textContent);

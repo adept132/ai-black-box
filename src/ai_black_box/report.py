@@ -11,7 +11,14 @@ UI = Path(__file__).parent / "ui"
 
 
 def render(
-    report, demo=False, names=None, experiments=None, *, lang="ru", episodes=False
+    report,
+    demo=False,
+    names=None,
+    experiments=None,
+    *,
+    lang="ru",
+    episodes=False,
+    episode_keys=None,
 ):
     from .actions import RULES, recommend
 
@@ -21,7 +28,7 @@ def render(
     if episodes:
         from .episodes import analyze
 
-        payload["episode_review"] = analyze(report)
+        payload["episode_review"] = analyze(report, keys=episode_keys or {})
     payload.update(
         project_names=names or {},
         experiments=experiments,
@@ -78,7 +85,7 @@ def render(
     )
 
 
-def sample(*, episodes=False):
+def sample(*, episodes=False, episode_keys=None):
     start = 1767225600000
     with TemporaryDirectory() as tmp:
         for j in range(8 if episodes else 6):
@@ -130,7 +137,7 @@ def sample(*, episodes=False):
                                 t,
                                 "response_item",
                                 type="function_call_output",
-                                output=str(j) * size,
+                                output="s" * size,
                             )
                         put(
                             t,
@@ -203,4 +210,10 @@ def sample(*, episodes=False):
                                 ),
                             )
                         put(t, "event_msg", type="task_complete", turn_id=task)
-        return Ledger([Path(tmp)], start, start + 30 * 86400000, "UTC").report()
+        book = Ledger(
+            [Path(tmp)], start, start + 30 * 86400000, "UTC", episodes=episodes
+        )
+        report = book.report()
+        if episode_keys is not None:
+            episode_keys.update(book.episode_keys())
+        return report
