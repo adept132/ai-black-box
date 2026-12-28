@@ -860,3 +860,7 @@ header a:focus-visible {outline-color: var(--peak)}
 #delegationBody button {min-height:44px;max-width:100%;white-space:normal;text-align:left}
 #delegationBody .line {flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--slate)}
 .delegationSide button {display:block;margin-top:8px;width:100%}
+
+#delegationBody .gainStats small {display:block;margin-bottom:4px}
+#delegationBody select {width:min(100%,34rem)}
+#delegationBody .gainStats {font-variant-numeric:tabular-nums}

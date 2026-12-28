@@ -2510,7 +2510,7 @@ function setupDelegation() {
     element(body,"p",tr("Весь снимок без фильтров")+" · "+tr("Задач с интервалами нескольких потоков")+" "+n(data.shared_tasks)+
       " · "+tr("С пересечением")+" "+n(data.overlapping_tasks)+" · "+tr("Пар потоков по задачам")+" "+n(data.episodes.length));
     if (partial) element(body,"p",tr("Неполное покрытие"),"checkWarning");
-    element(body,"p",tr("Сравниваются соседние вызовы одного хода с интервалом до пяти минут в одной задаче и проекте. Для каждой пары потоков показано первое пересечение в задаче. Внутри интервала могло быть ожидание."));
+    element(body,"p",tr("Сравниваются соседние вызовы одного хода с интервалом до пяти минут в одной задаче и проекте. Соседние фрагменты без паузы образуют участок. Длительности разных пар могут пересекаться. Внутри интервала могло быть ожидание."));
     element(body,"small",tr("Вызовы в диалогах без ветвления")+" "+n(coverage.single || 0)+" · "+
       tr("Ненадёжная связь")+" "+n(coverage.unreliable || 0)+" · "+tr("Нет проекта или задачи")+" "+n(coverage.missing || 0));
     element(body,"p",tr("Доля субагентов и совпадение по времени не доказывают дублирование. Сравните задания и результаты обоих потоков."));
@@ -2553,33 +2553,143 @@ function setupDelegation() {
         element(facts,"p",issue.log_alias+" · "+linkIssues[issue.link_issue]+" · "+tr("Пересечения не проверялись."),"checkWarning");
         return;
       }
+      const summaries = (data.tasks || []).filter(t=>t.dialog===select.value);
+      if (summaries.length) {
+        const overview = element(facts,"details","","delegationSummary");
+        element(overview,"summary",tr("Сводка по задачам")+" · "+n(summaries.length));
+        element(overview,"small",tr("Учтены задачи с интервалами хотя бы двух потоков. Участки разных пар могут идти одновременно."));
+        const table = element(overview,"div","","scroll");
+        table.tabIndex = 0;
+        table.setAttribute("role","region");
+        table.setAttribute("aria-label",tr("Сводка по задачам"));
+        const columns = [tr("Проект и задача"),tr("Потоки"),tr("Пары"),tr("Участки"),tr("Фрагменты")];
+        table.innerHTML = tbl(columns,summaries.map(t=>["",n(t.streams),n(t.pairs),n(t.runs),n(t.fragments)]));
+        table.querySelectorAll("tbody tr").forEach((row,i)=>{
+          const t = summaries[i], key = t.project+" · "+t.task;
+          if (!t.pairs) row.cells[0].textContent = key;
+          else element(row.cells[0],"button",key).onclick = () => {
+            const task = $("delegationTask");
+            task.value = key;
+            task.onchange();
+            task.focus();
+          };
+        });
+      }
       if (!d.episodes.length) {
         element(facts,"p",tr("В доступных интервалах пересечений не найдено. Это не исключает повторов."));
         return;
       }
-      const label = element(facts,"label",tr("Проект и задача"));
-      const choice = element(label,"select","");
+      const taskLabel = element(facts,"label",tr("Проект и задача"));
+      const choice = element(taskLabel,"select","");
       choice.id = "delegationTask";
-      const relations = {direct:tr("Родитель и субагент"),siblings:tr("Субагенты одного родителя"),branches:tr("Другие ветви")};
-      for (const e of d.episodes) choice.add(new Option(e.project+" · "+e.task+" · "+e.evidence.map(x=>x.stream).join(" / ")));
+      const tasks = new Map();
+      for (const e of d.episodes) {
+        const key = e.project+" · "+e.task;
+        if (!tasks.has(key)) tasks.set(key,[]);
+        tasks.get(key).push(e);
+      }
+      for (const [key,pairs] of tasks)
+        choice.add(new Option(key+" · "+tr("Пар")+" "+n(pairs.length),key));
       const detail = element(facts,"div","");
-      detail.setAttribute("aria-live","polite");
-      function showPair() {
+      const relations = {direct:tr("Родитель и субагент"),siblings:tr("Субагенты одного родителя"),branches:tr("Другие ветви")};
+      function showTask() {
         detail.replaceChildren();
-        const e = d.episodes[choice.selectedIndex];
-        element(detail,"p",relations[e.relation]+" · "+tr("Пересечение интервалов")+" · "+n(e.overlap_ms)+" "+tr("мс")+" · "+D.timezone);
-        const columns = element(detail,"div","","experimentFields gainStats");
-        for (const side of e.evidence) {
-          const card = element(columns,"div","","delegationSide");
-          element(card,"strong",path(side.stream));
-          for (const index of [side.first,side.last]) {
-            const x = logs[side.stream][index-1];
-            element(card,"button",side.stream+" #"+n(index)+" · "+df.format(x.timestamp_ms)+" · U "+n(x.uncached)).onclick = () => openRow(x);
+        const pairs = tasks.get(choice.value);
+        const streams = new Set(pairs.flatMap(e=>e.evidence.map(s=>s.stream)));
+        const count = pairs.reduce((s,e)=>s+(e.runs?.length || 0),0);
+        element(detail,"p",tr("Потоков с пересечениями")+" "+n(streams.size)+" · "+tr("Пар")+" "+n(pairs.length)+
+          (count ? " · "+tr("Участков по парам")+" "+n(count) : ""));
+        const pair = element(element(detail,"label",tr("Пара потоков")),"select","");
+        pair.id = "delegationPair";
+        for (const e of pairs)
+          pair.add(new Option(e.evidence.map(x=>x.stream).join(" / ")+" · "+relations[e.relation]));
+        const box = element(detail,"div","");
+        pair.onchange = () => showPair(pairs[pair.selectedIndex],box);
+        pair.onchange();
+      }
+      function showPair(e,box) {
+        box.replaceChildren();
+        const time = ms => df.format(ms)+"."+String(ms%1000).padStart(3,"0");
+        const duration = ms => n(ms/1000)+" "+tr("сек.");
+        const sides = element(box,"div","");
+        sides.setAttribute("aria-live","polite");
+        function endpoints(evidence,start,end) {
+          sides.replaceChildren();
+          element(sides,"p",time(start)+" → "+time(end)+" · "+D.timezone+" · "+duration(end-start));
+          const columns = element(sides,"div","","experimentFields gainStats");
+          for (const side of evidence) {
+            const card = element(columns,"div","","delegationSide");
+            element(card,"strong",path(side.stream));
+            for (const index of [side.first,side.last]) {
+              const x = logs[side.stream][index-1];
+              element(card,"button",side.stream+" #"+n(index)+" · "+time(x.timestamp_ms)+" · U "+n(x.uncached)).onclick = () => openRow(x);
+            }
           }
         }
+        const first = () => {
+          const at = Math.max(...e.evidence.map(s=>logs[s.stream][s.first-1].timestamp_ms));
+          endpoints(e.evidence,at,at+e.overlap_ms);
+        };
+        if (!e.runs?.length) {
+          element(box,"p",tr("Доступен только первый пример 0.7.0."));
+          first();
+          return;
+        }
+        const tools = element(box,"div","");
+        box.prepend(tools);
+        const stats = element(tools,"div","","experimentFields gainStats");
+        for (const [name,value] of [[tr("Участки пары"),n(e.runs.length)],
+          [tr("Общая длительность пары"),duration(e.total_ms)],
+          [tr("Первый участок"),duration(e.runs[0].end_ms-e.runs[0].start_ms)],
+          [tr("Самый длинный участок"),duration(e.runs[e.longest_index].end_ms-e.runs[e.longest_index].start_ms)]]) {
+          const card = element(stats,"div","");
+          element(card,"small",name);
+          element(card,"strong",value);
+        }
+        const run = element(element(tools,"label",tr("Непрерывный участок")),"select","");
+        run.id = "delegationRun";
+        for (const [i,r] of e.runs.entries())
+          run.add(new Option(n(i+1)+" · "+time(r.start_ms)+" · "+duration(r.end_ms-r.start_ms)+(i===e.longest_index?" ★":""),String(i)));
+        const longest = element(tools,"button",tr("К самому длинному участку"));
+        const controls = element(tools,"div","");
+        function showRun(original=false) {
+          controls.replaceChildren();
+          const r = e.runs[run.selectedIndex];
+          const fragments = element(element(controls,"label",tr("Границы для проверки")),"select","");
+          fragments.id = "delegationFragment";
+          if (!run.selectedIndex) fragments.add(new Option(tr("Фрагмент")+" 1 · "+tr("Первый пример 0.7.0")+" · "+duration(e.overlap_ms),"original"));
+          fragments.add(new Option(tr("Весь участок")+" · "+duration(r.end_ms-r.start_ms),"run"));
+          // Expand only the selected run, using the original stream indices.
+          const pieces = [];
+          const [a,b] = r.evidence;
+          let i=a.first,j=b.first;
+          while (i<a.last && j<b.last) {
+            const l=logs[a.stream],m=logs[b.stream];
+            const from=Math.max(l[i-1].timestamp_ms,m[j-1].timestamp_ms);
+            const to=Math.min(l[i].timestamp_ms,m[j].timestamp_ms);
+            if (to>from) {
+              pieces.push({from,to,i,j});
+              if (run.selectedIndex || pieces.length>1) fragments.add(new Option(tr("Фрагмент")+" "+n(pieces.length)+" · "+duration(to-from),String(pieces.length-1)));
+            }
+            const x=l[i].timestamp_ms,y=m[j].timestamp_ms;
+            if (x<=y) i++;
+            if (y<=x) j++;
+          }
+          fragments.onchange = () => {
+            if (fragments.value==="original") return first();
+            if (fragments.value==="run") return endpoints(r.evidence,r.start_ms,r.end_ms);
+            const f = pieces[Number(fragments.value)];
+            endpoints([{stream:a.stream,first:f.i,last:f.i+1},{stream:b.stream,first:f.j,last:f.j+1}],f.from,f.to);
+          };
+          fragments.value = original ? "original" : "run";
+          fragments.onchange();
+        }
+        longest.onclick = () => { run.selectedIndex=e.longest_index; showRun(); run.focus(); };
+        run.onchange = () => showRun();
+        showRun(true);
       }
-      choice.onchange = showPair;
-      showPair();
+      choice.onchange = showTask;
+      showTask();
     }
     select.onchange = update;
     update();

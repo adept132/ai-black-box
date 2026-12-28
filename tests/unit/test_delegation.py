@@ -114,12 +114,17 @@ def test_episode_navigation(page, lang, width):
         buttons = page.locator(".delegationSide button")
         buttons.first.wait_for()
         assert buttons.count() == 4
-        page.locator("#delegationBody details summary").press("Enter")
+        page.locator("#delegationBody details summary").first.press("Enter")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         if lang == "en":
             assert not any("А" <= c <= "я" for c in page.inner_text("#delegation"))
-        for index, e in enumerate(report["delegation"]["episodes"]):
-            page.select_option("#delegationTask", index=index)
+        seen = {}
+        for e in report["delegation"]["episodes"]:
+            key = e["project"] + " · " + e["task"]
+            page.select_option("#delegationTask", value=key)
+            page.select_option("#delegationPair", index=seen.get(key, 0))
+            seen[key] = seen.get(key, 0) + 1
+            assert page.locator("#delegationFragment").input_value() == "original"
             for i, side in enumerate(e["evidence"]):
                 for j, k in enumerate(("first", "last")):
                     button = buttons.nth(2 * i + j)
@@ -178,3 +183,72 @@ def test_all_branches_once_per_task():
         )
         == 3
     )
+
+
+def test_merge_touching_fragments_and_preserve_breaks():
+    tree, rows = streams()
+    left = [
+        dict(
+            rows[1], timestamp_ms=ts, call_index=i + 1, gap_ms=ts - prev if i else None
+        )
+        for i, (prev, ts) in enumerate([(0, 0), (0, 9000), (9000, 12000)])
+    ]
+    right = [
+        dict(rows[3], timestamp_ms=ts, call_index=i + 1, gap_ms=gap)
+        for i, (ts, gap) in enumerate(
+            [
+                (1000, None),
+                (2000, 1000),
+                (3000, 1000),
+                (5000, None),
+                (10000, 5000),
+                (11000, 1000),
+            ]
+        )
+    ]
+    d = summarize(tree, left + right)
+    e = d["episodes"][0]
+    assert e["overlap_ms"] == 1000 and e["total_ms"] == 8000
+    assert e["longest_index"] == 1 and e["fragments"] == 5
+    assert [(r["start_ms"], r["end_ms"], r["fragments"]) for r in e["runs"]] == [
+        (1000, 3000, 2),
+        (5000, 11000, 3),
+    ]
+    assert [(s["first"], s["last"]) for s in e["runs"][1]["evidence"]] == [
+        (1, 3),
+        (4, 6),
+    ]
+    assert d["tasks"][0]["runs"] == 2 and d["tasks"][0]["pairs"] == 1
+    assert e["evidence"][0]["last"] == 2
+
+
+def test_run_picker(page):
+    with TemporaryDirectory() as tmp:
+        file = Path(tmp) / "report.html"
+        report = sample()
+        ep = report["delegation"]["episodes"][0]
+        assert ep["fragments"] == 3
+        file.write_text(render(report, True), encoding="utf8")
+        page.goto(file.as_uri())
+        page.click("#delegation > summary")
+        page.click(".delegationSummary summary")
+        page.locator(".delegationSummary button").first.click()
+        assert page.evaluate("document.activeElement.id") == "delegationTask"
+        page.get_by_role("button", name="К самому длинному участку").click()
+        assert page.locator("#delegationFragment").input_value() == "run"
+        assert page.locator("#delegationFragment option").count() == 4
+        for mode, expected in [
+            ("run", [4, 6, 4, 6]),
+            ("original", [4, 5, 4, 5]),
+            ("1", [5, 6, 4, 5]),
+            ("2", [5, 6, 5, 6]),
+        ]:
+            page.select_option("#delegationFragment", value=mode)
+            buttons = page.locator(".delegationSide button")
+            for j, idx in enumerate(expected):
+                assert f"#{idx} ·" in buttons.nth(j).inner_text()
+        buttons.last.press("Enter")
+        assert page.evaluate("current.call_index") == 6
+        page.keyboard.press("Escape")
+        assert buttons.last.evaluate("el=>el===document.activeElement")
+        page.goto("about:blank")

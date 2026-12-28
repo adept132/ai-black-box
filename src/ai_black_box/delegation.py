@@ -29,7 +29,6 @@ def _intervals(calls, broken):
 def _overlaps(intervals):
     # Intervals from a single stream cannot overlap each other.
     active = {}
-    seen = set()
     for start, end in sorted(
         intervals,
         key=lambda pair: (
@@ -43,11 +42,81 @@ def _overlaps(intervals):
             if interval[1]["timestamp_ms"] <= start["timestamp_ms"]:
                 del active[other]
                 continue
-            key = tuple(sorted((stream, other)))
-            if other != stream and key not in seen:
-                seen.add(key)
+            if other != stream:
                 yield interval, (start, end)
         active[stream] = start, end
+
+
+def _task_episodes(key, items, parents):
+    # Keep the first witness in its original order, even when the active
+    # side flips. Store only boundary calls for each continuous run.
+    pairs = {}
+    for match in _overlaps(items):
+        left, right = (a["log_alias"] for a, b in match)
+        identity = tuple(sorted((left, right)))
+        start = max(a["timestamp_ms"] for a, b in match)
+        end = min(b["timestamp_ms"] for a, b in match)
+        if identity not in pairs:
+            relation = (
+                "direct"
+                if parents[left] == right or parents[right] == left
+                else "siblings"
+                if parents[left] and parents[left] == parents[right]
+                else "branches"
+            )
+            pairs[identity] = dict(
+                dialog=key[0],
+                project=key[1],
+                task=key[2],
+                relation=relation,
+                overlap_ms=end - start,
+                evidence=[
+                    dict(
+                        stream=a["log_alias"],
+                        first=a["call_index"],
+                        last=b["call_index"],
+                    )
+                    for a, b in match
+                ],
+                runs=[],
+                total_ms=0,
+                fragments=0,
+            )
+        episode = pairs[identity]
+        if episode["evidence"][0]["stream"] != left:
+            match = match[::-1]
+        runs = episode["runs"]
+        # Endpoints within one stream never overlap. Equality here means
+        # consecutive positive fragments, not a zero-length intersection.
+        if runs and start == runs[-1]["end_ms"]:
+            run = runs[-1]
+            run["end_ms"] = end
+            for side, (_, b) in zip(run["evidence"], match, strict=True):
+                side["last"] = b["call_index"]
+        else:
+            run = dict(
+                start_ms=start,
+                end_ms=end,
+                fragments=0,
+                evidence=[
+                    dict(
+                        stream=a["log_alias"],
+                        first=a["call_index"],
+                        last=b["call_index"],
+                    )
+                    for a, b in match
+                ],
+            )
+            runs.append(run)
+        run["fragments"] += 1
+        episode["fragments"] += 1
+        episode["total_ms"] += end - start
+    for episode in pairs.values():
+        runs = episode["runs"]
+        episode["longest_index"] = max(
+            range(len(runs)), key=lambda i: runs[i]["end_ms"] - runs[i]["start_ms"]
+        )
+    return list(pairs.values())
 
 
 def summarize(tree, calls, broken=()):
@@ -76,48 +145,31 @@ def summarize(tree, calls, broken=()):
         tasks[key].add(a["log_alias"])
 
     episodes = []
-    shared = overlapping = 0
+    summaries = []
     parents = {g["log_alias"]: g["parent"] for g in tree}
     for key, items in sorted(windows.items()):
         if len(tasks[key]) < 2:
             continue
-        shared += 1
-        for index, match in enumerate(_overlaps(items)):
-            if index == 0:
-                overlapping += 1
-            left, right = (a["log_alias"] for a, b in match)
-            relation = (
-                "direct"
-                if parents[left] == right or parents[right] == left
-                else "siblings"
-                if parents[left] and parents[left] == parents[right]
-                else "branches"
+        examples = _task_episodes(key, items, parents)
+        episodes.extend(examples)
+        summaries.append(
+            dict(
+                dialog=key[0],
+                project=key[1],
+                task=key[2],
+                streams=len(tasks[key]),
+                pairs=len(examples),
+                runs=sum(len(e["runs"]) for e in examples),
+                fragments=sum(e["fragments"] for e in examples),
             )
-            start = max(a["timestamp_ms"] for a, b in match)
-            end = min(b["timestamp_ms"] for a, b in match)
-            episodes.append(
-                dict(
-                    dialog=key[0],
-                    relation=relation,
-                    project=key[1],
-                    task=key[2],
-                    overlap_ms=end - start,
-                    evidence=[
-                        dict(
-                            stream=a["log_alias"],
-                            first=a["call_index"],
-                            last=b["call_index"],
-                        )
-                        for a, b in match
-                    ],
-                )
-            )
+        )
     return dict(
-        version=1,
+        version=2,
         max_gap_ms=MAX_GAP_MS,
         coverage=dict(counts),
-        shared_tasks=shared,
-        overlapping_tasks=overlapping,
+        shared_tasks=len(summaries),
+        overlapping_tasks=sum(t["pairs"] > 0 for t in summaries),
         intervals=sum(map(len, windows.values())),
+        tasks=summaries,
         episodes=episodes,
     )

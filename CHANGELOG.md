@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.7.1 · История пересечений
+
+Inspect every continuous overlap for a stream pair, navigate from the task summary to the longest interval and reopen the original 0.7.0 example.
+
+В «Делегировании» доступны сводка по задачам, полная длительность пересечений каждой пары и переходы к границам участков и отдельных фрагментов. [Методика](docs/versions/v0.7.1.md).
+
 ## 0.7.0 · Делегирование
 
 Inspect parent links, trace each branch to its root, and open both intervals of a shared task. The report distinguishes overlap from evidence of duplication.
