@@ -6,6 +6,14 @@ import json
 from collections import Counter
 from dataclasses import dataclass
 
+from .agent_history import (
+    Envelope,
+    Invalid,
+    agent_rows,
+    event_key,
+    gemini_rows,
+    identifier,
+)
 from .scanner import LIMIT, linked
 
 SOURCES = {
@@ -35,10 +43,6 @@ SOURCES = {
     "otel": "OpenTelemetry GenAI",
 }
 MAX = 2**63 - 1
-
-
-class Invalid(ValueError):
-    """Only fixed reason codes may cross the import boundary."""
 
 
 def unique(pairs):
@@ -337,7 +341,15 @@ def records(source, document):
                 if not isinstance(envelope["messages"], list):
                     yield Invalid("invalid_record")
                 else:
-                    yield from envelope["messages"]
+                    session = envelope.get("sessionId")
+                    if source == "opencode":
+                        info = envelope.get("info")
+                        session = (
+                            info.get("id")
+                            if isinstance(info, dict)
+                            else envelope.get("sessionID", envelope.get("id"))
+                        )
+                    yield Envelope(session, envelope["messages"])
             else:
                 yield envelope
     elif isinstance(document, list):
@@ -417,9 +429,6 @@ def summarize(source, paths):
         coverage.clear()
 
     for path in paths:
-        if source == "gemini-cli":
-            seen.clear()
-            checkpoint = totals.copy(), coverage.copy(), counters["valid"]
         pending = set()
         try:
             stat = path.stat()
@@ -428,43 +437,26 @@ def summarize(source, paths):
                 raise Invalid("duplicate_file")
             files.add(identity)
             recognized = False
-            for row in read_file(source, path):
+            rows = read_file(source, path)
+            if source == "gemini-cli":
+                scoped = gemini_rows(rows, counters)
+            elif source in ("claude-code", "pi", "openclaw", "copilot", "opencode"):
+                scoped = agent_rows(source, rows)
+            else:
+                scoped = ((None, row) for row in rows)
+            for scope, row in scoped:
                 key = None
                 try:
                     if isinstance(row, Invalid):
                         raise row
                     obj(row)
-                    if source == "gemini-cli" and (
-                        "$patch" in row
-                        or "$rewindTo" in row
-                        or (
-                            isinstance(row.get("$set"), dict)
-                            and "messages" in row["$set"]
-                        )
-                    ):
-                        # Until replay is supported, no contribution from this file is reliable.
-                        totals, coverage, counters["valid"] = checkpoint
-                        reasons["history_edit"] += 1
-                        counters["unreadable"] += 1
-                        recognized = True
-                        break
-                    if source == "claude-code" and row.get("type") == "assistant":
-                        mid = obj(row["message"]).get("id")
-                        if not isinstance(mid, str) or not mid.strip():
-                            raise Invalid("invalid_id")
-                        key = mid
-                    elif source == "openai" or (
-                        source == "gemini-cli" and row.get("type") == "gemini"
-                    ):
-                        mid = row.get("id")
+                    key = event_key(source, row, scope)
+                    if source == "gemini-cli" and "id" in row:
+                        key = scope, identifier(row["id"])
+                    if source == "openai":
                         if "id" in row:
-                            if not isinstance(mid, str) or not mid.strip():
-                                raise Invalid("invalid_id")
-                            key = mid
-                        if (
-                            source == "openai"
-                            and row.get("object") == "chat.completion.chunk"
-                        ):
+                            key = identifier(row["id"])
+                        if row.get("object") == "chat.completion.chunk":
                             if row.get("usage") is None:
                                 pending.add(key)
                             else:
@@ -481,13 +473,10 @@ def summarize(source, paths):
                                 counters["duplicates"] += 1
                                 continue
                             add(old, -1)
-                            if source != "gemini-cli":
-                                seen[key] = None
-                                counters["conflicts"] += 1
-                                reasons["conflict"] += 1
-                                continue
-                            # Gemini CLI appends complete revisions to the same file.
-                            counters["duplicates"] += 1
+                            seen[key] = None
+                            counters["conflicts"] += 1
+                            reasons["conflict"] += 1
+                            continue
                         seen[key] = item
                     add(item, 1)
                 except (KeyError, TypeError, ValueError, AttributeError) as exc:

@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.8.2 · История агентов
+
+Replay Gemini CLI revisions and rewinds. Scope repeated IDs to sessions and distinguish Pi usage from snapshots.
+
+[Импорт истории](docs/versions/v0.8.2.md) учитывает перемотку и замену сообщений Gemini CLI, версии Pi, границы сессий и конфликты идентификаторов.
+
 ## 0.8.1 · Проверка итогов импорта
 
 Validate usage totals, handle revisions and report reasons for exclusions in JSON and localized HTML.

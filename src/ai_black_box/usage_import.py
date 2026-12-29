@@ -8,6 +8,14 @@ from pathlib import Path
 from .adapters import SOURCES, summarize
 
 REASONS = {
+    "session_mismatch": [
+        "Session identifiers disagree",
+        "Идентификаторы сессии расходятся",
+    ],
+    "history_version": [
+        "Unsupported session version",
+        "Неподдерживаемая версия сессии",
+    ],
     "duplicate_key": ["Duplicate field", "Повтор поля"],
     "invalid_json": ["Malformed JSON", "Некорректный JSON"],
     "details_type": ["Invalid token details", "Неверный формат детализации токенов"],
