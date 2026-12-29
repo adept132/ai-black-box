@@ -5,6 +5,7 @@ import io
 import json
 from collections import Counter
 from dataclasses import dataclass
+from threading import Lock
 
 from .agent_history import (
     Envelope,
@@ -503,6 +504,36 @@ class FileState:
         yield from records(source, document)
 
 
+CSV_LIMIT = 1024**2
+_CSV_LOCK = Lock()
+
+
+def csv_next(reader):
+    # csv.field_size_limit is process-wide. Restore before yielding to callers.
+    with _CSV_LOCK:
+        previous = csv.field_size_limit(CSV_LIMIT)
+        try:
+            return next(reader, None)
+        except csv.Error as exc:
+            if "field larger" in str(exc):
+                raise Invalid("csv_field_limit") from exc
+            raise
+        finally:
+            csv.field_size_limit(previous)
+
+
+def truncated(line, exc):
+    if line.endswith(b"\n") or str(exc) != "invalid_json":
+        return False
+    cause = exc.__cause__
+    if isinstance(cause, UnicodeDecodeError):
+        return cause.reason == "unexpected end of data"
+    return isinstance(cause, json.JSONDecodeError) and (
+        cause.pos >= len(cause.doc.rstrip())
+        or cause.msg.startswith("Unterminated string")
+    )
+
+
 def read_file(source, path, state):
     if linked(path) or not path.is_file():
         raise Invalid("file_error")
@@ -524,7 +555,9 @@ def read_file(source, path, state):
                     try:
                         yield from state.document(source, decode(line))
                     except Invalid as exc:
-                        yield exc
+                        yield (
+                            Invalid("incomplete_tail") if truncated(line, exc) else exc
+                        )
                     except (KeyError, TypeError, ValueError):
                         yield Invalid("invalid_record")
             if not content:
@@ -539,6 +572,7 @@ def read_file(source, path, state):
                 reader = csv.DictReader(
                     io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True
                 )
+                first = csv_next(reader)
                 if not reader.fieldnames or len(set(reader.fieldnames)) != len(
                     reader.fieldnames
                 ):
@@ -552,9 +586,11 @@ def read_file(source, path, state):
                 } <= set(reader.fieldnames):
                     raise Invalid("csv_header")
                 state.empty_window = True
-                for row in reader:
+                row = first
+                while row is not None:
                     state.has_rows = True
                     yield row
+                    row = csv_next(reader)
             else:
                 yield from state.document(source, decode(raw))
 

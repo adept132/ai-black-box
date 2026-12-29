@@ -1,14 +1,24 @@
 """Offline summary for explicitly selected, non-Codex exports."""
 
 import json
+import os
 import sys
 from html import escape
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from .adapters import SOURCES, summarize
 from .export_shapes import HINTS
 
 REASONS = {
+    "incomplete_tail": [
+        "Incomplete final JSONL record",
+        "Незавершённая последняя запись JSONL",
+    ],
+    "csv_field_limit": [
+        "CSV field exceeds 1,048,576 characters",
+        "Поле CSV длиннее 1 048 576 символов",
+    ],
     "empty_input": ["File contains no data", "В файле нет данных"],
     "missing_file": ["File not found", "Файл не найден"],
     "invalid_csv": [
@@ -316,6 +326,30 @@ strong{{font-size:1.4em}}@media(max-width:540px){{td,th{{padding:7px 4px;overflo
 <p>{tr("All submitted records, without date filters. Project grouping, delegation, context growth and savings are unavailable for this import.", "Все переданные записи без фильтра по датам. Для этого импорта недоступны группировка по проектам, делегирование, рост контекста и оценка экономии.")}</p><a href="#top">{tr("Back to top", "К началу")}</a></main></html>"""
 
 
+def write_report(dest, html):
+    """Publish only closed, complete files. Never replace a racing writer."""
+    staged = NamedTemporaryFile(
+        dir=dest.parent,
+        prefix=".abb-",
+        suffix=".tmp",
+        mode="w",
+        encoding="utf8",
+        delete=False,
+    )
+    path = Path(staged.name)
+    try:
+        with staged:
+            staged.write(html)
+            staged.flush()
+            os.fsync(staged.fileno())
+        if os.name == "nt":
+            path.rename(dest)
+        else:
+            os.link(path, dest)
+    finally:
+        path.unlink(missing_ok=True)
+
+
 def run(args):
     from argparse import Namespace
 
@@ -331,8 +365,10 @@ def run(args):
             dest = validate_output(
                 args.out, args.input + roots(Namespace(home=None, input=None)), False
             )
-            with dest.open("x", encoding="utf8") as out:
-                out.write(render(data, args.lang))
+            write_report(dest, render(data, args.lang))
+    except KeyboardInterrupt:
+        print("Import interrupted." if en else "Импорт прерван.", file=sys.stderr)
+        return 130
     except (ValueError, OSError, RuntimeError):
         print(
             "Choose a new HTML destination outside input folders."

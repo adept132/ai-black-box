@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.8.6 · Большие выгрузки
+
+[Import limits](docs/versions/v0.8.6.md), longer CSV fields, incomplete JSONL tail diagnostics and safer HTML writes.
+
+[Пределы импорта](docs/versions/v0.8.6.md), длинные поля CSV, диагностика незавершённой строки JSONL и запись отчёта через временный файл.
+
 ## 0.8.5 · Охват импорта
 
 [Review coverage](docs/versions/v0.8.5.md) in CLI and HTML. Check file contributions, record units, ID coverage and empty selections.

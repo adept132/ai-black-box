@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Zip,
     [Parameter(Mandatory=$true)][string]$Destination,
-    [string]$Version = '0.8.5',
+    [string]$Version = '0.8.6',
     [string]$Checksum = "$Zip.sha256"
 )
 $ErrorActionPreference = 'Stop'

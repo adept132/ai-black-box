@@ -1,5 +1,9 @@
 # Приёмка Windows x64
 
+## 0.8.6 · Нагрузка и запись HTML
+
+[Протокол](versions/v0.8.6.md) включает три запуска на каждый размер, контроль сумм и неизменности входа. Проверить 32 МиБ и соседние значения, незавершённую строку, длинные CSV-поля, повтор файла и ошибки сохранения. Отдельно повторить нагрузку Codex. EXE без подписи. Живые T14/T21, NVDA и физическое касание не повторялись.
+
 ## 0.8.5 · Охват и диагностика
 
 Опубликована [0.8.5](https://github.com/adept132/ai-black-box/releases/tag/v0.8.5). [CI](https://github.com/adept132/ai-black-box/actions/runs/52483816418), [сборка](https://github.com/adept132/ai-black-box/actions/runs/52483815000), [проверка тега](https://github.com/adept132/ai-black-box/actions/runs/52484347560), [Pages](https://github.com/adept132/ai-black-box/actions/runs/52484797173). Сверены SHA-256 всех шести файлов. Публичный Windows ZIP — `4501ae1da91689a8410c6658606096e74978e2ded522584df1b0c453e703a075`. На публичном EXE прошли 24 профиля, 48 проб и шесть проверок CLI. Сайт RU и EN показывает 0.8.5.
