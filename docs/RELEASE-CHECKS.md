@@ -1,5 +1,9 @@
 # Приёмка Windows x64
 
+## 0.8.4 · Форматы импорта
+
+[Матрица](versions/v0.8.4.md). Выполнить `uv run --locked pytest tests/unit/test_export_shapes.py` и повторить аудит с EXE. Проверить неподходящие форматы в RU и EN, конфликты ID, промежуточные события, снимки и вложенность OTLP. Синтетические данные. EXE без подписи. Живые T14/T21, NVDA и физическое касание не повторялись.
+
 ## 0.8.3 · Метрики API
 
 Опубликована [0.8.3](https://github.com/adept132/ai-black-box/releases/tag/v0.8.3). [CI](https://github.com/adept132/ai-black-box/actions/runs/52431972247), [сборка](https://github.com/adept132/ai-black-box/actions/runs/52431971769), [проверка тега](https://github.com/adept132/ai-black-box/actions/runs/52432435860), [Pages](https://github.com/adept132/ai-black-box/actions/runs/52432722831). Сверены SHA-256 всех шести скачанных файлов. Публичный Windows ZIP — `5cef2cff3d0b6b6e01fa322c3c477cfb7b720ebab32fff40ccb606ce28534dd8`. На публичном EXE прошли 24 профиля, 48 проб и шесть проверок CLI. Сайт RU и EN показывает 0.8.3.

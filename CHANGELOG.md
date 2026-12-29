@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.8.4 · Совместимость выгрузок
+
+[Supported shapes](docs/versions/v0.8.4.md) for IDE logs, proxy usage and OTLP. Added Kilo CLI and Copilot shutdown snapshots, format hints and nested span checks.
+
+[Матрица форматов](docs/versions/v0.8.4.md) охватывает десять профилей. Добавлены подсказки на двух языках, проверка повторов и исключение пересекающихся родительских операций.
+
 ## 0.8.3 · Учёт токенов API
 
 Show how uncached input is calculated, why it may be unavailable, and which counts overlap. Preserve large totals as decimal strings alongside JSON v1 numbers.

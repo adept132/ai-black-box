@@ -14,6 +14,14 @@ from .agent_history import (
     gemini_rows,
     identifier,
 )
+from .export_shapes import (
+    FORMS,
+    LEGACY,
+    SpanTree,
+    external_key,
+    intermediate,
+    otlp_spans,
+)
 from .scanner import LIMIT, linked
 from .usage_accounting import cache_mode, describe
 
@@ -25,7 +33,7 @@ SOURCES = {
     "copilot-metrics": "GitHub Copilot metrics",
     "pi": "Pi",
     "openclaw": "OpenClaw",
-    "kilo": "Kilo Code (legacy)",
+    "kilo": "Kilo Code (legacy / CLI)",
     "langchain": "LangChain",
     "litellm": "LiteLLM",
     "qwen-status": "Qwen Code status snapshot",
@@ -153,6 +161,11 @@ def usage(source, inp, out, read=None, write=None, **details):
     return Usage(i, o, r, w, total, u)
 
 
+def check_total(u, inp, out):
+    if "total_tokens" in u and num(u["total_tokens"]) != num(u[inp]) + num(u[out]):
+        raise Invalid("total_mismatch")
+
+
 def parse(source, row):
     """Return None for non-usage events, raise for a malformed candidate."""
     obj(row)
@@ -175,7 +188,7 @@ def parse(source, row):
             return None
         u = obj(row["tokens"])
         return usage(source, u["input"], u["output"], u.get("cached"))
-    if source == "opencode":
+    if source == "opencode" or (source == "kilo" and "info" in row):
         info = obj(row.get("info", row))
         if info.get("role") != "assistant":
             return None
@@ -212,7 +225,12 @@ def parse(source, row):
             source, u["input"], u["output"], u.get("cacheRead"), u.get("cacheWrite")
         )
     if source == "langchain":
+        if kind in ("human", "system", "tool") and "usage_metadata" not in row:
+            return None
+        if kind not in (None, "ai", "AIMessage") or "usage_metadata" not in row:
+            raise Invalid("unsupported_shape")
         u = obj(row["usage_metadata"])
+        check_total(u, "input_tokens", "output_tokens")
         details = details_map(u, "input_token_details")
         return usage(
             source,
@@ -222,14 +240,34 @@ def parse(source, row):
             details.get("cache_creation"),
         )
     if source == "litellm":
-        return usage(source, row["prompt_tokens"], row["completion_tokens"])
+        if row.get("status") in ("failure", "failed", "error"):
+            raise Invalid("unfinished")
+        options = []
+        if "prompt_tokens" in row or "completion_tokens" in row:
+            options.append(row)
+        if "usage" in row and row["usage"] is not None:
+            options.append(obj(row["usage"]))
+        response = row.get("response")
+        if isinstance(response, dict) and response.get("usage") is not None:
+            options.append(obj(response["usage"]))
+        if not options:
+            raise Invalid("unsupported_shape")
+        results = set()
+        for u in options:
+            check_total(u, "prompt_tokens", "completion_tokens")
+            results.add(usage(source, u["prompt_tokens"], u["completion_tokens"]))
+        if len(results) != 1:
+            raise Invalid("total_mismatch")
+        return results.pop()
     if source == "qwen-status":
         u = obj(row["context_window"])
         return usage(source, u["total_input_tokens"], u["total_output_tokens"])
-    if source in ("cline", "roo", "kilo"):
+    if source in LEGACY:
         if row.get("say") != "api_req_started":
             return None
         u = obj(decode(row["text"]))
+        if not {"tokensIn", "tokensOut"} <= u.keys():
+            raise Invalid("unfinished")
         return usage(
             source,
             u["tokensIn"],
@@ -294,6 +332,8 @@ def parse(source, row):
                     u[k] = v
         else:
             u = obj(attrs)
+        if "gen_ai.usage.prompt_tokens" in u or "gen_ai.usage.completion_tokens" in u:
+            raise Invalid("unsupported_shape")
         if not any(k.startswith("gen_ai.usage.") for k in u):
             return None
         return usage(
@@ -391,32 +431,46 @@ def parse(source, row):
 
 def records(source, document):
     if source == "copilot-metrics":
-        yield from obj(obj(document)["modelMetrics"]).values()
-    elif source in ("opencode", "gemini-cli"):
+        if not isinstance(document, dict):
+            raise Invalid("snapshot_count")
+        if document.get("type") == "session.shutdown":
+            if "modelMetrics" in document:
+                raise Invalid("unsupported_shape")
+            document = obj(document["data"])
+        yield from obj(document["modelMetrics"]).values()
+    elif source in ("opencode", "gemini-cli", "kilo"):
         for envelope in document if isinstance(document, list) else [document]:
             if isinstance(envelope, dict) and "messages" in envelope:
                 if not isinstance(envelope["messages"], list):
                     yield Invalid("invalid_record")
                 else:
                     session = envelope.get("sessionId")
-                    if source == "opencode":
+                    if source in ("opencode", "kilo"):
                         info = envelope.get("info")
                         session = (
                             info.get("id")
                             if isinstance(info, dict)
                             else envelope.get("sessionID", envelope.get("id"))
                         )
-                    yield Envelope(session, envelope["messages"])
+                    if source == "kilo" and not isinstance(session, str):
+                        yield Invalid("unsupported_shape")
+                    else:
+                        yield Envelope(session, envelope["messages"])
             else:
                 yield envelope
+    elif source == "otel":
+        for export in document if isinstance(document, list) else [document]:
+            if isinstance(export, dict) and "resourceSpans" in export:
+                if "attributes" in export or "spanId" in export:
+                    yield Invalid("unsupported_shape")
+                else:
+                    yield from otlp_spans(export)
+            else:
+                yield export
     elif isinstance(document, list):
         if source == "qwen-status" and len(document) != 1:
             raise Invalid("snapshot_count")
         yield from document
-    elif source == "otel" and "resourceSpans" in obj(document):
-        for resource in document["resourceSpans"]:
-            for scope in obj(resource)["scopeSpans"]:
-                yield from obj(scope)["spans"]
     else:
         yield document
 
@@ -454,6 +508,14 @@ def read_file(source, path):
                     reader.fieldnames
                 ):
                     raise Invalid("csv_header")
+                if not {
+                    "Input (w/o Cache Write)",
+                    "Input (w/ Cache Write)",
+                    "Cache Read",
+                    "Output Tokens",
+                    "Total Tokens",
+                } <= set(reader.fieldnames):
+                    raise Invalid("csv_header")
                 yield from reader
             else:
                 yield from records(source, decode(raw))
@@ -469,6 +531,7 @@ def summarize(source, paths):
     coverage = Counter()
     seen = {}
     files = set()
+    spans = SpanTree()
 
     def add(item, sign):
         counters["valid"] += sign
@@ -497,6 +560,8 @@ def summarize(source, paths):
             rows = read_file(source, path)
             if source == "gemini-cli":
                 scoped = gemini_rows(rows, counters)
+            elif source == "kilo":
+                scoped = agent_rows("opencode", rows)
             elif source in ("claude-code", "pi", "openclaw", "copilot", "opencode"):
                 scoped = agent_rows(source, rows)
             else:
@@ -507,7 +572,27 @@ def summarize(source, paths):
                     if isinstance(row, Invalid):
                         raise row
                     obj(row)
+                    if source == "litellm" and "standard_logging_object" in row:
+                        if "usage" in row or "prompt_tokens" in row:
+                            raise Invalid("unsupported_shape")
+                        row = obj(row["standard_logging_object"])
+                    if (
+                        source == "langchain"
+                        and row.get("type") == "ai"
+                        and "data" in row
+                    ):
+                        if "usage_metadata" in row:
+                            raise Invalid("unsupported_shape")
+                        row = obj(row["data"])
                     key = event_key(source, row, scope)
+                    if source == "otel":
+                        key = spans.register(row)
+                    elif source in FORMS and source != "copilot":
+                        key = external_key(source, row, scope)
+                        if intermediate(source, row):
+                            pending.add(key)
+                            counters["ignored"] += 1
+                            continue
                     if source == "gemini-cli" and "id" in row:
                         key = scope, identifier(row["id"])
                     if source == "openai":
@@ -524,6 +609,7 @@ def summarize(source, paths):
                         continue
                     recognized = True
                     if key is not None:
+                        pending.discard(key)
                         if key in seen:
                             old = seen[key]
                             if old is None or old == item:
@@ -550,10 +636,16 @@ def summarize(source, paths):
                 reasons["incomplete_stream"] += len(pending)
                 recognized = True
             if not recognized:
-                raise Invalid("file_error")
+                raise Invalid("unsupported_shape" if source in FORMS else "file_error")
         except (OSError, ValueError, csv.Error, KeyError, TypeError) as exc:
             counters["unreadable"] += 1
             reasons[str(exc) if isinstance(exc, Invalid) else "file_error"] += 1
+    if source == "otel":
+        for key in spans.overlaps(seen):
+            if seen.get(key) is not None:
+                add(seen[key], -1)
+                counters["invalid"] += 1
+                reasons["overlapping_span"] += 1
     if source in ("copilot-metrics", "qwen-status") and len(paths) != 1:
         discard("snapshot_count")
     if any(value > MAX for value in totals.values()):
@@ -563,6 +655,7 @@ def summarize(source, paths):
     fields = Usage.__annotations__
     return dict(
         schema="external-usage-v1",
+        **({"format_hint": FORMS[source]} if source in FORMS and reasons else {}),
         accounting=describe(source, count, totals, coverage),
         source=source,
         status=status,

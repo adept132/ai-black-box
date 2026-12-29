@@ -1,6 +1,6 @@
 # <img src="assets/brand/logo.svg" width="40" height="40" alt=""> AI Black Box
 
-[English](README.md) · **Русский** · 0.8.3
+[English](README.md) · **Русский** · 0.8.4
 
 [![Apache 2.0](assets/brand/license.svg)](LICENSE) ![Python 3.12–3.13](assets/brand/python.svg) ![Windows x64](assets/brand/platform.svg)
 
@@ -14,7 +14,7 @@
 
 [Карточка эпизода](assets/screenshots/ru/episode.png) · [Проекты](assets/screenshots/ru/projects.png) · [Оформление](assets/brand/BRAND.md)
 
-[Первый запуск Windows x64](START-HERE.md) · [Apache 2.0](LICENSE) · [Компоненты](NOTICE.md) · [Протокол версии](docs/versions/v0.8.3.md)
+[Первый запуск Windows x64](START-HERE.md) · [Apache 2.0](LICENSE) · [Компоненты](NOTICE.md) · [Протокол версии](docs/versions/v0.8.4.md)
 
 [Как участвовать](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Правила сообщества](CODE_OF_CONDUCT.md) · [Проверка зависимостей](docs/DEPENDENCIES.md)
 
@@ -28,11 +28,11 @@
 
 ## Импорт из других источников
 
-Запустите `ai-black-box import-usage --source claude-code --input logs/session.jsonl --out usage.html`. Доступны [24 профиля выгрузок](docs/versions/v0.8.0.md), включая Gemini CLI, OpenCode, CSV Cursor и ответы API. Отдельная сводка расхода не определяет проекты или делегирование.
+Запустите `ai-black-box import-usage --source claude-code --input logs/session.jsonl --out usage.html`. Доступны [24 профиля выгрузок](docs/versions/v0.8.0.md), включая Gemini CLI, OpenCode, CSV Cursor и ответы API. Отдельная сводка расхода не определяет проекты или делегирование. [Совместимость IDE, прокси и OTLP](docs/versions/v0.8.4.md).
 
 ## Быстрый старт на Windows x64
 
-**Windows EXE без цифровой подписи.** Сверьте SHA-256 архива по доверенному списку, затем распакуйте его целиком. [Описание версии](docs/versions/v0.8.3.md).
+**Windows EXE без цифровой подписи.** Сверьте SHA-256 архива по доверенному списку, затем распакуйте его целиком. [Описание версии](docs/versions/v0.8.4.md).
 
 Отчёты и справка CLI открываются на русском. Для английской справки используйте `scan --lang en --help`. Локальный предпросмотр поддерживает `--lang en`, точный блок правки сохраняет исходный язык. Добавьте `--lang en` к `demo` или `scan` для английского. Переключатель языка открывает те же данные без сети и применяет набор фильтров, сохранённый для выбранного языка. [Сборка сайта](docs/PAGES.md).
 

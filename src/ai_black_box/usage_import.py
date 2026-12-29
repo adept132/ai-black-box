@@ -6,8 +6,21 @@ from html import escape
 from pathlib import Path
 
 from .adapters import SOURCES, summarize
+from .export_shapes import HINTS
 
 REASONS = {
+    "unsupported_shape": [
+        "Unsupported export format",
+        "Неподдерживаемый формат выгрузки",
+    ],
+    "unfinished": [
+        "Incomplete or failed request",
+        "Незавершённый или неудачный запрос",
+    ],
+    "overlapping_span": [
+        "Excluded a parent span or an ambiguous trace link",
+        "Исключена родительская операция или неоднозначная связь в трассировке",
+    ],
     "session_mismatch": [
         "Session identifiers disagree",
         "Идентификаторы сессии расходятся",
@@ -176,6 +189,8 @@ def render(data, lang):
     )
     if warnings:
         warnings = f"<h2>{tr('Why coverage is partial', 'Причины неполного покрытия')}</h2><ul>{warnings}</ul>"
+    if data.get("format_hint"):
+        warnings += f"<p>{escape(tr(*HINTS[data['source']]))}</p>"
     status = (
         tr("Partial coverage", "Неполное покрытие")
         if data["status"] == "partial"
@@ -224,5 +239,7 @@ def run(args):
             file=sys.stderr,
         )
         return 5
+    if data.get("format_hint"):
+        print(HINTS[args.source][0 if en else 1], file=sys.stderr)
     print(json.dumps(data))
     return {"empty": 4, "partial": 3, "ok": 0}[data["status"]]
