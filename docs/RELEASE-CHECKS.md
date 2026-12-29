@@ -2,6 +2,8 @@
 
 ## 0.8.3 · Метрики API
 
+Опубликована [0.8.3](https://github.com/adept132/ai-black-box/releases/tag/v0.8.3). [CI](https://github.com/adept132/ai-black-box/actions/runs/52431972247), [сборка](https://github.com/adept132/ai-black-box/actions/runs/52431971769), [проверка тега](https://github.com/adept132/ai-black-box/actions/runs/52432435860), [Pages](https://github.com/adept132/ai-black-box/actions/runs/52432722831). Сверены SHA-256 всех шести скачанных файлов. Публичный Windows ZIP — `5cef2cff3d0b6b6e01fa322c3c477cfb7b720ebab32fff40ccb606ce28534dd8`. На публичном EXE прошли 24 профиля, 48 проб и шесть проверок CLI. Сайт RU и EN показывает 0.8.3.
+
 [Контракт и профили](versions/v0.8.3.md). В исходниках выполнить `uv run --locked pytest tests/unit/test_usage_accounting.py` и повторить аудит 0.8.1 с новым EXE. Проверить в RU и EN три варианта учёта кеша, показатели Gemini и Cohere, различие нуля и отсутствия, точность выше 2^53 − 1. Выгрузки синтетические. EXE без подписи. Живые T14/T21, NVDA и физическое касание не повторялись.
 
 ## 0.8.2 · История агентов
