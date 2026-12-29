@@ -159,8 +159,11 @@ def lifecycle(work, previous):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        lifecycle(Path(tmp) / "fresh install", None)
-        lifecycle(Path(tmp) / "upgrade", Path(sys.argv[1]).resolve())
+        # macOS exposes temporary folders through /var, a symlink. Only
+        # canonicalize our own workspace, never user-supplied scan inputs.
+        root = Path(tmp).resolve(strict=True)
+        lifecycle(root / "fresh install", None)
+        lifecycle(root / "upgrade", Path(sys.argv[1]).resolve())
     result = " | ".join(
         [
             platform.platform(),
