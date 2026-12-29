@@ -2,7 +2,9 @@
 
 ## 0.8.2 · История агентов
 
-[Правила учёта](versions/v0.8.2.md). В исходниках запустить `uv run --locked pytest tests/unit/test_agent_history.py tests/unit/test_import_integrity.py tests/unit/test_import_usage.py`. Размеченные истории проверяют выход 11 после редакций Gemini CLI, чтение 108 и выход 22 в отдельных сценариях Pi, одинаковые числа у разных событий, конфликты и изоляцию сессий. Повторить аудит 0.8.1 с новым EXE. Истории синтетические. Сборка локальная. Живые T14/T21, NVDA и физическое касание не повторялись.
+Опубликована [0.8.2](https://github.com/adept132/ai-black-box/releases/tag/v0.8.2). [CI](https://github.com/adept132/ai-black-box/actions/runs/52430296111), [сборка](https://github.com/adept132/ai-black-box/actions/runs/52430297595), [проверка тега](https://github.com/adept132/ai-black-box/actions/runs/52430754722), [Pages](https://github.com/adept132/ai-black-box/actions/runs/52431145117). Сверены SHA-256 всех шести скачанных файлов. Публичный Windows ZIP — `2e3ab194cf4c3ce33231963e075785c1f296dae54f2833844be34163bbfac014`. На публичном EXE прошли 24 профиля, 48 проб и шесть проверок CLI. Сайт RU и EN показывает 0.8.2.
+
+[Правила учёта](versions/v0.8.2.md). В исходниках запустить `uv run --locked pytest tests/unit/test_agent_history.py tests/unit/test_import_integrity.py tests/unit/test_import_usage.py`. Размеченные истории проверяют выход 11 после редакций Gemini CLI, чтение 108 и выход 22 в отдельных сценариях Pi, одинаковые числа у разных событий, конфликты и изоляцию сессий. Повторить аудит 0.8.1 с новым EXE. Истории синтетические. EXE без подписи. Живые T14/T21, NVDA и физическое касание не повторялись.
 
 ## 0.8.1 · Повторный аудит импорта
 
