@@ -1,0 +1,173 @@
+"""Offline summary for explicitly selected, non-Codex exports."""
+
+import json
+import sys
+from html import escape
+from pathlib import Path
+
+from .adapters import SOURCES, summarize
+
+REASONS = {
+    "duplicate_key": ["Duplicate field", "Повтор поля"],
+    "invalid_json": ["Malformed JSON", "Некорректный JSON"],
+    "details_type": ["Invalid token details", "Неверный формат детализации токенов"],
+    "cache_range": ["Cache exceeds input", "Кеш превышает вход"],
+    "cache_mismatch": ["Cache counters disagree", "Счётчики кеша расходятся"],
+    "total_mismatch": [
+        "Total disagrees with components",
+        "Итог расходится с составляющими",
+    ],
+    "csv_width": ["Wrong CSV column count", "Неверное число столбцов CSV"],
+    "csv_header": ["Invalid CSV header", "Ошибка заголовка CSV"],
+    "otel_type": ["Expected an OTLP integer", "Ожидалось целое число OTLP"],
+    "invalid_record": ["Missing or invalid data", "Пропущенные или неверные данные"],
+    "snapshot_count": [
+        "Expected one cumulative snapshot",
+        "Нужен один накопительный снимок",
+    ],
+    "size_limit": ["Size limit exceeded", "Превышен лимит размера"],
+    "file_error": [
+        "Unreadable or incompatible file",
+        "Нечитаемый или несовместимый файл",
+    ],
+    "duplicate_file": ["Repeated file", "Повтор файла"],
+    "invalid_id": [
+        "Missing or invalid message ID",
+        "Отсутствует или неверен ID сообщения",
+    ],
+    "conflict": ["Conflicting usage for one ID", "Разный расход для одного ID"],
+    "overflow": ["Total exceeds supported range", "Итог превышает допустимый диапазон"],
+    "history_edit": [
+        "Unsupported history change",
+        "Неподдерживаемое изменение истории",
+    ],
+    "incomplete_stream": ["Stream without final usage", "Поток без итогового расхода"],
+}
+
+
+def register(commands, language):
+    def tr(en, ru):
+        return en if language == "en" else ru
+
+    cmd = commands.add_parser(
+        "import-usage",
+        help=tr(
+            "Read external token usage exports offline",
+            "Локальный импорт расхода токенов из других источников",
+        ),
+    )
+    cmd.add_argument(
+        "--source",
+        choices=tuple(SOURCES),
+        required=True,
+        help=tr("Export format", "Формат выгрузки"),
+    )
+    cmd.add_argument(
+        "--input",
+        action="append",
+        required=True,
+        type=Path,
+        help=tr(
+            "Local file. Repeat for disjoint exports of one format",
+            "Локальный файл. Повторите для непересекающихся выгрузок одного формата",
+        ),
+    )
+    cmd.add_argument(
+        "--out",
+        help=tr(
+            "Optional new HTML file outside input folders. Numeric JSON goes to stdout",
+            "Новый HTML вне папок источников. Числовой JSON выводится в терминал",
+        ),
+    )
+
+
+def render(data, lang):
+    def tr(en, ru):
+        return en if lang == "en" else ru
+
+    title = tr("Token usage", "Расход токенов")
+    labels = [
+        tr("Reported input", "Вход по источнику"),
+        tr("Output", "Выход"),
+        tr("Cache read", "Чтение кеша"),
+        tr("Cache write", "Запись в кеш"),
+        tr("Total input", "Полный вход"),
+        tr("Uncached input", "Вход вне кеша"),
+    ]
+    coverage = [
+        tr("Accepted", "Принято"),
+        tr("Invalid", "Ошибок"),
+        tr("Ignored", "Пропущено"),
+        tr("Duplicates", "Повторы"),
+        tr("Conflicts", "Конфликты"),
+        tr("Unreadable or incompatible files", "Нечитаемые или несовместимые файлы"),
+    ]
+
+    def fmt(v):
+        return f"{v:,}".replace(",", " " if lang == "ru" else ",")
+
+    count = data["coverage"]["valid"]
+    rows = ""
+    for label, (key, value) in zip(labels, data["totals"].items(), strict=True):
+        value = tr("Unavailable", "Нет данных") if value is None else fmt(value)
+        rows += f"<tr><th scope='row'>{label}</th><td>{value}</td><td>{fmt(data['available'][key])} / {fmt(count)}</td></tr>"
+    stats = "".join(
+        f"<div>{k}<br><strong>{fmt(v)}</strong></div>"
+        for k, v in zip(coverage, data["coverage"].values(), strict=True)
+    )
+    warnings = "".join(
+        f"<li>{tr(*REASONS[code])} ({fmt(n)})</li>"
+        for code, n in data["reasons"].items()
+    )
+    if warnings:
+        warnings = f"<h2>{tr('Why coverage is partial', 'Причины неполного покрытия')}</h2><ul>{warnings}</ul>"
+    status = (
+        tr("Partial coverage", "Неполное покрытие")
+        if data["status"] == "partial"
+        else tr("Local export", "Локальная выгрузка")
+    )
+    return f"""<!doctype html><html lang="{lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
+<title>{title} · AI Black Box</title>
+<style>
+body{{margin:auto;max-width:800px;padding:4vw;font:16px/1.5 system-ui;background:#f3f7f7;color:#132d3b}}
+header{{padding:18px;background:#132d3b;color:white;border-radius:12px}}header b{{color:#55e6c5}}
+table{{background:white;border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}}
+td,th{{text-align:right;border-bottom:1px solid #cad7db;padding:12px}}th:first-child{{text-align:left}}
+section{{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}}div{{background:white;padding:12px;border-radius:8px}}
+strong{{font-size:1.4em}}@media(max-width:540px){{td,th{{padding:7px 4px;overflow-wrap:anywhere}}table{{font-size:14px;table-layout:fixed}}}}
+</style><header><b>AI Black Box</b> · {status}</header><main>
+<h1>{title}</h1><p>{escape(SOURCES[data["source"]])}</p>{warnings}
+<table><thead><tr><th>{tr("Metric", "Метрика")}</th><th>{tr("Tokens", "Токены")}</th><th>{tr("Records", "Записи")}</th></tr></thead><tbody>{rows}</tbody></table>
+<p>{tr("Only complete columns have totals. Native input and cache accounting differ across sources. Do not add the rows.", "Итог показан только при полном покрытии столбца. Источники по-разному учитывают вход и кеш. Строки нельзя складывать.")}</p>
+<h2>{tr("Coverage", "Покрытие")}</h2><section>{stats}</section>
+<p>{tr("All submitted records, without date filters. Project grouping, delegation, context growth and savings are unavailable for this import.", "Все переданные записи без фильтра по датам. Для этого импорта недоступны группировка по проектам, делегирование, рост контекста и оценка экономии.")}</p></main></html>"""
+
+
+def run(args):
+    from argparse import Namespace
+
+    from .cli import validate_output
+    from .scanner import roots
+
+    en = args.lang == "en"
+    try:
+        data = summarize(args.source, args.input)
+        if args.out and data["status"] != "empty":
+            if Path(args.out).suffix.lower() not in (".html", ".htm"):
+                raise ValueError
+            dest = validate_output(
+                args.out, args.input + roots(Namespace(home=None, input=None)), False
+            )
+            with dest.open("x", encoding="utf8") as out:
+                out.write(render(data, args.lang))
+    except (ValueError, OSError, RuntimeError):
+        print(
+            "Choose a new HTML destination outside input folders."
+            if en
+            else "Выберите новый файл HTML вне папок источников.",
+            file=sys.stderr,
+        )
+        return 5
+    print(json.dumps(data))
+    return {"empty": 4, "partial": 3, "ok": 0}[data["status"]]

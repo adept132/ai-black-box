@@ -199,6 +199,9 @@ def build_parser(language="ru") -> Parser:
     from .actions import register
 
     register(commands)
+    from . import usage_import
+
+    usage_import.register(commands, language)
     return parser
 
 
@@ -284,6 +287,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     if args.command in ("demo", "scan"):
         return run_report(args)
+    if args.command == "import-usage":
+        from .usage_import import run
+
+        return run(args)
     if args.command == "replay-growth":
         from .replay import run
 

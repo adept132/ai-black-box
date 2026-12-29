@@ -1,5 +1,17 @@
 # История изменений
 
+## 0.8.1 · Проверка итогов импорта
+
+Validate usage totals, handle revisions and report reasons for exclusions in JSON and localized HTML.
+
+[Импорт расхода](docs/versions/v0.8.1.md) учитывает дополнительные события Pi, редакции Gemini CLI и повторы ответов OpenAI. Проверяются суммы, кеш, снимки и структура выгрузки.
+
+## 0.8.0 · Импорт расхода
+
+Use `import-usage` with one of 24 explicit export profiles for a separate numeric summary and optional HTML. Codex scan remains independent.
+
+Добавлена [локальная сводка по внешним выгрузкам](docs/versions/v0.8.0.md). Видны покрытие и недоступные показатели. [Проверки делегирования](docs/versions/v0.7.6.md) проведены без отдельного выпуска 0.7.6.
+
 ## 0.7.5 · Результаты проверки
 
 Assign one of five verdicts to an overlap fragment and filter the queue by review status. Verdicts stay in the open report.
