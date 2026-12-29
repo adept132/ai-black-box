@@ -1,6 +1,6 @@
 # <img src="assets/brand/logo.svg" width="40" height="40" alt=""> AI Black Box
 
-**English** · [Русский](README.ru.md) · 0.7.4
+**English** · [Русский](README.ru.md) · 0.7.5
 
 [![Apache 2.0](assets/brand/license.svg)](LICENSE) ![Python 3.12–3.13](assets/brand/python.svg) ![Windows x64](assets/brand/platform.svg)
 
@@ -16,7 +16,7 @@ In the demo, choose **Inspect**. Call 15 in stream L003 has 138,000 uncached inp
 
 ## Run the demo
 
-**The Windows EXE is unsigned.** Check the ZIP against its trusted SHA-256 list. [Release notes](docs/versions/v0.7.4.md). Use `--lang en` with `demo` or `scan` for English. Russian is the default. Switching languages in the report reopens the same data offline and applies any filters saved for that language. The proposed AGENTS.md text remains in Russian. [Website build guide](docs/PAGES.md). The demo uses synthetic data and works without a Codex account.
+**The Windows EXE is unsigned.** Check the ZIP against its trusted SHA-256 list. [Release notes](docs/versions/v0.7.5.md). Use `--lang en` with `demo` or `scan` for English. Russian is the default. Switching languages in the report reopens the same data offline and applies any filters saved for that language. The proposed AGENTS.md text remains in Russian. [Website build guide](docs/PAGES.md). The demo uses synthetic data and works without a Codex account.
 
 **Windows x64.** [First run and SHA-256 verification](START-HERE.en.md). Verify the ZIP against the external SHA-256 file from a trusted source. Extract the entire archive, keep `_internal` beside the executable and open `demo-en.html` in Edge. Before starting the EXE, run `./CHECK-RUNTIME.ps1` in 64-bit PowerShell. Requires [Microsoft Visual C++ Redistributable v14 x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170) version 14.44.35211.0 or later. If missing or outdated, install or repair the x64 package from Microsoft, then repeat the check. The script makes no changes. If scripts are blocked, keep Windows protections enabled and check Installed apps or contact your administrator. The HTML demo needs no runtime.
 
@@ -68,9 +68,11 @@ Choose [Current selection](docs/versions/v0.6.4.md) in Context growth to compare
 
 [Validation results](docs/versions/v0.6.5.md) cover paired attribution tests, a no-label baseline and offline benchmarks through 500,000 calls.
 
-[Delegation](docs/versions/v0.7.4.md) shows stream links, own and descendant usage, and all continuous overlap intervals per pair. Use Compare branches to check combined time, peak streams and unique ending calls across the snapshot, a conversation or a task.
+[Delegation](docs/versions/v0.7.5.md) shows stream links, own and descendant usage, and all continuous overlap intervals per pair. Use Compare branches to check combined time, peak streams and unique ending calls across the snapshot, a conversation or a task.
 
 Open **Delegation → Overlap review queue** to filter by project and date, pick a task and relationship and review both streams. Sort by duration, uncached input or matches when comparison is enabled.
+
+Choose a verdict for each fragment and filter by review status. Verdicts stay in the open tab and clear on reload or language change. They never authorize edits.
 
 Run `demo --similarity --lang en --out demo.html` or add `--similarity` to a scan. Compare tool requests and outputs separately for each pair and fragment. Waits are excluded. Matches need human review.
 

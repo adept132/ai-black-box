@@ -101,5 +101,6 @@ docs/versions/v0.7.1.md
 docs/versions/v0.7.2.md
 docs/versions/v0.7.3.md
 docs/versions/v0.7.4.md
+docs/versions/v0.7.5.md
 skills/ai-black-box/SKILL.md
 skills/ai-black-box/agents/openai.yaml

@@ -2535,6 +2535,29 @@ function setupQueue(panel,data,relations) {
     signal.onchange=select;
   }
   else element(queue,"p",tr("Для сравнения обращений и вывода создайте отчёт с --similarity."));
+  // A verdict belongs to a single fragment in this open report. Keep it
+  // separate from report data, saved filters and project actions.
+  const verdicts=new Map();
+  const labels=[
+    ["",tr("Не проверено")],
+    ["setup",tr("Общая подготовка")],
+    ["independent",tr("Независимая проверка")],
+    ["waiting",tr("Ожидание")],
+    ["repeat",tr("Подтверждённая повторная работа")],
+    ["unknown",tr("Недостаточно данных")],
+  ];
+  const review=picker("queueReview",tr("Фильтр по оценке"));
+  review.add(new Option(tr("Все оценки"),"*"));
+  for (const [id,label] of labels) review.add(new Option(label,id));
+  review.onchange=select;
+  const guide=element(queue,"details","");
+  element(guide,"summary",tr("Как различать результаты проверки"));
+  element(guide,"p",tr("Общая подготовка даёт исходные данные для разных задач. Независимая проверка повторяет шаг для контроля. Если ветвь ждала ответа, выберите ожидание."));
+  element(guide,"p",tr("Подтверждайте повторную работу только после сверки целей и результатов обеих ветвей. Если известны лишь совпадения, выберите «Недостаточно данных»."));
+  const summary=element(queue,"p","");
+  summary.id="reviewSummary";
+  summary.setAttribute("role","status");
+  element(queue,"p",tr("Оценки исчезнут при перезагрузке или смене языка. Они не разрешают правки проекта."));
   const limits=element(queue,"small","");
   const nav=element(queue,"div","","line");
   const prev=element(nav,"button",tr("Назад"));
@@ -2553,7 +2576,7 @@ function setupQueue(panel,data,relations) {
   };
   const cards=element(queue,"div","");
   const size=6;
-  let dirty=true, offset=0, candidates=[], rows=[];
+  let dirty=true, offset=0, candidates=[], rows=[], filtered=[];
   const time=ms=>df.format(ms)+"."+String(ms%1000).padStart(3,"0");
   function collect() {
     if (!queue.open || !dirty) return;
@@ -2576,7 +2599,8 @@ function setupQueue(panel,data,relations) {
           const sim=f.similarity;
           const matches=sim && (sim.requests!==null || sim.outputs!==null)
             ? Number(sim.requests===true)+Number(sim.outputs===true) : -1;
-          candidates.push({key,relation:e.relation,left,right,from:f.from,to:f.to,
+          const id=[left.log_alias,left.call_index,right.log_alias,right.call_index].join("/");
+          candidates.push({id,key,relation:e.relation,left,right,from:f.from,to:f.to,
             duration:f.to-f.from,u:left.uncached+right.uncached,matches,sim});
         }
       }
@@ -2593,11 +2617,25 @@ function setupQueue(panel,data,relations) {
     select();
   }
   function select() {
-    rows=candidates.filter(x=>(!task.value || task.value===x.key) &&
+    filtered=candidates.filter(x=>(!task.value || task.value===x.key) &&
       (!relation.value || relation.value===x.relation) &&
       (!signal?.value || (signal.value==="match" ? x.matches>0 : x.matches<0)));
-    rows.sort((a,b)=>b[sort.value]-a[sort.value] || a.from-b.from);
-    display(0);
+    filtered.sort((a,b)=>b[sort.value]-a[sort.value] || a.from-b.from);
+    updateReview(0);
+  }
+  function updateReview(start) {
+    const totals=new Map(labels.map(([id])=>[id,0]));
+    rows=[];
+    for (const x of filtered) {
+      const id=verdicts.get(x.id) || "";
+      totals.set(id,totals.get(id)+1);
+      if (review.value==="*" || review.value===id) rows.push(x);
+    }
+    for (const [i,[id,label]] of labels.entries())
+      review.options[i+1].text=label+" · "+n(totals.get(id));
+    summary.textContent=tr("Проверено до фильтра по оценке")+" · "+
+      n(filtered.length-totals.get(""))+" / "+n(filtered.length);
+    if (start!==null) display(Math.min(start,Math.max(0,Math.floor((rows.length-1)/size)*size)));
   }
   function display(start) {
     offset=start;
@@ -2628,6 +2666,16 @@ function setupQueue(panel,data,relations) {
           button.onclick=()=>openRow(call);
         }
       }
+      const verdict=element(element(card,"label",tr("Ваша оценка фрагмента")),"select","","queueVerdict");
+      for (const [id,label] of labels) verdict.add(new Option(label,id));
+      verdict.value=verdicts.get(row.id) || "";
+      verdict.onchange=()=>{
+        if (verdict.value) verdicts.set(row.id,verdict.value);
+        else verdicts.delete(row.id);
+        const removed=review.value!=="*" && review.value!==verdict.value;
+        updateReview(removed ? offset : null);
+        if (removed) (cards.querySelector(".queueVerdict") || review).focus();
+      };
       element(card,"small",tr("Время может включать ожидание. U двух завершающих вызовов может повторяться. Проверьте цель обеих ветвей."));
     }
   }

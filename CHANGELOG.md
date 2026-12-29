@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.7.5 · Результаты проверки
+
+Assign one of five verdicts to an overlap fragment and filter the queue by review status. Verdicts stay in the open report.
+
+Добавлены ручные оценки и счётчики по результатам проверки. [Сравнение двух вариантов отбора на синтетических задачах](docs/versions/v0.7.5.md).
+
 ## 0.7.4 · Очередь проверки пересечений
 
 Review filtered overlaps by duration, U or local matches. Inspect either stream and return to the same card.

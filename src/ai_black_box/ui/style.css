@@ -883,3 +883,4 @@ header a:focus-visible {outline-color: var(--peak)}
 .queueCard .experimentFields {grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr))}
 #queuePage {width:7rem;max-width:100%}
 #reviewQueue .line {justify-content:flex-start;gap:12px;margin:12px 0}
+.queueVerdict {display:block;width:100%;max-width:26rem;min-height:44px;margin:5px 0 10px}
