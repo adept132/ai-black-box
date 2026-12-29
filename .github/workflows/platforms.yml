@@ -1,0 +1,37 @@
+name: Platform lifecycle
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/platforms.yml'
+      - 'tools/check_platform.py'
+      - 'src/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        python: ['3.12', '3.13']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f194a3b3083b59f347782f48c26c70a1882fbed2 # v0.8.7
+          path: build/previous
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.14.0'
+      - run: python tools/check_platform.py build/previous
