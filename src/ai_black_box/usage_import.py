@@ -102,6 +102,39 @@ def render(data, lang):
         tr("Total input", "Полный вход"),
         tr("Uncached input", "Вход вне кеша"),
     ]
+    accounting = data.get("accounting")
+    explanation = ""
+    if accounting:
+        mode = accounting["cache_mode"]
+        if accounting["output_kind"] == "candidates":
+            labels[1] = tr("Output candidates", "Выход кандидатов")
+        if mode == "inclusive":
+            explanation = tr(
+                "Reported input includes the cache. Uncached input (U) = reported input − cache read. Cache writes are already included.",
+                "Вход включает кеш. Вход вне кеша (U) = вход по источнику − чтение кеша. Запись кеша уже учтена.",
+            )
+        elif mode == "separate":
+            explanation = tr(
+                "The source reports cache separately. Uncached input (U) = reported input + cache write. Total input = U + cache read.",
+                "Источник учитывает кеш отдельно. Вход вне кеша (U) = вход по источнику + запись кеша. Полный вход = U + чтение кеша.",
+            )
+        else:
+            explanation = tr(
+                "Uncached input (U) is unavailable. How this profile counts cached input is unknown.",
+                "Вход вне кеша (U) недоступен. Неизвестно, как этот профиль учитывает кеш во входе.",
+            )
+        reason = accounting["uncached_reason"]
+        if reason == "missing_cache_read":
+            explanation += tr(
+                " U is unavailable because some records omit cache reads.",
+                " U недоступен, поскольку не во всех записях указано чтение кеша.",
+            )
+        if reason == "missing_cache_write":
+            explanation += tr(
+                " U is unavailable because some records omit cache writes.",
+                " U недоступен, поскольку не во всех записях указана запись кеша.",
+            )
+        explanation = f"<p>{explanation}</p>"
     coverage = [
         tr("Accepted", "Принято"),
         tr("Invalid", "Ошибок"),
@@ -119,6 +152,20 @@ def render(data, lang):
     for label, (key, value) in zip(labels, data["totals"].items(), strict=True):
         value = tr("Unavailable", "Нет данных") if value is None else fmt(value)
         rows += f"<tr><th scope='row'>{label}</th><td>{value}</td><td>{fmt(data['available'][key])} / {fmt(count)}</td></tr>"
+    if accounting:
+        detail_labels = {
+            "thoughts": tr("Thoughts", "Мысли"),
+            "tool_prompt": tr("Tool prompts", "Вход инструментов"),
+            "reported_total": tr("Provider total", "Итог провайдера"),
+            "reasoning": tr("Reasoning within output", "Рассуждения в составе выхода"),
+            "billed_input": tr("Billed input", "Тарифицируемый вход"),
+            "billed_output": tr("Billed output", "Тарифицируемый выход"),
+            "cache_miss": tr("Reported cache misses", "Промахи кеша по источнику"),
+        }
+        for key, detail in accounting["details"].items():
+            value = detail["total"]
+            value = tr("Unavailable", "Нет данных") if value is None else fmt(value)
+            rows += f"<tr><th scope='row'>{detail_labels[key]}</th><td>{value}</td><td>{fmt(detail['available'])} / {fmt(count)}</td></tr>"
     stats = "".join(
         f"<div>{k}<br><strong>{fmt(v)}</strong></div>"
         for k, v in zip(coverage, data["coverage"].values(), strict=True)
@@ -145,7 +192,7 @@ td,th{{text-align:right;border-bottom:1px solid #cad7db;padding:12px}}th:first-c
 section{{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}}div{{background:white;padding:12px;border-radius:8px}}
 strong{{font-size:1.4em}}@media(max-width:540px){{td,th{{padding:7px 4px;overflow-wrap:anywhere}}table{{font-size:14px;table-layout:fixed}}}}
 </style><header><b>AI Black Box</b> · {status}</header><main>
-<h1>{title}</h1><p>{escape(SOURCES[data["source"]])}</p>{warnings}
+<h1>{title}</h1><p>{escape(SOURCES[data["source"]])}</p>{warnings}{explanation}
 <table><thead><tr><th>{tr("Metric", "Метрика")}</th><th>{tr("Tokens", "Токены")}</th><th>{tr("Records", "Записи")}</th></tr></thead><tbody>{rows}</tbody></table>
 <p>{tr("Only complete columns have totals. Native input and cache accounting differ across sources. Do not add the rows.", "Итог показан только при полном покрытии столбца. Источники по-разному учитывают вход и кеш. Строки нельзя складывать.")}</p>
 <h2>{tr("Coverage", "Покрытие")}</h2><section>{stats}</section>

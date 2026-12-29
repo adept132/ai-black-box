@@ -15,6 +15,7 @@ from .agent_history import (
     identifier,
 )
 from .scanner import LIMIT, linked
+from .usage_accounting import cache_mode, describe
 
 SOURCES = {
     "claude-code": "Claude Code",
@@ -103,7 +104,19 @@ class Usage:
     uncached: int | None = None
 
 
-def usage(inp, out, read=None, write=None, *, mode="native"):
+@dataclass(frozen=True)
+class DetailedUsage(Usage):
+    thoughts: int | None = None
+    tool_prompt: int | None = None
+    reported_total: int | None = None
+    billed_input: int | None = None
+    billed_output: int | None = None
+    reasoning: int | None = None
+    cache_miss: int | None = None
+
+
+def usage(source, inp, out, read=None, write=None, **details):
+    mode = cache_mode(source)
     i, o = num(inp), num(out)
     r = num(read) if read is not None else None
     w = num(write) if write is not None else None
@@ -118,6 +131,25 @@ def usage(inp, out, read=None, write=None, *, mode="native"):
         u = num(i + w)
         if r is not None:
             total = num(u + r)
+    if details:
+        checked = {k: num(v) for k, v in details.items() if v is not None}
+        if checked.get("reasoning", 0) > o:
+            raise Invalid("total_mismatch")
+        if (
+            source == "bedrock"
+            and "reported_total" in checked
+            and checked["reported_total"] < i + o
+        ):
+            raise Invalid("total_mismatch")
+        if source == "gemini" and "reported_total" in checked:
+            minimum = i + o + checked.get("thoughts", 0) + checked.get("tool_prompt", 0)
+            if checked["reported_total"] < minimum or (
+                "thoughts" in checked
+                and "tool_prompt" in checked
+                and checked["reported_total"] != minimum
+            ):
+                raise Invalid("total_mismatch")
+        return DetailedUsage(i, o, r, w, total, u, **checked)
     return Usage(i, o, r, w, total, u)
 
 
@@ -132,31 +164,30 @@ def parse(source, row):
             row = obj(row["message"])
         u = obj(row["usage"])
         return usage(
+            source,
             u["input_tokens"],
             u["output_tokens"],
             u.get("cache_read_input_tokens"),
             u.get("cache_creation_input_tokens"),
-            mode="separate",
         )
     if source == "gemini-cli":
         if kind != "gemini":
             return None
         u = obj(row["tokens"])
-        return usage(u["input"], u["output"], u.get("cached"), mode="inclusive")
+        return usage(source, u["input"], u["output"], u.get("cached"))
     if source == "opencode":
         info = obj(row.get("info", row))
         if info.get("role") != "assistant":
             return None
         u = obj(info["tokens"])
         c = obj(u.get("cache", {}))
-        return usage(
-            u["input"], u["output"], c.get("read"), c.get("write"), mode="separate"
-        )
+        return usage(source, u["input"], u["output"], c.get("read"), c.get("write"))
     if source == "copilot":
         if kind != "assistant.usage":
             return None
         u = obj(row["data"])
         return usage(
+            source,
             u["inputTokens"],
             u["outputTokens"],
             u.get("cacheReadTokens"),
@@ -169,7 +200,7 @@ def parse(source, row):
         ):
             u = obj(row["usage"])
             return usage(
-                u["input"], u["output"], u.get("cacheRead"), u.get("cacheWrite")
+                source, u["input"], u["output"], u.get("cacheRead"), u.get("cacheWrite")
             )
         if kind != "message":
             return None
@@ -177,28 +208,34 @@ def parse(source, row):
         if message.get("role") != "assistant":
             return None
         u = obj(message["usage"])
-        return usage(u["input"], u["output"], u.get("cacheRead"), u.get("cacheWrite"))
+        return usage(
+            source, u["input"], u["output"], u.get("cacheRead"), u.get("cacheWrite")
+        )
     if source == "langchain":
         u = obj(row["usage_metadata"])
         details = details_map(u, "input_token_details")
         return usage(
+            source,
             u["input_tokens"],
             u["output_tokens"],
             details.get("cache_read"),
             details.get("cache_creation"),
-            mode="inclusive",
         )
     if source == "litellm":
-        return usage(row["prompt_tokens"], row["completion_tokens"])
+        return usage(source, row["prompt_tokens"], row["completion_tokens"])
     if source == "qwen-status":
         u = obj(row["context_window"])
-        return usage(u["total_input_tokens"], u["total_output_tokens"])
+        return usage(source, u["total_input_tokens"], u["total_output_tokens"])
     if source in ("cline", "roo", "kilo"):
         if row.get("say") != "api_req_started":
             return None
         u = obj(decode(row["text"]))
         return usage(
-            u["tokensIn"], u["tokensOut"], u.get("cacheReads"), u.get("cacheWrites")
+            source,
+            u["tokensIn"],
+            u["tokensOut"],
+            u.get("cacheReads"),
+            u.get("cacheWrites"),
         )
     if source == "cursor":
         if None in row or None in row.values():
@@ -211,11 +248,11 @@ def parse(source, row):
             return num(int(value))
 
         u = usage(
+            source,
             cell("Input (w/o Cache Write)"),
             cell("Output Tokens"),
             cell("Cache Read"),
             cell("Input (w/ Cache Write)"),
-            mode="separate",
         )
         if u.input_total + u.output != cell("Total Tokens"):
             raise Invalid("total_mismatch")
@@ -223,15 +260,18 @@ def parse(source, row):
     if source == "gemini":
         u = obj(row["usageMetadata"])
         return usage(
+            source,
             u["promptTokenCount"],
             u["candidatesTokenCount"],
             u.get("cachedContentTokenCount"),
-            mode="inclusive",
+            thoughts=u.get("thoughtsTokenCount"),
+            tool_prompt=u.get("toolUsePromptTokenCount"),
+            reported_total=u.get("totalTokenCount"),
         )
     if source == "ollama":
         if row.get("done") is False:
             return None
-        return usage(row["prompt_eval_count"], row["eval_count"])
+        return usage(source, row["prompt_eval_count"], row["eval_count"])
     if source == "otel":
         attrs = row.get("attributes", row)
         if isinstance(attrs, list):
@@ -257,11 +297,11 @@ def parse(source, row):
         if not any(k.startswith("gen_ai.usage.") for k in u):
             return None
         return usage(
+            source,
             u["gen_ai.usage.input_tokens"],
             u["gen_ai.usage.output_tokens"],
             u.get("gen_ai.usage.cache_read.input_tokens"),
             u.get("gen_ai.usage.cache_creation.input_tokens"),
-            mode="inclusive",
         )
     if (
         source == "openai"
@@ -272,13 +312,16 @@ def parse(source, row):
     u = obj(row["usage"])
     if source == "bedrock":
         return usage(
+            source,
             u["inputTokens"],
             u["outputTokens"],
             u.get("cacheReadInputTokens"),
             u.get("cacheWriteInputTokens"),
+            reported_total=u.get("totalTokens"),
         )
     if source == "copilot-metrics":
         return usage(
+            source,
             u["inputTokens"],
             u["outputTokens"],
             u.get("cacheReadTokens"),
@@ -286,15 +329,25 @@ def parse(source, row):
         )
     if source == "cohere":
         t = obj(u["tokens"])
-        return usage(t["input_tokens"], t["output_tokens"])
+        billed = details_map(u, "billed_units")
+        return usage(
+            source,
+            t["input_tokens"],
+            t["output_tokens"],
+            billed_input=billed.get("input_tokens"),
+            billed_output=billed.get("output_tokens"),
+        )
     if source == "openai" and "input_tokens" in u:
         if "prompt_tokens" in u or "completion_tokens" in u:
             raise Invalid("invalid_record")
+        details = details_map(u, "input_tokens_details")
         result = usage(
+            source,
             u["input_tokens"],
             u["output_tokens"],
-            details_map(u, "input_tokens_details").get("cached_tokens"),
-            mode="inclusive",
+            details.get("cached_tokens"),
+            details.get("cache_write_tokens"),
+            reasoning=details_map(u, "output_tokens_details").get("reasoning_tokens"),
         )
         if (
             "total_tokens" in u
@@ -312,11 +365,15 @@ def parse(source, row):
             raise Invalid("cache_mismatch")
         r = hit
     result = usage(
+        source,
         u["prompt_tokens"],
         u["completion_tokens"],
         r,
-        details.get("cache_write_tokens") if source == "openrouter" else None,
-        mode="inclusive",
+        details.get("cache_write_tokens")
+        if source in ("openrouter", "openai")
+        else None,
+        reasoning=details_map(u, "completion_tokens_details").get("reasoning_tokens"),
+        cache_miss=u.get("prompt_cache_miss_tokens") if source == "deepseek" else None,
     )
     if (
         source == "deepseek"
@@ -506,6 +563,7 @@ def summarize(source, paths):
     fields = Usage.__annotations__
     return dict(
         schema="external-usage-v1",
+        accounting=describe(source, count, totals, coverage),
         source=source,
         status=status,
         coverage=dict(counters),

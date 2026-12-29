@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.8.3 · Учёт токенов API
+
+Show how uncached input is calculated, why it may be unavailable, and which counts overlap. Preserve large totals as decimal strings alongside JSON v1 numbers.
+
+[Правила расчёта](docs/versions/v0.8.3.md) для девяти API-профилей. Отдельно показаны мысли, кандидаты, рассуждения и тарифицируемые токены.
+
 ## 0.8.2 · История агентов
 
 Replay Gemini CLI revisions and rewinds. Scope repeated IDs to sessions and distinguish Pi usage from snapshots.

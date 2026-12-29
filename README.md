@@ -1,6 +1,6 @@
 # <img src="assets/brand/logo.svg" width="40" height="40" alt=""> AI Black Box
 
-**English** · [Русский](README.ru.md) · 0.8.2
+**English** · [Русский](README.ru.md) · 0.8.3
 
 [![Apache 2.0](assets/brand/license.svg)](LICENSE) ![Python 3.12–3.13](assets/brand/python.svg) ![Windows x64](assets/brand/platform.svg)
 
@@ -20,7 +20,7 @@ Run `ai-black-box import-usage --source claude-code --input logs/session.jsonl -
 
 ## Run the demo
 
-**The Windows EXE is unsigned.** Check the ZIP against its trusted SHA-256 list. [Release notes](docs/versions/v0.8.2.md). Use `--lang en` with `demo` or `scan` for English. Russian is the default. Switching languages in the report reopens the same data offline and applies any filters saved for that language. The proposed AGENTS.md text remains in Russian. [Website build guide](docs/PAGES.md). The demo uses synthetic data and works without a Codex account.
+**The Windows EXE is unsigned.** Check the ZIP against its trusted SHA-256 list. [Release notes](docs/versions/v0.8.3.md). Use `--lang en` with `demo` or `scan` for English. Russian is the default. Switching languages in the report reopens the same data offline and applies any filters saved for that language. The proposed AGENTS.md text remains in Russian. [Website build guide](docs/PAGES.md). The demo uses synthetic data and works without a Codex account.
 
 **Windows x64.** [First run and SHA-256 verification](START-HERE.en.md). Verify the ZIP against the external SHA-256 file from a trusted source. Extract the entire archive, keep `_internal` beside the executable and open `demo-en.html` in Edge. Before starting the EXE, run `./CHECK-RUNTIME.ps1` in 64-bit PowerShell. Requires [Microsoft Visual C++ Redistributable v14 x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170) version 14.44.35211.0 or later. If missing or outdated, install or repair the x64 package from Microsoft, then repeat the check. The script makes no changes. If scripts are blocked, keep Windows protections enabled and check Installed apps or contact your administrator. The HTML demo needs no runtime.
 
