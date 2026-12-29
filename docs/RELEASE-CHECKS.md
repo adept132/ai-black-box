@@ -1,5 +1,9 @@
 # Приёмка Windows x64
 
+## 0.8.5 · Охват и диагностика
+
+[Контракт](versions/v0.8.5.md). Выполнить `uv run --locked pytest tests/unit/test_usage_coverage.py` и повторить аудит с EXE. Проверить коды 0/2/3/4/5, разделение stdout и stderr, вклад файлов после исключений, пустой результат и причины ошибок. Проверить переходы Tab и Enter при ширине 360 px в RU и EN. Данные синтетические. EXE без подписи. Живые T14/T21, NVDA и физическое касание не повторялись.
+
 ## 0.8.4 · Форматы импорта
 
 Опубликована [0.8.4](https://github.com/adept132/ai-black-box/releases/tag/v0.8.4). [CI](https://github.com/adept132/ai-black-box/actions/runs/52434023940), [сборка](https://github.com/adept132/ai-black-box/actions/runs/52434022754), [проверка тега](https://github.com/adept132/ai-black-box/actions/runs/52434436053), [Pages](https://github.com/adept132/ai-black-box/actions/runs/52434724747). Сверены SHA-256 всех шести скачанных файлов. Публичный Windows ZIP — `cddc5613257d0097a7b447592c49462a5c7c02f1dbf7dc74f3c6419f5e7667d3`. На публичном EXE прошли 24 профиля, 48 проб и шесть проверок CLI. Сайт RU и EN показывает 0.8.4.

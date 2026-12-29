@@ -475,31 +475,66 @@ def records(source, document):
         yield document
 
 
-def read_file(source, path):
+@dataclass
+class FileState:
+    empty_window: bool = False
+    has_rows: bool = False
+
+    def document(self, source, document):
+        # An explicit empty collection has different semantics from a blank file.
+        if (document == [] and source not in ("qwen-status", "copilot-metrics")) or (
+            isinstance(document, dict)
+            and (
+                (
+                    source in ("gemini-cli", "opencode")
+                    and document.get("messages") == []
+                )
+                or (source == "copilot-metrics" and document.get("modelMetrics") == {})
+                or (
+                    source == "otel"
+                    and document.get("resourceSpans") == []
+                    and not document.keys() & {"attributes", "spanId"}
+                )
+            )
+        ):
+            self.empty_window = True
+            return
+        self.has_rows = True
+        yield from records(source, document)
+
+
+def read_file(source, path, state):
     if linked(path) or not path.is_file():
-        raise ValueError
+        raise Invalid("file_error")
     with path.open("rb") as f:
         if source not in (
             "cursor",
             "copilot-metrics",
             "qwen-status",
         ) and path.suffix.lower() in (".jsonl", ".ndjson"):
+            content = False
             while line := f.readline(LIMIT + 1):
                 if len(line) > LIMIT:
+                    content = True
                     while line and not line.endswith(b"\n"):
                         line = f.readline(LIMIT + 1)
                     yield Invalid("size_limit")
-                elif line.strip():
+                elif line.removeprefix(b"\xef\xbb\xbf").strip():
+                    content = True
                     try:
-                        yield from records(source, decode(line))
+                        yield from state.document(source, decode(line))
                     except Invalid as exc:
                         yield exc
                     except (KeyError, TypeError, ValueError):
                         yield Invalid("invalid_record")
+            if not content:
+                raise Invalid("empty_input")
         else:
             raw = f.read(LIMIT + 1)
             if len(raw) > LIMIT:
                 raise Invalid("size_limit")
+            if not raw.removeprefix(b"\xef\xbb\xbf").strip():
+                raise Invalid("empty_input")
             if source == "cursor":
                 reader = csv.DictReader(
                     io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True
@@ -516,9 +551,30 @@ def read_file(source, path):
                     "Total Tokens",
                 } <= set(reader.fieldnames):
                     raise Invalid("csv_header")
-                yield from reader
+                state.empty_window = True
+                for row in reader:
+                    state.has_rows = True
+                    yield row
             else:
-                yield from records(source, decode(raw))
+                yield from state.document(source, decode(raw))
+
+
+def unit(source):
+    if source == "cursor":
+        return "csv_row"
+    if source == "copilot-metrics":
+        return "model_in_snapshot"
+    if source == "qwen-status":
+        return "snapshot"
+    if source == "otel":
+        return "span"
+    if source in ("pi", "copilot"):
+        return "usage_event"
+    if source in ("claude-code", "opencode", "gemini-cli", "langchain", "openclaw"):
+        return "message"
+    if source in LEGACY or source == "litellm":
+        return "request_record"
+    return "response"
 
 
 def summarize(source, paths):
@@ -533,7 +589,11 @@ def summarize(source, paths):
     files = set()
     spans = SpanTree()
 
-    def add(item, sign):
+    contributions = Counter()
+    empty_files = 0
+
+    def add(item, sign, origin):
+        contributions[origin] += sign
         counters["valid"] += sign
         for key, value in vars(item).items():
             if value is not None:
@@ -547,8 +607,11 @@ def summarize(source, paths):
         counters["invalid"] += counters["valid"]
         counters["valid"] = 0
         coverage.clear()
+        contributions.clear()
+        seen.clear()
 
-    for path in paths:
+    for ordinal, path in enumerate(paths):
+        state = FileState()
         pending = set()
         try:
             stat = path.stat()
@@ -557,7 +620,7 @@ def summarize(source, paths):
                 raise Invalid("duplicate_file")
             files.add(identity)
             recognized = False
-            rows = read_file(source, path)
+            rows = read_file(source, path, state)
             if source == "gemini-cli":
                 scoped = gemini_rows(rows, counters)
             elif source == "kilo":
@@ -611,39 +674,57 @@ def summarize(source, paths):
                     if key is not None:
                         pending.discard(key)
                         if key in seen:
-                            old = seen[key]
+                            old = seen[key][0] if seen[key] is not None else None
                             if old is None or old == item:
                                 counters["duplicates"] += 1
                                 continue
-                            add(old, -1)
+                            add(seen[key][0], -1, seen[key][1])
                             seen[key] = None
                             counters["conflicts"] += 1
                             reasons["conflict"] += 1
                             continue
-                        seen[key] = item
-                    add(item, 1)
+                        seen[key] = (item, ordinal)
+                    add(item, 1, ordinal)
                 except (KeyError, TypeError, ValueError, AttributeError) as exc:
                     if key is not None:
                         if seen.get(key) is not None:
-                            add(seen[key], -1)
+                            add(seen[key][0], -1, seen[key][1])
                         seen[key] = None
                     recognized = True
                     counters["invalid"] += 1
                     reasons[
-                        str(exc) if isinstance(exc, Invalid) else "invalid_record"
+                        str(exc)
+                        if isinstance(exc, Invalid)
+                        else "unsupported_shape"
+                        if isinstance(exc, KeyError)
+                        else "invalid_record"
                     ] += 1
             if pending:
                 reasons["incomplete_stream"] += len(pending)
                 recognized = True
             if not recognized:
-                raise Invalid("unsupported_shape" if source in FORMS else "file_error")
+                if state.empty_window and not state.has_rows:
+                    empty_files += 1
+                else:
+                    raise Invalid("unsupported_shape")
         except (OSError, ValueError, csv.Error, KeyError, TypeError) as exc:
             counters["unreadable"] += 1
-            reasons[str(exc) if isinstance(exc, Invalid) else "file_error"] += 1
+            if isinstance(exc, Invalid):
+                reason = str(exc)
+            elif isinstance(exc, FileNotFoundError):
+                reason = "missing_file"
+            elif isinstance(exc, (csv.Error, UnicodeError)):
+                reason = "invalid_csv"
+            elif isinstance(exc, (KeyError, TypeError)) or type(exc) is ValueError:
+                reason = "unsupported_shape"
+            else:
+                reason = "file_error"
+            reasons[reason] += 1
     if source == "otel":
         for key in spans.overlaps(seen):
             if seen.get(key) is not None:
-                add(seen[key], -1)
+                add(seen[key][0], -1, seen[key][1])
+                seen[key] = None
                 counters["invalid"] += 1
                 reasons["overlapping_span"] += 1
     if source in ("copilot-metrics", "qwen-status") and len(paths) != 1:
@@ -651,10 +732,38 @@ def summarize(source, paths):
     if any(value > MAX for value in totals.values()):
         discard("overflow")
     count = counters["valid"]
-    status = "empty" if not count else "partial" if reasons else "ok"
+    empty_window = bool(empty_files) and not count and not reasons
+    status = (
+        "ok"
+        if empty_window
+        else "empty"
+        if not count
+        else "partial"
+        if reasons
+        else "ok"
+    )
+    identified = sum(value is not None for value in seen.values())
+    mode = (
+        "snapshot"
+        if source in ("copilot-metrics", "qwen-status")
+        else "none"
+        if not identified
+        else "all"
+        if identified == count
+        else "some"
+    )
     fields = Usage.__annotations__
     return dict(
         schema="external-usage-v1",
+        unit=unit(source),
+        empty_window=empty_window,
+        files=dict(
+            submitted=len(paths),
+            read=len(paths) - counters["unreadable"],
+            contributing=sum(n > 0 for n in contributions.values()),
+            empty=empty_files,
+        ),
+        deduplication=dict(mode=mode, identified=identified),
         **({"format_hint": FORMS[source]} if source in FORMS and reasons else {}),
         accounting=describe(source, count, totals, coverage),
         source=source,

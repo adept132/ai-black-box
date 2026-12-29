@@ -9,6 +9,12 @@ from .adapters import SOURCES, summarize
 from .export_shapes import HINTS
 
 REASONS = {
+    "empty_input": ["File contains no data", "В файле нет данных"],
+    "missing_file": ["File not found", "Файл не найден"],
+    "invalid_csv": [
+        "Invalid CSV encoding or syntax",
+        "Нарушена кодировка или структура CSV",
+    ],
     "unsupported_shape": [
         "Unsupported export format",
         "Неподдерживаемый формат выгрузки",
@@ -102,25 +108,126 @@ def register(commands, language):
     )
 
 
+UNITS = {
+    "csv_row": ("CSV row", "строка CSV"),
+    "model_in_snapshot": ("model in snapshot", "модель в снимке"),
+    "snapshot": ("snapshot", "снимок"),
+    "span": ("span", "операция трассировки"),
+    "usage_event": ("usage event", "событие расхода"),
+    "message": ("message", "сообщение"),
+    "request_record": ("request record", "запись запроса"),
+    "response": ("response", "ответ"),
+}
+
+MODES = {
+    "all": (
+        "All accepted records checked by ID",
+        "Все принятые записи проверены по ID",
+    ),
+    "some": ("Only records with IDs checked", "По ID проверена только часть записей"),
+    "none": ("No record IDs checked", "Проверка по ID не выполнялась"),
+    "snapshot": ("Single snapshot only", "Допускается только один снимок"),
+}
+
+
+def overview(data, lang):
+    def tr(en, ru):
+        return en if lang == "en" else ru
+
+    files = data["files"]
+    n = data["coverage"]["valid"]
+    check = data["deduplication"]
+    status = (
+        tr("Valid empty selection", "Корректная пустая выборка")
+        if data["empty_window"]
+        else {
+            "ok": tr("Import complete", "Импорт завершён"),
+            "partial": tr("Partial coverage", "Неполное покрытие"),
+            "empty": tr("No usable records", "Нет пригодных записей"),
+        }[data["status"]]
+    )
+    source = data["source"]
+    name = SOURCES[source]
+    if lang == "ru":
+        name = {
+            "openai": "OpenAI, Azure OpenAI и совместимые API",
+            "qwen-status": "Снимок статуса Qwen Code",
+            "kilo": "Kilo Code (старый формат и CLI)",
+            "copilot-metrics": "Метрики GitHub Copilot",
+        }.get(source, name)
+    profile = f"{name} ({source})"
+    unit = tr("Counting unit", "Единица учёта") + " — " + tr(*UNITS[data["unit"]])
+    scope = tr(
+        f"Files read {files['read']} of {files['submitted']} · contributing {files['contributing']} · empty selections {files['empty']}",
+        f"Прочитано файлов {files['read']} из {files['submitted']} · с вкладом в итог {files['contributing']} · пустых выборок {files['empty']}",
+    )
+    mode = tr(*MODES[check["mode"]])
+    if n and check["mode"] != "snapshot":
+        mode += f" ({check['identified']} / {n})"
+    return status, profile, unit, scope, mode
+
+
+def metric_rows(data, lang):
+    def tr(en, ru):
+        return en if lang == "en" else ru
+
+    labels = {
+        "input_reported": tr("Reported input", "Вход по источнику"),
+        "output": tr("Output", "Выход"),
+        "cache_read": tr("Cache read", "Чтение кеша"),
+        "cache_write": tr("Cache write", "Запись в кеш"),
+        "input_total": tr("Total input", "Полный вход"),
+        "uncached": tr("Uncached input", "Вход вне кеша"),
+    }
+    accounting = data.get("accounting", {})
+    if accounting.get("output_kind") == "candidates":
+        labels["output"] = tr("Output candidates", "Выход кандидатов")
+    for key, label in labels.items():
+        yield label, data["totals"][key], data["available"][key]
+    if accounting:
+        detail_labels = {
+            "thoughts": tr("Thoughts", "Мысли"),
+            "tool_prompt": tr("Tool prompts", "Вход инструментов"),
+            "reported_total": tr("Provider total", "Итог провайдера"),
+            "reasoning": tr("Reasoning within output", "Рассуждения в составе выхода"),
+            "billed_input": tr("Billed input", "Тарифицируемый вход"),
+            "billed_output": tr("Billed output", "Тарифицируемый выход"),
+            "cache_miss": tr("Reported cache misses", "Промахи кеша по источнику"),
+        }
+        for key, detail in accounting["details"].items():
+            yield detail_labels[key], detail["total"], detail["available"]
+
+
+def diagnostic(data, lang):
+    en = lang == "en"
+    status, profile, unit, scope, mode = overview(data, lang)
+    lines = [f"{status} · {profile}", unit, scope, mode]
+    n = data["coverage"]["valid"]
+    if n:
+        lines.append(
+            ("Coverage by metric" if en else "Охват метрик")
+            + " — "
+            + " · ".join(
+                f"{label} {available}/{n}"
+                for label, _, available in metric_rows(data, lang)
+            )
+        )
+    for code, num in data["reasons"].items():
+        lines.append(f"{REASONS[code][0 if en else 1]} ({num})")
+    if data.get("format_hint"):
+        lines.append(HINTS[data["source"]][0 if en else 1])
+    return "\n".join(lines)
+
+
 def render(data, lang):
     def tr(en, ru):
         return en if lang == "en" else ru
 
     title = tr("Token usage", "Расход токенов")
-    labels = [
-        tr("Reported input", "Вход по источнику"),
-        tr("Output", "Выход"),
-        tr("Cache read", "Чтение кеша"),
-        tr("Cache write", "Запись в кеш"),
-        tr("Total input", "Полный вход"),
-        tr("Uncached input", "Вход вне кеша"),
-    ]
     accounting = data.get("accounting")
     explanation = ""
     if accounting:
         mode = accounting["cache_mode"]
-        if accounting["output_kind"] == "candidates":
-            labels[1] = tr("Output candidates", "Выход кандидатов")
         if mode == "inclusive":
             explanation = tr(
                 "Reported input includes the cache. Uncached input (U) = reported input − cache read. Cache writes are already included.",
@@ -162,23 +269,9 @@ def render(data, lang):
 
     count = data["coverage"]["valid"]
     rows = ""
-    for label, (key, value) in zip(labels, data["totals"].items(), strict=True):
+    for label, value, available in metric_rows(data, lang):
         value = tr("Unavailable", "Нет данных") if value is None else fmt(value)
-        rows += f"<tr><th scope='row'>{label}</th><td>{value}</td><td>{fmt(data['available'][key])} / {fmt(count)}</td></tr>"
-    if accounting:
-        detail_labels = {
-            "thoughts": tr("Thoughts", "Мысли"),
-            "tool_prompt": tr("Tool prompts", "Вход инструментов"),
-            "reported_total": tr("Provider total", "Итог провайдера"),
-            "reasoning": tr("Reasoning within output", "Рассуждения в составе выхода"),
-            "billed_input": tr("Billed input", "Тарифицируемый вход"),
-            "billed_output": tr("Billed output", "Тарифицируемый выход"),
-            "cache_miss": tr("Reported cache misses", "Промахи кеша по источнику"),
-        }
-        for key, detail in accounting["details"].items():
-            value = detail["total"]
-            value = tr("Unavailable", "Нет данных") if value is None else fmt(value)
-            rows += f"<tr><th scope='row'>{detail_labels[key]}</th><td>{value}</td><td>{fmt(detail['available'])} / {fmt(count)}</td></tr>"
+        rows += f"<tr><th scope='row'>{label}</th><td>{value}</td><td>{fmt(available)} / {fmt(count)}</td></tr>"
     stats = "".join(
         f"<div>{k}<br><strong>{fmt(v)}</strong></div>"
         for k, v in zip(coverage, data["coverage"].values(), strict=True)
@@ -191,27 +284,36 @@ def render(data, lang):
         warnings = f"<h2>{tr('Why coverage is partial', 'Причины неполного покрытия')}</h2><ul>{warnings}</ul>"
     if data.get("format_hint"):
         warnings += f"<p>{escape(tr(*HINTS[data['source']]))}</p>"
-    status = (
-        tr("Partial coverage", "Неполное покрытие")
-        if data["status"] == "partial"
-        else tr("Local export", "Локальная выгрузка")
-    )
+    status, profile, unit, scope, mode = overview(data, lang)
+    if not count:
+        explanation = tr(
+            "<p>Uncached input (U) is unavailable without accepted records.</p>",
+            "<p>Без принятых записей вход вне кеша (U) недоступен.</p>",
+        )
+        rows = f"""<tr><td colspan="3">{tr("No records to total", "Нет записей для расчёта")}</td></tr>"""
     return f"""<!doctype html><html lang="{lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
 <title>{title} · AI Black Box</title>
 <style>
-body{{margin:auto;max-width:800px;padding:4vw;font:16px/1.5 system-ui;background:#f3f7f7;color:#132d3b}}
+body{{overflow-wrap:anywhere;margin:auto;max-width:800px;padding:4vw;font:16px/1.5 system-ui;background:#f3f7f7;color:#132d3b}}
 header{{padding:18px;background:#132d3b;color:white;border-radius:12px}}header b{{color:#55e6c5}}
+nav{{display:flex;gap:1rem;flex-wrap:wrap}}a{{display:inline-block;padding:8px 0;color:#075e61}}
+:focus-visible{{outline:3px solid #a74809;outline-offset:3px}}
+.scope{{background:white;border-left:4px solid #0b736c;padding:8px 16px;margin:12px 0}}.scope p{{margin:6px 0}}
+caption{{font-weight:bold;text-align:left;padding:8px}}
 table{{background:white;border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}}
 td,th{{text-align:right;border-bottom:1px solid #cad7db;padding:12px}}th:first-child{{text-align:left}}
 section{{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}}div{{background:white;padding:12px;border-radius:8px}}
 strong{{font-size:1.4em}}@media(max-width:540px){{td,th{{padding:7px 4px;overflow-wrap:anywhere}}table{{font-size:14px;table-layout:fixed}}}}
 </style><header><b>AI Black Box</b> · {status}</header><main>
-<h1>{title}</h1><p>{escape(SOURCES[data["source"]])}</p>{warnings}{explanation}
-<table><thead><tr><th>{tr("Metric", "Метрика")}</th><th>{tr("Tokens", "Токены")}</th><th>{tr("Records", "Записи")}</th></tr></thead><tbody>{rows}</tbody></table>
+<h1 id="top" tabindex="-1">{title}</h1>
+<nav aria-label="{tr("Report sections", "Разделы отчёта")}"><a href="#metrics">{tr("Metrics", "Метрики")}</a><a href="#coverage">{tr("Coverage", "Покрытие")}</a></nav>
+<div class="scope"><b>{escape(profile)}</b><p>{unit}</p><p>{scope}</p><p>{mode}</p></div>
+{warnings}{explanation}
+<table id="metrics" tabindex="-1"><caption>{tr("Metric coverage across accepted records", "Охват метрик по принятым записям")}</caption><thead><tr><th>{tr("Metric", "Метрика")}</th><th>{tr("Tokens", "Токены")}</th><th>{tr("Records", "Записи")}</th></tr></thead><tbody>{rows}</tbody></table>
 <p>{tr("Only complete columns have totals. Native input and cache accounting differ across sources. Do not add the rows.", "Итог показан только при полном покрытии столбца. Источники по-разному учитывают вход и кеш. Строки нельзя складывать.")}</p>
-<h2>{tr("Coverage", "Покрытие")}</h2><section>{stats}</section>
-<p>{tr("All submitted records, without date filters. Project grouping, delegation, context growth and savings are unavailable for this import.", "Все переданные записи без фильтра по датам. Для этого импорта недоступны группировка по проектам, делегирование, рост контекста и оценка экономии.")}</p></main></html>"""
+<h2 id="coverage" tabindex="-1">{tr("Coverage", "Покрытие")}</h2><section>{stats}</section>
+<p>{tr("All submitted records, without date filters. Project grouping, delegation, context growth and savings are unavailable for this import.", "Все переданные записи без фильтра по датам. Для этого импорта недоступны группировка по проектам, делегирование, рост контекста и оценка экономии.")}</p><a href="#top">{tr("Back to top", "К началу")}</a></main></html>"""
 
 
 def run(args):
@@ -239,7 +341,6 @@ def run(args):
             file=sys.stderr,
         )
         return 5
-    if data.get("format_hint"):
-        print(HINTS[args.source][0 if en else 1], file=sys.stderr)
+    print(diagnostic(data, args.lang), file=sys.stderr)
     print(json.dumps(data))
     return {"empty": 4, "partial": 3, "ok": 0}[data["status"]]

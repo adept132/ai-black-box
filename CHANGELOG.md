@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.8.5 · Охват импорта
+
+[Review coverage](docs/versions/v0.8.5.md) in CLI and HTML. Check file contributions, record units, ID coverage and empty selections.
+
+[Проверка охвата](docs/versions/v0.8.5.md) в терминале и HTML. Корректная пустая выборка возвращает 0. Пустой файл, неподдерживаемая структура, повреждение и превышение размера различаются в диагностике.
+
 ## 0.8.4 · Совместимость выгрузок
 
 [Supported shapes](docs/versions/v0.8.4.md) for IDE logs, proxy usage and OTLP. Added Kilo CLI and Copilot shutdown snapshots, format hints and nested span checks.
