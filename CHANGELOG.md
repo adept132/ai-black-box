@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.8.7 · Приёмка импорта
+
+[Check all 24 profiles](docs/versions/v0.8.7.md) offline with `import-profiles`. Synthetic coverage only. All profiles remain experimental.
+
+[Реестр 24 профилей](docs/versions/v0.8.7.md) доступен через `import-profiles`. Уровень проверки виден отдельно от статуса импорта в терминале, JSON и HTML.
+
 ## 0.8.6 · Большие выгрузки
 
 [Import limits](docs/versions/v0.8.6.md), longer CSV fields, incomplete JSONL tail diagnostics and safer HTML writes.

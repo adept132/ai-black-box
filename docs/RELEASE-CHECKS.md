@@ -1,5 +1,9 @@
 # Приёмка Windows x64
 
+## 0.8.7 · Приёмка профилей
+
+[Реестр и условия смены статуса](versions/v0.8.7.md). Сверить `tools/accept_imports.py --exe` на двух языках, `tools/audit_import_080.py --exe`, тесты Python 3.12 и 3.13, контрольный скан Codex, расширенное демо и содержимое архивов. Для 0.8.7 проверяется локальная сборка, для 0.8.6 — публичные файлы. EXE без подписи. Живые T14/T21, NVDA и физическое касание не повторялись.
+
 ## 0.8.6 · Нагрузка и запись HTML
 
 Опубликована [0.8.6](https://github.com/adept132/ai-black-box/releases/tag/v0.8.6). [CI](https://github.com/adept132/ai-black-box/actions/runs/52525147143), [сборка](https://github.com/adept132/ai-black-box/actions/runs/52525145998), [проверка тега](https://github.com/adept132/ai-black-box/actions/runs/52525746089), [Pages](https://github.com/adept132/ai-black-box/actions/runs/52526293181). Сверены SHA-256 всех шести файлов и 231 файл исходников с тегом. Публичный Windows ZIP — `30c8988476be9ee8b904c53d3d456baa7bc2064f7a4fc4f25f8e3c713957d35f`. На публичном EXE прошли 24 профиля, 48 проб и шесть проверок CLI. Сайт RU и EN показывает 0.8.6.

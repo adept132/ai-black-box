@@ -23,6 +23,7 @@ from .export_shapes import (
     intermediate,
     otlp_spans,
 )
+from .import_profiles import evidence
 from .scanner import LIMIT, linked
 from .usage_accounting import cache_mode, describe
 
@@ -791,6 +792,7 @@ def summarize(source, paths):
     fields = Usage.__annotations__
     return dict(
         schema="external-usage-v1",
+        verification=evidence(),
         unit=unit(source),
         empty_window=empty_window,
         files=dict(

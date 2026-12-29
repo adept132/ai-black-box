@@ -287,6 +287,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     if args.command in ("demo", "scan"):
         return run_report(args)
+    if args.command == "import-profiles":
+        from .import_profiles import catalog
+
+        result = catalog(args.lang)
+        if args.source:
+            result["profiles"] = [
+                entry for entry in result["profiles"] if entry["source"] == args.source
+            ]
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
     if args.command == "import-usage":
         from .usage_import import run
 

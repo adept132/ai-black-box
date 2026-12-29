@@ -86,6 +86,18 @@ def register(commands, language):
     def tr(en, ru):
         return en if language == "en" else ru
 
+    profiles = commands.add_parser(
+        "import-profiles",
+        help=tr(
+            "List verification levels and supported exports",
+            "Уровни проверки и форматы выгрузок",
+        ),
+    )
+    profiles.add_argument(
+        "--source",
+        choices=tuple(SOURCES),
+        help=tr("Filter by profile", "Фильтр по профилю"),
+    )
     cmd = commands.add_parser(
         "import-usage",
         help=tr(
@@ -165,7 +177,11 @@ def overview(data, lang):
             "kilo": "Kilo Code (старый формат и CLI)",
             "copilot-metrics": "Метрики GitHub Copilot",
         }.get(source, name)
-    profile = f"{name} ({source})"
+    level = tr(
+        "Experimental profile · synthetic checks only",
+        "Экспериментальный профиль · только синтетические проверки",
+    )
+    profile = f"{name} ({source}) · {level}"
     unit = tr("Counting unit", "Единица учёта") + " — " + tr(*UNITS[data["unit"]])
     scope = tr(
         f"Files read {files['read']} of {files['submitted']} · contributing {files['contributing']} · empty selections {files['empty']}",
