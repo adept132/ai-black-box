@@ -144,6 +144,8 @@ class Ledger:
             s.pop("pending_tools", None)
             s.pop("tool_facts", None)
         if e is None:
+            s.pop("control_total", None)
+            s.pop("control_compacted", None)
             s["broken"] = True
             s["context_cwd"] = ""
             reset(s)
@@ -228,12 +230,29 @@ class Ledger:
                 except (ValueError, OSError, OverflowError):
                     c["missing_fields"] += 1
             elif p.get("type") == "token_count":
-                control = counts(obj(obj(p.get("info")).get("last_token_usage")))
+                info = obj(p.get("info"))
+                control = counts(obj(info.get("last_token_usage")))
+                total = counts(obj(info.get("total_token_usage")))
                 if control and control != s.get("last"):
                     c["control_difference"] += 1
+                    if (
+                        not any(control)
+                        and s.get("last")
+                        and s.get("control_compacted")
+                        and total is not None
+                        and total == s.get("control_total")
+                    ):
+                        c["control_compaction_zero"] += 1
+                    else:
+                        c["control_unexplained"] += 1
+                s["control_total"] = total if control else None
         elif kind == "compacted":
             s["compact"] = True
+            # task_started clears interval flags but does not change token counters.
+            s["control_compacted"] = True
         elif kind == "token_usage_record":
+            s.pop("control_compacted", None)
+            previous_total = s.pop("control_total", None)
             facts = s.pop("tool_facts", None)
             t = s["usage_ms"]
             bucket = (
@@ -331,6 +350,7 @@ class Ledger:
                 self._output_keys[rid] = s["output_key"]
             if facts and same and not broken and self.start <= t < self.end:
                 self._facts[rid] = facts
+            s["control_total"] = previous_total
             s.update(last=usage, time=t, broken=False, turn=turn, task=task)
             reset(s)
 

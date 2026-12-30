@@ -217,6 +217,8 @@ const counters = {
   orphans: tr("Потоков без найденного родителя"),
   cycles: tr("Циклов в связях потоков"),
   control_difference: tr("Расхождений с контрольной записью"),
+  control_compaction_zero: tr("Из них нулевых после сжатия при неизменном итоге"),
+  control_unexplained: tr("Прочих расхождений с контрольной записью"),
   out_of_order: tr("Нарушений порядка событий"),
 };
 const counts = element(diagnostics, "dl", "");

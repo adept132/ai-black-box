@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.9.8 · Синтетические задачи и контроль расхода
+
+[ParcelTown](docs/versions/v0.9.8.md) compares code changes, quality and token usage in paired CLI runs. Контрольные расхождения после сжатия с нулевой записью и прежним итогом выделены отдельно. Подсчёт токенов сохранён.
+
 ## 0.9.7 · Проверяемые результаты
 
 [Evidence report](docs/versions/v0.9.7.md) separates offline filtering, synthetic trials and actual weekly outcomes. Агрегированный отчёт показывает пропуски диагностики, отсутствие эффекта и ограничения проверки.

@@ -172,3 +172,14 @@ def test_scoped_replay(tools):
         assert result["transitions"] == result["tasks"] == 10
         assert result["original"] == result["strict"] == 90000
         assert "PRIVATE" not in json.dumps(result)
+
+
+def test_control_breakdown(tools):
+    report, _ = tools
+    replay, check = inputs()
+    assert "Zeros after" not in report.render(replay, check, "en")
+    replay["control_compaction_zero"] = 2
+    assert "other mismatches — 1" in report.render(replay, check, "en")
+    replay["control_compaction_zero"] = 4
+    with pytest.raises(ValueError):
+        report.render(replay, check, "en")

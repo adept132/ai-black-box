@@ -67,6 +67,10 @@ def evidence(replay, check):
     ):
         metrics[k] = count(replay.get(k, 0))
     metrics["control_differences"] = count(replay["control_differences"])
+    if "control_compaction_zero" in replay:
+        zeros = count(replay["control_compaction_zero"])
+        require(zeros <= metrics["control_differences"])
+        metrics["control_compaction_zero"] = zeros
     r = metrics
     require(0 < r["kept"] <= r["guarded"] <= r["strict"] <= r["original"])
     require(max(r["retained"], r["prefix"]) <= r["refs"] <= r["original"])
@@ -199,10 +203,18 @@ def render(replay, check, lang):
         bars.append(
             f'<div class="bar"><b>{label}</b><span>{fmt(size)}{reduction}</span></div><meter min="0" max="{r["original"]}" value="{size}"></meter>'
         )
+    split = ""
+    if "control_compaction_zero" in r:
+        zero = r["control_compaction_zero"]
+        other = r["control_differences"] - zero
+        split = t(
+            f"Нулевых после сжатия при неизменном итоге — {fmt(zero)}, прочих — {fmt(other)}.",
+            f"Zeros after compaction with unchanged totals — {fmt(zero)}, other mismatches — {fmt(other)}.",
+        )
     return f"""<!doctype html><html lang="{"ru" if ru else "en"}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>
 *{{box-sizing:border-box}}body{{background:#f5f5ee;color:#143432;font:16px/1.55 system-ui;max-width:1150px;margin:auto;padding:4vw}}header{{border-top:5px solid #196259;padding-top:14px;font:700 14px monospace}}h1{{font-size:clamp(29px,4vw,50px);line-height:1.1}}main{{display:grid;grid-template-columns:1fr 1fr;gap:18px}}section{{background:white;padding:clamp(14px,2vw,26px);border:1px solid #d1ded8;border-radius:12px}}h2{{margin:0;font-size:21px}}table{{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}}td,th{{text-align:right;border-bottom:1px solid #dae2de;padding:6px 0}}th:first-child{{text-align:left;font-weight:500}}.bar{{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:16px}}meter{{width:100%;height:16px;accent-color:#18716c}}meter::-webkit-meter-optimum-value{{background:#18716c}}aside{{background:#fff0d7;color:#653c14;padding:12px;margin:16px 0}}summary{{cursor:pointer;font-weight:650}}footer{{margin-top:18px}}@media(max-width:850px){{main{{grid-template-columns:1fr}}}}@media(max-width:420px){{body{{font-size:14px}}}}
-</style><header>AI BLACK BOX / 0.9.7</header><h1>{title}</h1><main>
+</style><header>AI BLACK BOX / 0.9.8</header><h1>{title}</h1><main>
 <section><h2>01 · {t("Проверка на истории", "Offline replay")}</h2>
 <p>{t("Объём текста в символах. Полосы показывают, сколько осталось после отбора строк.", "Characters before and after line selection.")}</p>{"".join(bars)}
 <aside>{t("Строк диагностики у фильтра", "Diagnostic lines retained")} <b>{r["retained"]} / {r["refs"]}</b> · {t("При обрезании до того же размера", "Equal-length prefix")} <b>{r["prefix"]} / {r["refs"]}</b></aside>
@@ -213,7 +225,7 @@ def render(replay, check, lang):
 <p>¹ {t("Медиана токенов на задачу. Прочерк означает отсутствие итогового значения.", "Median tokens per task. Dashes indicate unavailable final values.")}</p></section></main>
 <footer><details open><summary>{t("Методика и ограничения", "Method and limitations")}</summary>
 <p>{t("Один проект. Порог — 8 000 символов. При совпадении ключевых слов отбираются целые строки с контекстом в пределах 20% текста. При потере распознанной строки возвращается полный вывод. Строгий режим сохраняет его и при отсутствии контрольных строк. Эти два варианта проверены после первого расчёта на тех же данных.", "One project. Threshold of 8,000 characters. Keyword hits and adjacent lines fit a 20% budget. Restore full output on missing a diagnostic. Strict mode also restores it without reference lines. Both variants were evaluated after the initial run on the same data.")}</p>
-<p>{t("Расхождения со вспомогательным счётчиком за исходную неделю", "Auxiliary counter mismatches during the baseline week")} — {fmt(r["control_differences"])}. {t("В расчёте используются записи token_usage_record.", "Calculations use token_usage_record events.")}</p>
+<p>{t("Расхождения со вспомогательным счётчиком за исходную неделю", "Auxiliary counter mismatches during the baseline week")} — {fmt(r["control_differences"])}. {split} {t("В расчёте используются записи token_usage_record.", "Calculations use token_usage_record events.")}</p>
 <p>{t("Шаблоны не выявляют все ошибки. Число символов не измеряет расход токенов. Повтор на истории не меняет работу агента. Сравнение недель само по себе не устанавливает причину изменений.", "Patterns can miss errors. Character counts cannot establish token savings. Replay does not affect agent behaviour. Weekly comparisons alone cannot establish causation.")}</p></details></footer></html>"""
 
 

@@ -299,6 +299,8 @@
   "Потоков без найденного родителя": "Streams with missing parents",
   "Циклов в связях потоков": "Cycles in stream links",
   "Расхождений с контрольной записью": "Control record mismatches",
+  "Из них нулевых после сжатия при неизменном итоге": "Of which zero after compaction with unchanged totals",
+  "Прочих расхождений с контрольной записью": "Other control record mismatches",
   "Нарушений порядка событий": "Out-of-order events",
   "Передать контекст": "Hand off context",
   "Разделить работу": "Split work",

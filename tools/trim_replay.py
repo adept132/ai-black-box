@@ -110,6 +110,7 @@ class ReplayLedger(Ledger):
     def __init__(self, *args):
         self.scores = {}
         self.differences = 0
+        self.flat_zeros = 0
         super().__init__(*args)
 
     def consume(self, s, e, line, c):
@@ -137,9 +138,11 @@ class ReplayLedger(Ledger):
         rid = text(p.get("response_id")) if kind == "token_usage_record" else None
         fresh = rid and rid not in self.records
         before = c["control_difference"]
+        zeros = c["control_compaction_zero"]
         super().consume(s, e, line, c)
         if inside:
             self.differences += c["control_difference"] - before
+            self.flat_zeros += c["control_compaction_zero"] - zeros
         if fresh and rid in self.records:
             row = self.records[rid]
             if (
@@ -173,6 +176,7 @@ def audit(project, paths, end):
     return dict(
         schema=1,
         control_differences=book.differences,
+        control_compaction_zero=book.flat_zeros,
         tasks=sample["tasks"],
         eligible=sample["eligible"],
         **total,

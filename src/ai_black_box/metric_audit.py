@@ -24,6 +24,8 @@ SIGNALS = (
     "unsupported_unknown",
     "unknown_events",
     "control_difference",
+    "control_compaction_zero",
+    "control_unexplained",
 )
 
 
