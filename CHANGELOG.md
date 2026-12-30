@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.9.5 · Качество и побочные эффекты
+
+[Trial quality](docs/versions/v0.9.5.md) separates failures, cache effects and graph preparation from paired results. В исходниках доступна проверка качества с учётом повторов и разброса результатов.
+
 ## 0.9.4 · SpannerCG
 
 [Four conditions](docs/versions/v0.9.4.md) compare baseline, targeted reading, fixed MCP context and both. В исходники включены синтетическая выдача SpannerCG, проверка контрольных сумм и локальная оценка сравнений.
