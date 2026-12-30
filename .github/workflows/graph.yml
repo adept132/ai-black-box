@@ -1,0 +1,34 @@
+name: Synthetic SpannerCG trial
+on:
+  push:
+    branches: [checks/spannercg-094]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  graph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Local backend and synthetic index
+        run: |
+          set -eu
+          docker run -d --name omni --network host --cpus=2 -v graph:/spanner us-docker.pkg.dev/spanner-omni/images/spanner-omni:2026.r4-lts.1 start-single-server
+          npm install --prefix "$RUNNER_TEMP/pkg" --no-audit --no-fund @google-cloud/spannercg@0.1.19
+          export PATH="$RUNNER_TEMP/pkg/node_modules/.bin:$PATH"
+          export SPANNERCG_NO_DAEMON=1 SPANNERCG_REGISTRY_REPO_ID=abb-synthetic
+          python graph.py
+      - if: failure()
+        run: docker logs omni 2>&1 | tail -25
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-context
+          path: result/
+          if-no-files-found: error
+
