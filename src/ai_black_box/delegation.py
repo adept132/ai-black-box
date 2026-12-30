@@ -56,10 +56,11 @@ def _task_episodes(key, items, parents, facts):
     # side flips. Store only boundary calls for each continuous run.
     pairs = {}
     for match in _overlaps(items):
-        left, right = (a["log_alias"] for a, b in match)
-        identity = tuple(sorted((left, right)))
-        start = max(a["timestamp_ms"] for a, b in match)
-        end = min(b["timestamp_ms"] for a, b in match)
+        (a, b), (c, d) = match
+        left, right = a["log_alias"], c["log_alias"]
+        identity = (left, right) if left < right else (right, left)
+        start = max(a["timestamp_ms"], c["timestamp_ms"])
+        end = min(b["timestamp_ms"], d["timestamp_ms"])
         if identity not in pairs:
             relation = (
                 "direct"
@@ -95,8 +96,9 @@ def _task_episodes(key, items, parents, facts):
         if runs and start == runs[-1]["end_ms"]:
             run = runs[-1]
             run["end_ms"] = end
-            for side, (_, b) in zip(run["evidence"], match, strict=True):
-                side["last"] = b["call_index"]
+            first, second = run["evidence"]
+            first["last"] = match[0][1]["call_index"]
+            second["last"] = match[1][1]["call_index"]
         else:
             run = dict(
                 start_ms=start,
@@ -141,11 +143,12 @@ def _endpoints(episode):
     }
 
 
-def _aggregate(episodes, usage):
+def _aggregate(episodes, usage, parts, category):
     ends = set()
     events = []
     for episode in episodes:
-        ends.update(_endpoints(episode))
+        if parts is None:
+            ends.update(_endpoints(episode))
         left, right = (side["stream"] for side in episode["evidence"])
         for run in episode["runs"]:
             events.append((run["start_ms"], 1, left, right))
@@ -172,22 +175,26 @@ def _aggregate(episodes, usage):
         intervals=intervals,
         union_ms=duration,
         peak_streams=peak,
-        calls=len(ends),
-        uncached=sum(usage[key] for key in ends),
+        # Each ending call belongs to exactly one (dialog, project, task).
+        # Time windows may overlap across tasks, so only endpoints are additive.
+        calls=len(ends) if parts is None else sum(p[category]["calls"] for p in parts),
+        uncached=sum(usage[key] for key in ends)
+        if parts is None
+        else sum(p[category]["uncached"] for p in parts),
     )
 
 
-def _comparison(episodes, usage, scope_u):
-    return dict(
-        scope_uncached=scope_u,
-        all=_aggregate(episodes, usage),
-        **{
-            relation: _aggregate(
-                [e for e in episodes if e["relation"] == relation], usage
-            )
-            for relation in RELATIONS
-        },
-    )
+def _comparison(episodes, usage, scope_u, parts=None):
+    overall = _aggregate(episodes, usage, parts, "all")
+    result = dict(scope_uncached=scope_u, all=overall)
+    for relation in RELATIONS:
+        subset = [e for e in episodes if e["relation"] == relation]
+        result[relation] = (
+            overall.copy()
+            if len(subset) == len(episodes)
+            else _aggregate(subset, usage, parts, relation)
+        )
+    return result
 
 
 def summarize(tree, calls, broken=(), *, facts=None):
@@ -197,7 +204,7 @@ def summarize(tree, calls, broken=(), *, facts=None):
     dialog_u = Counter()
     task_u = Counter()
     by_dialog = defaultdict(list)
-    usage = {}
+    parts = defaultdict(list)
     windows = defaultdict(list)
     tasks = defaultdict(set)
 
@@ -226,7 +233,10 @@ def summarize(tree, calls, broken=(), *, facts=None):
     episodes = []
     summaries = []
     parents = {g["log_alias"]: g["parent"] for g in tree}
-    for key, items in sorted(windows.items()):
+    interval_count = sum(map(len, windows.values()))
+    for key in sorted(windows):
+        items = windows.pop(key)
+        usage = {}
         if len(tasks[key]) < 2:
             continue
         examples = _task_episodes(key, items, parents, facts)
@@ -243,31 +253,44 @@ def summarize(tree, calls, broken=(), *, facts=None):
                 e["uncached"] = sum(usage[i] for i in ends)
         episodes.extend(examples)
         by_dialog[key[0]].extend(examples)
+        parts[key[0]].append(_comparison(examples, usage, task_u[key]))
         summaries.append(
             dict(
                 dialog=key[0],
                 project=key[1],
                 task=key[2],
                 streams=len(tasks[key]),
-                comparison=_comparison(examples, usage, task_u[key]),
+                comparison=parts[key[0]][-1],
                 pairs=len(examples),
                 runs=sum(len(e["runs"]) for e in examples),
                 fragments=sum(e["fragments"] for e in examples),
             )
         )
+    dialogs = {
+        group: _comparison(by_dialog[group], None, u, parts[group])
+        for group, u in dialog_u.items()
+    }
+    if len(dialogs) == 1:
+        from copy import deepcopy
+
+        snapshot = deepcopy(next(iter(dialogs.values())))
+    else:
+        snapshot = _comparison(
+            episodes,
+            None,
+            sum(dialog_u.values()),
+            [row["comparison"] for row in summaries],
+        )
     return dict(
         version=3,
         **({"similarity_version": 1} if facts is not None else {}),
-        snapshot=_comparison(episodes, usage, sum(dialog_u.values())),
-        dialogs={
-            group: _comparison(by_dialog[group], usage, u)
-            for group, u in dialog_u.items()
-        },
+        snapshot=snapshot,
+        dialogs=dialogs,
         max_gap_ms=MAX_GAP_MS,
         coverage=dict(counts),
         shared_tasks=len(summaries),
         overlapping_tasks=sum(t["pairs"] > 0 for t in summaries),
-        intervals=sum(map(len, windows.values())),
+        intervals=interval_count,
         tasks=summaries,
         episodes=episodes,
     )

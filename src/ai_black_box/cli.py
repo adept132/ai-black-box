@@ -402,7 +402,11 @@ def run_report(args):
                     file=sys.stderr,
                 )
                 return code
-            report = book.report(config=config, include_growth=args.json is not None)
+            report = book.report(
+                config=config,
+                include_growth=args.json is not None,
+                release_records=not (args.episodes or args.similarity),
+            )
             if args.episodes:
                 episode_keys = book.episode_keys()
             names = projects.local_names(book, config) if args.local_names else {}
@@ -424,6 +428,8 @@ def run_report(args):
                 lang=args.lang,
                 episodes=args.episodes,
                 episode_keys=episode_keys,
+                as_bytes=True,
+                release_calls=not demo and args.json is None,
             )
         ]
         if not demo and args.json is not None:
@@ -434,10 +440,12 @@ def run_report(args):
         # Recheck every destination before writing any output after a long scan.
         targets = destinations(args, paths)
         for out, data in zip(targets, contents, strict=True):
+            if isinstance(data, str):
+                data = data.encode()
             if args.force:
-                atomic(out, data.encode())
+                atomic(out, data)
             else:
-                with out.open("x", encoding="utf8", newline="") as stream:
+                with out.open("xb") as stream:
                     stream.write(data)
     except FileExistsError:
         print(

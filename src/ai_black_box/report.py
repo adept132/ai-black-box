@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from operator import itemgetter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -19,6 +20,8 @@ def render(
     lang="ru",
     episodes=False,
     episode_keys=None,
+    release_calls=False,
+    as_bytes=False,
 ):
     from .actions import RULES, recommend
 
@@ -69,34 +72,54 @@ def render(
     codes = [{} if key in fields else None for key in columns]
     actions = {}
     rows = []
-    for call in calls:
-        row = []
-        for key, lookup in zip(columns, codes, strict=True):
-            value = call[key]
-            row.append(
-                value if lookup is None else lookup.setdefault(value, len(lookup))
-            )
+    chunks = []
+    values = itemgetter(*columns) if len(columns) > 1 else None
+    encoded = [(pos, lookup) for pos, lookup in enumerate(codes) if lookup is not None]
+    for index, call in enumerate(calls):
+        row = list(values(call)) if values else [call[k] for k in columns]
+        for pos, lookup in encoded:
+            row[pos] = lookup.setdefault(row[pos], len(lookup))
         action = recommend(call)
         row.append(actions.setdefault(action, len(actions)))
         rows.append(row)
+        if release_calls:
+            calls[index] = None
+        if len(rows) == 4096:
+            chunks.append(orjson.dumps(rows)[1:-1])
+            rows.clear()
+    if rows:
+        chunks.append(orjson.dumps(rows)[1:-1])
+        rows.clear()
+    if release_calls:
+        calls.clear()
     payload.update(
         demo=demo,
         rules=RULES,
         columns=columns,
-        calls=rows,
         actions=list(actions),
         dictionaries=[list(code) if code is not None else None for code in codes],
     )
-    data = orjson.dumps(payload).decode().replace("<", "\\u003c")
-    return (
+    # Encode calls in bounded batches. Only JSON generated above is spliced
+    # into the array, and every part is escaped before insertion in the script.
+    del payload["calls"]
+    header = orjson.dumps(payload)[:-1] + b',"calls":['
+    template = (
         (UI / "index.html")
         .read_text("utf8")
         .replace('lang="ru"', f'lang="{lang}"', 1)
         .replace("/*CSS*/", (UI / "style.css").read_text("utf8"))
         .replace("/*JS*/", (UI / "app.js").read_text("utf8"))
         .replace("/*EN*/", (UI / "en.json").read_text("utf8").replace("<", "\\u003c"))
-        .replace("/*DATA*/", data)
     )
+    prefix, suffix = template.encode().split(b"/*DATA*/")
+    parts = [prefix, header.replace(b"<", b"\\u003c")]
+    for i, chunk in enumerate(chunks):
+        if i:
+            parts.append(b",")
+        parts.append(chunk.replace(b"<", b"\\u003c"))
+    parts.extend((b"]}", suffix))
+    html = b"".join(parts)
+    return html if as_bytes else html.decode()
 
 
 def sample(*, similarity=False, episodes=False, episode_keys=None):

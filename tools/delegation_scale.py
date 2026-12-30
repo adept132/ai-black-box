@@ -103,7 +103,7 @@ def benchmark(root, count, cycles):
     logs = root / "logs"
     expected = generate(logs, count)
     start = perf_counter()
-    report = Ledger([logs], START, START + 30 * DAY, "UTC").report()
+    report = Ledger([logs], START, START + 30 * DAY, "UTC").report(release_records=True)
     assert not report["warnings"] and report["totals"]["calls"] == count
     assert report["totals"]["uncached"] == expected
     # 47 children, three streams per task, 60 calls per stream per task.
@@ -111,8 +111,8 @@ def benchmark(root, count, cycles):
     assert data["snapshot"]["all"]["peak_streams"] == 48
     assert data["snapshot"]["all"]["pairs"] > 0
     html = root / "report.html"
-    html.write_text(
-        render(report, lang="en" if count == 250000 else "ru"), encoding="utf8"
+    html.write_bytes(
+        render(report, release_calls=True, as_bytes=True, lang="en" if count == 250000 else "ru")
     )
     fragments = sum(e["fragments"] for e in data["episodes"])
     del data

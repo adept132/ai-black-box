@@ -172,11 +172,12 @@ def test_recheck_all_before_export(root, capsys, monkeypatch, enabled):
     html = root / "report.html"
     metrics = root / "PRIVATE_output.json"
 
-    def concurrent(*args, lang, episodes, episode_keys):
+    def concurrent(*args, lang, episodes, episode_keys, as_bytes, release_calls):
+        assert as_bytes and not release_calls
         assert (episode_keys is not None) is enabled
         assert episodes is enabled
         metrics.write_bytes(b"created during scan")
-        return "html"
+        return b"html"
 
     monkeypatch.setattr(report, "render", concurrent)
     args = ["scan", "--input", str(FIX), "--out", str(html), "--json", str(metrics)]

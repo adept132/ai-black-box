@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.10.1 · Ресурсы анализа
+
+[Scan performance](docs/versions/v0.10.1.md) covers one-shot scans, task-level endpoint counts and batched HTML encoding. При создании автономного отчёта анализатор освобождает обработанные записи и собирает HTML блоками UTF-8.
+
 ## 0.10.0 · Фильтры очереди
 
 [Queue filters](docs/versions/v0.10.0.md) reuse overlap fragments and sorted calls. На 100 тыс. вызовов медианы фильтрации с открытой очередью снизились с 786 до 125 мс и с 1 401 до 142 мс.

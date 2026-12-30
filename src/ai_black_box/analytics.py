@@ -11,6 +11,17 @@ from .growth import EVENT_BITS, Growth, evidence, signal
 from .scanner import ERRORS, instant, scan
 
 
+# CPython shares the key table of instance dictionaries for each class.
+# Keep private records and exported calls separate. Both remain ordinary
+# mutable dicts, including for callers using the standard JSON encoder.
+class _Record:
+    pass
+
+
+class _Call:
+    pass
+
+
 def text(v):
     return v if isinstance(v, str) and v else None
 
@@ -44,14 +55,20 @@ def result_size(out):
 
 
 def counts(u):
-    values = [
-        u.get(k) for k in ("input_tokens", "cached_input_tokens", "output_tokens")
-    ]
-    values.append(u.get("reasoning_output_tokens", 0))
-    if any(type(x) is not int or x < 0 for x in values):
-        return None
-    i, k, o, r = values
-    return (i, k, o, r) if k <= i and r <= o else None
+    i = u.get("input_tokens")
+    k = u.get("cached_input_tokens")
+    o = u.get("output_tokens")
+    r = u.get("reasoning_output_tokens", 0)
+    if (
+        type(i) is int
+        and type(k) is int
+        and type(o) is int
+        and type(r) is int
+        and 0 <= k <= i
+        and 0 <= r <= o
+    ):
+        return i, k, o, r
+    return None
 
 
 def _output_key(out, size, key, previous=b""):
@@ -299,6 +316,11 @@ class Ledger:
             )
             if not task and not self.parents[owner]:
                 task = turn
+            # Reuse consecutive IDs without retaining a global string pool.
+            if turn == s.get("turn"):
+                turn = s.get("turn")
+            if task == s.get("task"):
+                task = s.get("task")
             same = not s.get("turn") or s["turn"] == turn
             broken = s.get("broken", False) or t < s.get("time", t)
             if t < s.get("time", t):
@@ -312,24 +334,25 @@ class Ledger:
             s["pending_context"] = False
             prior = s.get("previous_record")
             s["previous_record"] = rid
-            self.records[rid] = dict(
-                predecessor=prior,
-                signal=s.get("signal", 0) if same else 0,
-                cwd=context if context is not None else self.cwd[owner],
-                origin="turn" if context is not None else "session",
-                owner=owner,
-                id=rid,
-                time=t,
-                line=line,
-                usage=usage,
-                turn=turn,
-                task=task,
-                model=s.get("model"),
-                broken=broken,
-                compact=same and s["compact"],
-                chars=s["chars"] if same else 0,
-                image=same and s["image"],
-            )
+            rec = _Record().__dict__
+            rec["position"] = rec["project"] = None
+            rec["predecessor"] = prior
+            rec["signal"] = s.get("signal", 0) if same else 0
+            rec["cwd"] = context if context is not None else self.cwd[owner]
+            rec["origin"] = "turn" if context is not None else "session"
+            rec["owner"] = owner
+            rec["id"] = rid
+            rec["time"] = t
+            rec["line"] = line
+            rec["usage"] = usage
+            rec["turn"] = turn
+            rec["task"] = task
+            rec["model"] = s.get("model")
+            rec["broken"] = broken
+            rec["compact"] = same and s["compact"]
+            rec["chars"] = s["chars"] if same else 0
+            rec["image"] = same and s["image"]
+            self.records[rid] = rec
             if s.get("input_image"):
                 self.records[rid]["input_image"] = True
             if "abb_context" in p:
@@ -397,7 +420,17 @@ class Ledger:
             if (selected := [r for r in items if r["project"] == project])
         }
 
-    def report(self, scope=None, config=None, *, include_growth=False):
+    def report(
+        self, scope=None, config=None, *, include_growth=False, release_records=False
+    ):
+        """Opt into a one-shot report only when no private rows are needed later."""
+        if getattr(self, "_released", False):
+            raise RuntimeError("Ledger already consumed")
+        if release_records:
+            if scope is not None or self._similarity_key or self._episode_key:
+                raise ValueError("Cannot release scoped or annotated records")
+            self._released = True
+            self.records.clear()
         rows = (
             scope
             if isinstance(scope, dict)
@@ -439,19 +472,25 @@ class Ledger:
         tasks = {}
         models = {}
         calls = []
+        inputs = cached = outputs = reasoning = child_u = 0
         broken_intervals = set()
         growth = Growth() if scope is None else None
         for node in nodes:
             prev = None
             for index, r in enumerate(rows[node], 1):
                 i, k, o, b = r["usage"]
-                task = (
-                    tasks.setdefault((self.root[node], r["task"]), f"T{len(tasks) + 1}")
-                    if r["task"]
-                    else None
-                )
+                task = None
+                if r["task"]:
+                    key = (self.root[node], r["task"])
+                    task = tasks.get(key)
+                    if task is None:
+                        task = tasks[key] = f"T{len(tasks) + 1}"
                 m = r["model"]
-                model = models.setdefault(m, f"M{len(models) + 1}") if m else "unknown"
+                model = "unknown"
+                if m:
+                    model = models.get(m)
+                    if model is None:
+                        model = models[m] = f"M{len(models) + 1}"
                 linked = (
                     prev
                     and not r["broken"]
@@ -465,27 +504,26 @@ class Ledger:
                     if linked and prev["turn"] and r["turn"]
                     else None
                 )
-                call = dict(
-                    project_alias=self.project_aliases[r["project"]],
-                    project_source=r["origin"] if r["project"] else "unknown",
-                    log_alias=logs[node],
-                    group_alias=groups[self.root[node]],
-                    call_index=index,
-                    task_alias=task,
-                    timestamp_ms=r["time"],
-                    model=model,
-                    input=i,
-                    cached=k,
-                    uncached=i - k,
-                    output=o,
-                    reasoning=b,
-                    gap_ms=gap,
-                    new_turn=new,
-                    compacted=r["compact"] and not r["broken"],
-                    tool_chars=r["chars"],
-                    has_image=r["image"],
-                    child=bool(self.parents[node]),
-                )
+                call = _Call().__dict__
+                call["project_alias"] = self.project_aliases[r["project"]]
+                call["project_source"] = r["origin"] if r["project"] else "unknown"
+                call["log_alias"] = logs[node]
+                call["group_alias"] = groups[self.root[node]]
+                call["call_index"] = index
+                call["task_alias"] = task
+                call["timestamp_ms"] = r["time"]
+                call["model"] = model
+                call["input"] = i
+                call["cached"] = k
+                call["uncached"] = i - k
+                call["output"] = o
+                call["reasoning"] = b
+                call["gap_ms"] = gap
+                call["new_turn"] = new
+                call["compacted"] = r["compact"] and not r["broken"]
+                call["tool_chars"] = r["chars"]
+                call["has_image"] = r["image"]
+                call["child"] = bool(self.parents[node])
                 if growth is not None:
                     if (
                         r.get("disconnected")
@@ -496,16 +534,27 @@ class Ledger:
                     growth.add(prev, r, linked, call, include_growth)
                 classify(call)
                 calls.append(call)
+                inputs += i
+                cached += k
+                outputs += o
+                reasoning += b
+                if call["child"]:
+                    child_u += i - k
                 prev = r
+                if release_records:
+                    rows[node][index - 1] = None
+            if release_records:
+                rows[node].clear()
         self.tasks = tasks
-        totals = {
-            key: sum(row[key] for row in calls)
-            for key in ("input", "cached", "uncached", "output", "reasoning")
-        }
-        totals.update(
+        totals = dict(
+            input=inputs,
+            cached=cached,
+            uncached=inputs - cached,
+            output=outputs,
+            reasoning=reasoning,
             calls=len(calls),
             root_turns=len(tasks),
-            child_uncached=sum(x["uncached"] for x in calls if x["child"]),
+            child_uncached=child_u,
         )
         if max(totals.values()) > 2**53 - 1:
             raise OverflowError

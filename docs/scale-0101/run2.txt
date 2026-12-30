@@ -1,0 +1,3 @@
+{"calls": 100000, "html_mib": 10.18, "fragments": 190876, "u": 6520470400, "scan_render_s": 18.18, "rss_mib": 121, "edge": "159.0.4402.78", "load_ms": 3531, "open_ms": 1130, "half": [370, 173], "full": [187, 178], "js_mib": 73}
+{"calls": 250000, "html_mib": 24.89, "fragments": 483368, "u": 16300541800, "scan_render_s": 42.34, "rss_mib": 241, "edge": "159.0.4402.78", "load_ms": 6531, "open_ms": 2552, "half": [817, 273], "full": [417, 320], "js_mib": 190}
+{"calls": 500000, "html_mib": 49.57, "fragments": 970810, "u": 32600893600, "scan_render_s": 84.16, "rss_mib": 442, "edge": "159.0.4402.78", "load_ms": 12166, "open_ms": 3483, "half": [1247, 279], "full": [404, 414], "js_mib": 415}
