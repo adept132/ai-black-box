@@ -55,9 +55,10 @@ try:
     rpc("initialize",dict(protocolVersion="2025-03-26",capabilities={},clientInfo=dict(name="trial",version="1")),1)
     rpc("notifications/initialized",{})
     stats["startup_ms"]=round((time.monotonic()-t)*1000)
+    print(rpc("tools/call",dict(name="spannercg_list_repos",arguments={}),9))
     for i,(task,query) in enumerate([("T03","submit discount"),("T08","submit invoice")],2):
         t=time.monotonic()
-        res=rpc("tools/call",dict(name="spannercg_explore",arguments=dict(query=query,projectPath=str(project))),i)
+        res=rpc("tools/call",dict(name="spannercg_explore",arguments=dict(query=query,repo="abb-synthetic")),i)
         body="\n".join(item["text"] for item in res["content"] if item["type"]=="text")
         if res.get("isError") or "submit" not in body or "def " not in body:raise RuntimeError(body[:700])
         stats[task]=dict(ms=round((time.monotonic()-t)*1000),chars=len(body),query=query)
