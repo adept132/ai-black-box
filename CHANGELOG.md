@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.9.4 · SpannerCG
+
+[Four conditions](docs/versions/v0.9.4.md) compare baseline, targeted reading, fixed MCP context and both. В исходники включены синтетическая выдача SpannerCG, проверка контрольных сумм и локальная оценка сравнений.
+
 ## 0.9.3 · Проверка рекомендаций
 
 [Paired trials](docs/versions/v0.9.3.md) compare three recommendations in AB and BA order. Offline grading preserves failures. В исходниках доступны парные проверки фильтрации, выборочного чтения и краткой передачи результата.

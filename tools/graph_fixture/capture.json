@@ -1,0 +1,32 @@
+{
+  "T03": {
+    "chars": 1704,
+    "ms": 302,
+    "query": "submit discount",
+    "text": "**Exploration: submit discount**\n\nFound 7 symbols across 4 files.\n\n**Blast radius — what depends on these (update/verify before editing)**\n\n- `discount` (rules.py:5) — 2 callers in `pricing.py`; no tests found within 3 caller hops\n- `fee` (rules.py:2) — 4 callers in `pricing.py`, `preview.py`; no tests found within 3 caller hops\n\n**Source Code**\n\n> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.\n\n**`rules.py`** — discount(function), fee(function)\n\n```python\n1\t# Free shipping from 5000 cents inclusive. Discount 10% from 8000.\n2\tdef fee(base):\n3\t    return 0 if base > 5000 else 300\n4\t\n5\tdef discount(base):\n6\t    return base // 10 if base >= 8000 else 0\n```\n\n**`pricing.py`** — invoice(function), subtotal(function), pricing.py(file)\n\n```python\n1\tfrom rules import fee, discount\n2\t\n3\tdef subtotal(order):\n4\t    return sum(row[\"cents\"] * row[\"qty\"] for row in order[\"items\"])\n5\t\n6\tdef invoice(order):\n7\t    base = subtotal(order)\n8\t    return base - discount(base) + fee(base)\n```\n\n**`routing.py`** — dispatch(function)\n\n```python\n1\tfrom pricing import invoice\n2\tfrom ledger import save\n3\tfrom notify import receipt\n4\t\n5\tdef dispatch(order):\n6\t    cents = invoice(order)\n7\t    save(order[\"id\"], cents)\n8\t    return receipt(cents)\n```\n\n**`api.py`** — submit(function)\n\n```python\n1\tfrom routing import dispatch\n2\t\n3\tdef submit(order):\n4\t    return dispatch(order)\n```\n"
+  },
+  "T08": {
+    "chars": 1848,
+    "ms": 25,
+    "query": "submit invoice",
+    "text": "**Flow (call path among the symbols you queried)**\n\n1. submit (api.py:3)\n   ↓ calls\n2. dispatch (routing.py:5)\n   ↓ calls\n3. invoice (pricing.py:6)\n\n> Full source for these symbols is below — the call flow among them, followed by their bodies.\n**Exploration: submit invoice**\n\nFound 7 symbols across 4 files.\n\n**Blast radius — what depends on these (update/verify before editing)**\n\n- `invoice` (pricing.py:6) — 2 callers in `routing.py`; no tests found within 3 caller hops\n\n**Source Code**\n\n> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.\n\n**`pricing.py`** — invoice(function), subtotal(function)\n\n```python\n1\tfrom rules import fee, discount\n2\t\n3\tdef subtotal(order):\n4\t    return sum(row[\"cents\"] * row[\"qty\"] for row in order[\"items\"])\n5\t\n6\tdef invoice(order):\n7\t    base = subtotal(order)\n8\t    return base - discount(base) + fee(base)\n```\n\n**`routing.py`** — dispatch(function), routing.py(file)\n\n```python\n1\tfrom pricing import invoice\n2\tfrom ledger import save\n3\tfrom notify import receipt\n4\t\n5\tdef dispatch(order):\n6\t    cents = invoice(order)\n7\t    save(order[\"id\"], cents)\n8\t    return receipt(cents)\n```\n\n**`api.py`** — submit(function)\n\n```python\n1\tfrom routing import dispatch\n2\t\n3\tdef submit(order):\n4\t    return dispatch(order)\n```\n\n**`rules.py`** — fee(function), discount(function)\n\n```python\n1\t# Free shipping from 5000 cents inclusive. Discount 10% from 8000.\n2\tdef fee(base):\n3\t    return 0 if base > 5000 else 300\n4\t\n5\tdef discount(base):\n6\t    return base // 10 if base >= 8000 else 0\n```\n"
+  },
+  "backend": "Spanner Omni 2026.r4-lts.1",
+  "files": {
+    "api.py": "4958d98e874a8b6132705006c2eb3e600e443ebdaba0b8c62a1256f28044027d",
+    "ledger.py": "d96f026b928934bc494f94a0afbe812093796580c79aa5cb571fd27381348aa0",
+    "legacy.py": "a40031b8098790f6f5d4fc5536abf2c5f5b38f84564e03bc12b4e2f6a43d98aa",
+    "notify.py": "c1c205d9dfadc27fea16f93f0442dff44ad289dbc5cb99bda2eb30547c47d237",
+    "orders.json": "684604851989e5c3d39a3c17ecb86ced74a58e32c15368318306165ea37d4b62",
+    "preview.py": "586838aee423cd7b0800de6f38935471dd29bdc6f9a7665ad2c8db8d9c4c78d8",
+    "pricing.py": "3015d82b00d61e7582adefd0036378967e99307fc924e89647599a5bec214259",
+    "routing.py": "11fe7a169f3dcfa2de88d97efdfb83fab8bfd663150e025992529aa360333e4d",
+    "rules.py": "80c3544e5b0662f70beb1067b6eee3bc704d6ece393350b10cef848c1ab0397e"
+  },
+  "index_ms": 3478,
+  "setup_ms": 4281,
+  "source": "https://github.com/adept132/ai-black-box/actions/runs/52725555857",
+  "startup_ms": 449,
+  "sync_ms": 1419,
+  "version": "0.1.19"
+}

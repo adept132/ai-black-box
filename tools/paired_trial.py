@@ -68,8 +68,8 @@ def diagnostics(path):
     return dict(command_chars=chars, commands=commands, retries_or_errors=errors)
 
 
-def inspect_run(root, order):
-    task, repeat, arm = PLAN[order - 1]
+def inspect_run(root, order, *, plan=PLAN, prepare=setup):
+    task, repeat, arm = plan[order - 1]
     run = root / f"{order:02}"
     result = dict(
         order=order, task=task, repeat=repeat, arm=arm, passed=False, usage=None
@@ -82,7 +82,7 @@ def inspect_run(root, order):
             return dict(result, reason="order"), None
         with TemporaryDirectory() as tmp:
             folder = Path(tmp) / "case"
-            prompt = setup(folder, task, arm)
+            prompt = prepare(folder, task, arm)
             sha = tasks.fingerprint(folder)
         if (
             meta["inputs"] != sha
@@ -152,16 +152,16 @@ def report(root):
     )
 
 
-def run_live(root, cli, model):
+def run_live(root, cli, model, *, plan=PLAN, prepare=setup):
     """Run only once into a new folder. Keep all transcripts local."""
     cli = cli.resolve(strict=True)
     binary = hashlib.sha256(cli.read_bytes()).hexdigest()
     root.mkdir(parents=True, exist_ok=False)
-    for i, (task, repeat, arm) in enumerate(PLAN, 1):
+    for i, (task, repeat, arm) in enumerate(plan, 1):
         run = root / f"{i:02}"
         run.mkdir()
         folder = run / "case"
-        prompt = setup(folder, task, arm)
+        prompt = prepare(folder, task, arm)
         meta = dict(
             order=i,
             task=task,
