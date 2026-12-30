@@ -16,6 +16,7 @@ logger = logging.getLogger(NAME)
 
 HELP_RU = {
     "Audit numeric report totals and context growth": "Сверить итоги и рост контекста числового отчёта",
+    "Select sessions started in the project and their descendants": "Выбрать начатые в проекте сеансы и их потомков",
     "Recalculate context growth from a numeric JSON report": "Пересчитать рост контекста из числового отчёта JSON",
     "Numeric JSON from scan --json": "Числовой отчёт scan --json",
     "Local diagnostics for Codex sessions.": "Локальная диагностика сеансов Codex.",

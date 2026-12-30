@@ -105,7 +105,10 @@ def read(folder, key, prefix):
     return r
 
 
-def source_key(paths):
+def source_key(paths, project_sessions=False):
+    if project_sessions:
+        return digest(("project-sessions-v1:" + source_key(paths)).encode())
+
     return digest(json.dumps([os.path.normcase(p.resolve()) for p in paths]).encode())
 
 
@@ -185,7 +188,7 @@ def preview(a, project, rows, now):
         schema=1,
         scope_version=SCOPE_VERSION,
     )
-    item["source"] = source_key(roots(a))
+    item["source"] = source_key(roots(a), getattr(a, "project_sessions", False))
     write(folder, item)
     return "preview", dict(
         preview_id=item["id"],
@@ -288,7 +291,16 @@ def run(a, version):
             from .experiments import execute
 
             return execute(a, project, paths, now, respond)
-        book = Ledger(paths, now - 30 * 86400000, now, "UTC")
+        from .project_sessions import scoped_ledger
+
+        book = scoped_ledger(
+            Ledger,
+            paths,
+            project,
+            now - 30 * 86400000,
+            now,
+            getattr(a, "project_sessions", False),
+        )
         scope = {key} if current else book.scope(project)
         if current and (key not in book.parents or key in book.ambiguous):
             return respond("scope_unknown")
@@ -403,7 +415,7 @@ def register(commands):
         dest="operation", required=True
     )
     ops = [apply] + [
-        experiments.add_parser(k) for k in ("start", "list", "check", "revert")
+        experiments.add_parser(k) for k in ("plan", "start", "list", "check", "revert")
     ]
     for p in ops:
         p.add_argument("--project", required=True)
@@ -414,6 +426,13 @@ def register(commands):
                 "--quality",
                 choices=["unknown", "same", "better", "worse"],
                 default="unknown",
+            )
+    for p in (prev, *ops):
+        if p.prog.split()[-1] not in ("list", "revert"):
+            p.add_argument(
+                "--project-sessions",
+                action="store_true",
+                help="Select sessions started in the project and their descendants",
             )
     for p in (prev, d, *ops):
         p.add_argument("--json", action="store_true")

@@ -1,6 +1,7 @@
 """One project-scoped experiment with an immutable baseline."""
 
 import json
+import time
 from collections import Counter, defaultdict
 from statistics import median
 
@@ -21,6 +22,7 @@ from .actions import (
     write,
 )
 from .analytics import Ledger
+from .project_sessions import scoped_ledger
 from .projects import SCOPE_VERSION
 from .window_metrics import DAY, summarize
 
@@ -234,6 +236,9 @@ def summary(e):
         start=e["start"],
         due=e["start"] + WEEK,
         manual=e["manual"],
+        project_sessions=e.get("project_sessions", False),
+        rollback_verified=e.get("rollback_verified"),
+        baseline_cutoff=e.get("baseline_cutoff", e["start"]),
     )
 
 
@@ -250,6 +255,54 @@ def recover(e, project, folder):
     write(folder, e)
 
 
+def plan(action, project, paths, now, folder, respond, scoped):
+    """Estimate eligibility without saving a baseline, preview or lock."""
+    if action not in RULES or action == "issue-draft":
+        return respond("unsupported_action")
+    for path in folder.glob("E*.json"):
+        entry = read(folder, path.stem, "E")
+        if entry and entry["status"] in ("active", "pending", "recovery_required"):
+            return respond("busy")
+    book = scoped_ledger(Ledger, paths, project, now - 30 * 86400000, now, scoped)
+    if book.code == 4:
+        return respond("unreadable", coverage=book.c, code=4)
+    if not applicable(book.report(book.scope(project))["calls"], action):
+        return respond("not_applicable", coverage=book.c, code=book.code)
+    profile = {}
+    sample = measure(
+        book, project, now - WEEK, now, profile=profile, experiment_id="preflight"
+    )
+    checks = compare(
+        action, sample, sample, WEEK, "unknown", profiles=(profile, profile)
+    )
+    sample.pop("distribution", None)
+    return respond(
+        "insufficient" if checks["reasons"] else "ready",
+        dict(
+            action=action,
+            from_ms=now - WEEK,
+            to_ms=now,
+            window_ms=WEEK,
+            baseline=checks["baseline"],
+            sample=sample,
+            reasons=checks["reasons"],
+        ),
+        book.c,
+        book.code,
+    )
+
+
+def matching_block(e, raw):
+    key = e["id"]
+    if raw.count(key.encode()) != 2:
+        return None
+    rule = block(key, e["action"], b"\r\n" if e["crlf"] else b"")
+    if e["prefix"]:
+        rule = ("\r\n" if e["crlf"] else "\n") + rule
+    part = rule.encode()
+    return part if digest(part) == e["block_hash"] and raw.count(part) == 1 else None
+
+
 def revert(e, project, folder, now, respond):
     if e["status"] == "cancelled":
         return respond("cancelled", summary(e))
@@ -257,21 +310,21 @@ def revert(e, project, folder, now, respond):
         return respond("conflict")
     if not e["manual"]:
         target, raw, current = snapshot(project)
-        key = e["id"]
-        if raw.count(key.encode()) != 2:
-            return respond("conflict")
-        rule = block(key, e["action"], b"\r\n" if e["crlf"] else b"")
-        if e["prefix"]:
-            rule = ("\r\n" if e["crlf"] else "\n") + rule
-        part = rule.encode()
-        if digest(part) != e["block_hash"] or raw.count(part) != 1:
+        part = matching_block(e, raw)
+        if part is None:
             return respond("conflict")
         if snapshot(project)[2] != current:
             return respond("conflict")
         if e["original"] is None and current == e["written"]:
             target.unlink()
+            expected = None
         else:
-            atomic(target, raw.replace(part, b"", 1))
+            restored = raw.replace(part, b"", 1)
+            atomic(target, restored)
+            expected = digest(restored)
+        if snapshot(project)[2] != expected:
+            return respond("conflict")
+        e["rollback_verified"] = True
     e.update(status="cancelled", cancelled=now)
     write(folder, e)
     return respond("cancelled", summary(e))
@@ -279,6 +332,9 @@ def revert(e, project, folder, now, respond):
 
 def execute(a, project, paths, now, respond):
     folder = storage(project)
+    scoped = getattr(a, "project_sessions", False)
+    if a.operation == "plan":
+        return plan(a.key, project, paths, now, folder, respond, scoped)
     if not folder.exists():
         return (
             respond("ok", dict(experiments=[]))
@@ -306,15 +362,24 @@ def execute(a, project, paths, now, respond):
                 return respond(e["status"], summary(e))
             if (
                 e.get("scope_version") != SCOPE_VERSION
-                or e["source"] != source_key(paths)
+                or e["source"] != source_key(paths, scoped)
                 or e["rules"] != 1
             ):
                 return respond("incomparable")
+
+            def rule_matches():
+                return e["manual"] or (
+                    not has_override(project, a.project)
+                    and matching_block(e, snapshot(project)[1]) is not None
+                )
+
+            if not rule_matches():
+                return respond("conflict", dict(**summary(e), reasons=["rule_changed"]))
             start = e["start"]
             end = min(now, start + WEEK)
             if end < start:
                 return respond("incomparable")
-            book = Ledger(paths, start - WEEK, end, "UTC")
+            book = scoped_ledger(Ledger, paths, project, start - WEEK, end, scoped)
             if book.code == 4:
                 return respond("unreadable", coverage=book.c, code=4)
             current_profile = {}
@@ -337,6 +402,12 @@ def execute(a, project, paths, now, respond):
                 quality,
                 profiles=(e.get("baseline_profile"), current_profile),
             )
+            if not rule_matches():
+                return respond("conflict", dict(**summary(e), reasons=["rule_changed"]))
+            result["quality_required"] = (
+                now >= start + WEEK and quality == "unknown" and not result["reasons"]
+            )
+            result["rule_verified"] = True if not e["manual"] else None
             e.update(checked=now, after=after, observed_profile=current_profile)
             if now >= start + WEEK:
                 e.update(
@@ -374,12 +445,17 @@ def execute(a, project, paths, now, respond):
             return respond("expired")
         if preview["template"] != digest(json.dumps(RULES[action]).encode()) or preview[
             "source"
-        ] != source_key(paths):
+        ] != source_key(paths, scoped):
             return respond("conflict")
-        book = Ledger(paths, now - 30 * 86400000, now, "UTC")
+        book = scoped_ledger(Ledger, paths, project, now - 30 * 86400000, now, scoped)
         rows = book.report(book.scope(project))["calls"]
         if book.code == 4 or not applicable(rows, action):
             return respond("not_applicable")
+        # A long scan must not consume part of the observation week.
+        cutoff = now
+        now = int(time.time() * 1000)
+        if now < cutoff or now >= preview["expires"]:
+            return respond("expired")
         baseline_profile = {}
         baseline = measure(
             book, project, now - WEEK, now, profile=baseline_profile, experiment_id=eid
@@ -389,6 +465,8 @@ def execute(a, project, paths, now, respond):
             id=eid,
             status="pending",
             start=now,
+            baseline_cutoff=cutoff,
+            project_sessions=scoped,
             rules=1,
             before=baseline,
             baseline_profile=baseline_profile,

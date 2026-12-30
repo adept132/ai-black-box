@@ -11,7 +11,7 @@ Respond in the user's language. For English terminal previews append `--lang en`
 
 ## Scope and privacy
 
-Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.9.5 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
+Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.9.6 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
 
 ## Diagnose
 
@@ -20,6 +20,8 @@ Run `ai-black-box diagnose --current --json` for the current thread or `ai-black
 Project aliases P01, P02 and group aliases G01, G02 belong to one report. Never pass them as preview or experiment keys. When showing a project recommendation, mention the observed signal and recheck applicability in the user-selected project. Treat profiles as estimates. An incomparable result from a previous scope version cannot support an effect claim.
 
 ## Apply
+
+Use `ai-black-box experiment plan <action_id> --project . --json` for a read-only baseline check. Report task and transition counts, incomplete coverage and reasons. Ready describes sample eligibility only. It does not authorize an edit.
 
 Recheck the project and the action with `ai-black-box action preview <action_id> --project . --json`. Use only documented action IDs. If the finding is absent, stale or conflicts with the applicable instructions, explain before changing anything. For temporary work skip preview, apply and experiment commands entirely. If the user specifies a synthetic --input or --home source, keep using that exact source for all commands. Do not promise cache hits or quota savings.
 

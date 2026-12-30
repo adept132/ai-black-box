@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.9.6 · Недельное наблюдение
+
+[Weekly observation](docs/versions/v0.9.6.md) adds a read-only baseline check, rule integrity checks and verified rollback. Перед применением можно проверить пригодность базы. При нарушении целостности правила итог не выводится.
+
 ## 0.9.5 · Качество и побочные эффекты
 
 [Trial quality](docs/versions/v0.9.5.md) separates failures, cache effects and graph preparation from paired results. В исходниках доступна проверка качества с учётом повторов и разброса результатов.

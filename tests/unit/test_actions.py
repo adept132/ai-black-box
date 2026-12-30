@@ -232,3 +232,209 @@ def test_short_windows_project_path(sandbox):
         length = ctypes.windll.kernel32.GetShortPathNameW(str(project), buf, len(buf))
         if 0 < length < len(buf):
             assert directory(buf.value) == project.resolve()
+
+
+def test_plan_is_read_only(sandbox):
+    project, cli = sandbox
+    plan = cli("experiment", "plan", "trim-output")
+    assert plan["status"] == "insufficient"
+    assert "few_tasks" in plan["data"]["reasons"]
+    assert not (project.parent / "state").exists()
+    assert not (project / "AGENTS.md").exists()
+    assert cli("experiment", "plan", "issue-draft")["status"] == "unsupported_action"
+
+
+@pytest.mark.parametrize("change", ["missing", "edited", "duplicate", "override"])
+def test_check_requires_intact_rule(sandbox, change):
+    project, cli = sandbox
+    key = cli("action", "preview", "trim-output")["data"]["preview_id"]
+    eid = cli("action", "apply", key)["data"]["experiment_id"]
+    assert cli("experiment", "plan", "trim-output")["status"] == "busy"
+    target = project / "AGENTS.md"
+    raw = target.read_bytes()
+    if change == "missing":
+        target.unlink()
+    elif change == "edited":
+        target.write_bytes(raw.replace(b"Black", b"Other"))
+    elif change == "duplicate":
+        target.write_bytes(raw + raw)
+    else:
+        (project / "AGENTS.override.md").write_bytes(b"override")
+    result = cli("experiment", "check", eid)
+    assert result["status"] == "conflict" and "delta" not in result["data"]
+    if change != "override":
+        assert cli("experiment", "revert", eid)["status"] == "conflict"
+    assert actions.read(actions.storage(project), eid, "E")["status"] == "active"
+
+
+def weekly_fixture(project, day, chars):
+    from datetime import UTC, datetime
+
+    events = []
+
+    def emit(second, kind, **payload):
+        ts = datetime.fromtimestamp(START / 1000 + 86400 * day + second, UTC)
+        events.append(
+            json.dumps(dict(timestamp=ts.isoformat(), type=kind, payload=payload))
+        )
+
+    node = f"node{day}"
+    emit(0, "session_meta", id=node, cwd=str(project))
+    for i in range(10):
+        turn = f"t{day}-{i}"
+        t = i * 10
+        emit(t, "event_msg", type="task_started", turn_id=turn)
+        emit(t, "turn_context", turn_id=turn, model="PRIVATE_MODEL")
+        for j in (1, 3):
+            if j == 3:
+                emit(
+                    t + 2,
+                    "response_item",
+                    type="function_call_output",
+                    output="x" * chars,
+                )
+            emit(
+                t + j,
+                "token_usage_record",
+                thread_id=node,
+                turn_id=turn,
+                response_id=f"{turn}-{j}",
+                usage=dict(
+                    input_tokens=10000, cached_input_tokens=500, output_tokens=30
+                ),
+            )
+        emit(t + 4, "event_msg", type="task_complete", turn_id=turn)
+    (project.parent / "logs" / f"p{day}.jsonl").write_text(
+        "\n".join(events) + "\n", encoding="utf8"
+    )
+
+
+def test_weekly_observation(sandbox, monkeypatch):
+    project, cli = sandbox
+    (project.parent / "logs" / "p.jsonl").unlink()
+    weekly_fixture(project, 0, 9000)
+    plan = cli("experiment", "plan", "trim-output")
+    assert plan["status"] == "ready", plan
+    assert plan["data"]["baseline"] == 100
+    path = project / "AGENTS.md"
+    path.write_bytes(b"original\r\n")
+    preview = cli("action", "preview", "trim-output")["data"]
+    eid = cli("action", "apply", preview["preview_id"])["data"]["experiment_id"]
+    weekly_fixture(project, 1, 300)
+    end = START + 3600000 + actions.WEEK
+    monkeypatch.setattr(actions.time, "time", lambda: (end - 1) / 1000)
+    interim = cli("experiment", "check", eid)
+    assert interim["status"] == "observing" and interim["data"]["remaining_ms"] == 1
+    assert interim["data"]["delta"] is None
+    monkeypatch.setattr(actions.time, "time", lambda: end / 1000)
+    final = cli("experiment", "check", eid)
+    assert final["status"] == "decreased", final
+    assert final["data"]["rule_verified"] and final["data"]["quality_required"]
+    assert final["data"]["delta_pp"] == -100
+    alert = cli("experiment", "check", eid, "--quality", "worse")
+    assert alert["status"] == "quality_warning" and alert["data"]["delta"] is None
+    path.write_bytes(path.read_bytes() + b"independent")
+    result = cli("experiment", "revert", eid)
+    assert result["status"] == "cancelled" and result["data"]["rollback_verified"]
+    assert path.read_bytes() == b"original\r\nindependent"
+    assert cli("experiment", "check", eid)["status"] == "cancelled"
+
+
+def test_expired_during_scan(sandbox, monkeypatch):
+    from ai_black_box import experiments
+
+    project, cli = sandbox
+    key = cli("action", "preview", "trim-output")["data"]["preview_id"]
+    original = experiments.Ledger
+
+    def slow_scan(*args, **kwargs):
+        book = original(*args, **kwargs)
+        monkeypatch.setattr(actions.time, "time", lambda: START / 1000 + 5401)
+        return book
+
+    monkeypatch.setattr(experiments, "Ledger", slow_scan)
+    assert cli("action", "apply", key)["status"] == "expired"
+    assert not (project / "AGENTS.md").exists()
+
+
+def test_change_during_check(sandbox, monkeypatch):
+    from ai_black_box import experiments
+
+    project, cli = sandbox
+    key = cli("action", "preview", "trim-output")["data"]["preview_id"]
+    eid = cli("action", "apply", key)["data"]["experiment_id"]
+    original = experiments.Ledger
+
+    def edited(*args, **kwargs):
+        book = original(*args, **kwargs)
+        (project / "AGENTS.md").write_bytes(b"user change")
+        return book
+
+    monkeypatch.setattr(experiments, "Ledger", edited)
+    assert cli("experiment", "check", eid)["status"] == "conflict"
+    assert "checked" not in actions.read(actions.storage(project), eid, "E")
+
+
+def test_session_tree_scope(sandbox):
+    project, cli = sandbox
+    logs = project.parent / "logs"
+
+    def header(name, **fields):
+        (logs / (name + ".jsonl")).write_text(
+            json.dumps(
+                dict(
+                    type="session_meta",
+                    timestamp="2026-01-01T00:00:00Z",
+                    payload=dict(id=name, **fields),
+                )
+            )
+            + "\n"
+        )
+
+    header("z", parent_thread_id="p")
+    header("a", source={"subagent": {"thread_spawn": {"parent_thread_id": "z"}}})
+    header("other", cwd=str(project.parent))
+    header("foreign", cwd=str(project), parent_thread_id="other")
+    with (logs / "other.jsonl").open("a") as stream:
+        stream.write("invalid\n")
+    plan = cli("experiment", "plan", "trim-output", "--project-sessions")
+    assert plan["coverage"]["root_sessions"] == 1
+    assert plan["coverage"]["descendant_sessions"] == 2
+    assert plan["coverage"]["excluded_files"] == 2
+    assert plan["coverage"]["invalid_lines"] == 0
+    assert plan["coverage"]["files_read"] == 3
+    assert not (project.parent / "state").exists()
+    key = cli("action", "preview", "trim-output", "--project-sessions")["data"][
+        "preview_id"
+    ]
+    assert cli("action", "apply", key)["status"] == "conflict"
+    assert not (project / "AGENTS.md").exists()
+    eid = cli("action", "apply", key, "--project-sessions")["data"]["experiment_id"]
+    assert cli("experiment", "check", eid)["status"] == "incomparable"
+    header("new", parent_thread_id="a")
+    checked = cli("experiment", "check", eid, "--project-sessions")
+    assert checked["coverage"]["descendant_sessions"] == 3
+    assert checked["status"] == "observing"
+    assert cli("experiment", "revert", eid)["data"]["rollback_verified"]
+
+
+def test_incomplete_session_tree(sandbox):
+    project, cli = sandbox
+    logs = project.parent / "logs"
+    (logs / "corrupt.jsonl").write_bytes(b"invalid\n")
+    result = cli("experiment", "plan", "trim-output", "--project-sessions")
+    assert result["coverage"]["unknown_headers"] == 1
+    assert "partial" in result["data"]["reasons"]
+
+
+def test_session_cycle_cannot_pass_as_complete(sandbox):
+    project, cli = sandbox
+    logs = project.parent / "logs"
+    for node, parent in (("a", "b"), ("b", "a"), ("c", "missing")):
+        payload = dict(id=node, cwd=str(project), parent_thread_id=parent)
+        (logs / (node + ".jsonl")).write_text(
+            json.dumps(dict(type="session_meta", payload=payload)) + "\n"
+        )
+    result = cli("experiment", "plan", "trim-output", "--project-sessions")
+    assert result["coverage"]["unlinked_sessions"] == 3
+    assert "partial" in result["data"]["reasons"]
