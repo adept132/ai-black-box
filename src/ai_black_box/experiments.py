@@ -27,7 +27,9 @@ from .projects import SCOPE_VERSION
 from .window_metrics import DAY, summarize
 
 
-def measure(book, project, start, end, *, profile=None, experiment_id=None):
+def measure(
+    book, project, start, end, *, profile=None, experiment_id=None, on_large=None
+):
     scope = book.scope(project)
     report = book.report(scope)
     completed = set()
@@ -76,6 +78,12 @@ def measure(book, project, start, end, *, profile=None, experiment_id=None):
         for x in rows
         if x["new_turn"] is False and not x["compacted"] and not x["has_image"]
     ]
+
+    if on_large is not None:
+        streams = {book.aliases[node]: items for node, items in scope.items()}
+        for call in eligible:
+            if "large_tool" in call["flags"]:
+                on_large(streams[call["log_alias"]][call["call_index"] - 1])
 
     def typical(k):
         return median(sum(x[k] for x in v) for v in tasks) if tasks else None
