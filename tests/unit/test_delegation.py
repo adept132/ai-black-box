@@ -432,3 +432,44 @@ def test_queue_breaks():
     tree, rows = streams()
     d = summarize(tree, rows, {3})
     assert d["coverage"]["breaks"] == 1 and not d["episodes"]
+
+
+def test_cached_queue_preserves_order_and_review(page):
+    with TemporaryDirectory() as tmp:
+        target = Path(tmp) / "cached.html"
+        html = render(sample(similarity=True), True, lang="en")
+        target.write_text(
+            html.replace("all.length >= 50000", "all.length >= 1"), "utf8"
+        )
+        page.goto(target.as_uri())
+        page.click("#delegation > summary")
+        page.click("#reviewQueue > summary")
+        page.wait_for_selector(".queueVerdict")
+        page.locator(".queueVerdict").first.select_option("waiting")
+        initial = page.inner_text("#reviewQueue")
+        for order in ("u", "matches", "duration"):
+            page.select_option("#queueSort", order)
+        assert page.inner_text("#reviewQueue") == initial
+        page.select_option("#frole", index=1)
+        assert not page.locator(".queueCard").count()
+        page.select_option("#frole", index=0)
+        assert page.locator(".queueVerdict").first.input_value() == "waiting"
+        assert page.inner_text("#reviewQueue") == initial
+        assert page.evaluate("""() => {
+          const snapshot=()=>JSON.stringify([view.map(x=>x[queueIndex]),peaks.map(x=>x[queueIndex]),
+             $("cards").textContent,$("reviewQueue").innerText]);
+          for (const option of $("sort").options) {
+            $("sort").value=option.value;
+            $("fclass").value="";
+            draw();
+            $("fclass").value="A";
+            draw();
+            if (!selectionMasks.has(view)) return false;
+            const fast=snapshot();
+            selections.clear();
+            draw();
+            if (snapshot()!==fast) return false;
+          }
+          return true;
+        }""")
+        page.goto("about:blank")

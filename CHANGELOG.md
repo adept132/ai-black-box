@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.10.0 · Фильтры очереди
+
+[Queue filters](docs/versions/v0.10.0.md) reuse overlap fragments and sorted calls. На 100 тыс. вызовов медианы фильтрации с открытой очередью снизились с 786 до 125 мс и с 1 401 до 142 мс.
+
 ## 0.9.9 · Аудит готовности
 
 [Readiness audit](docs/versions/v0.9.9.md) checks trial claims and scale budgets, extends upgrade and downgrade coverage. Проверка ограничений эксперимента, производительности, приватности и сохранности отчётов при смене версии.

@@ -55,7 +55,8 @@ const df = new Intl.DateTimeFormat("sv-SE", {
   shift = (d, i) =>
     new Date(Date.parse(d) + 86400000 * i).toISOString().slice(0, 10);
 // Keep one shape for decoded calls and drop transport arrays once decoded.
-const shape = Object.fromEntries(["action", "pair", ...D.columns, "day", "role"].map(k => [k, null]));
+const queueIndex = Symbol("queueIndex");
+const shape = Object.fromEntries(["action", "pair", ...D.columns, "day", "role", queueIndex].map(k => [k, null]));
 const logs = {}, days = new Map(), all = D.calls;
 const dayBucket = D.timezone === "UTC" ? 86400000 : 60000;
 const roles = [tr("Основной"), tr("Субагент")];
@@ -64,6 +65,7 @@ const choices = Object.fromEntries(
 );
 for (let row = 0; row < all.length; row++) {
   const a = all[row], x = { ...shape };
+  x[queueIndex] = row;
   x.pair = D.pair_keys?.[D.pair_codes[row]];
   x.action = D.actions[a[D.columns.length]];
   for (let i = 0; i < D.columns.length; i++) {
@@ -457,6 +459,7 @@ let selectionMs = 0,
 // Keep at most two selections, only in this tab. Sort operations copy the array.
 const largeReport = all.length >= 50000;
 const selections = new Map();
+const selectionMasks = new WeakMap();
 let weeklyObserver;
 function renderWeeks() {
   const weeks = $("weeks");
@@ -520,6 +523,12 @@ function selectRows(a, b) {
     input = 0,
     cached = 0,
     output = 0;
+  // A narrower selection preserves the stable ordering of the full table.
+  // Retain masks only while the corresponding cached views are reachable.
+  const sorted = largeReport && [...selections.values()].find(
+    result => result.view.length === all.length && result.order === order,
+  );
+  const mask = sorted ? new Uint8Array(all.length) : null;
   view = [];
   let primary;
   for (const x of weeklyRows) {
@@ -530,7 +539,8 @@ function selectRows(a, b) {
       x.day > b
     )
       continue;
-    view.push(x);
+    if (mask) mask[x[queueIndex]] = 1;
+    else view.push(x);
     if (!primary || byU(x, primary) < 0) primary = x;
     u += x.uncached;
     input += x.input;
@@ -543,18 +553,24 @@ function selectRows(a, b) {
     if (!groups.has(x.log_alias)) groups.set(x.log_alias, []);
     groups.get(x.log_alias).push(x);
   }
-  if (order !== "uncached")
-    peaks = view.filter((x) => x.class !== "D" || x.flags.length).sort(byU);
-  view.sort(
-    order === "uncached"
-      ? byU
-      : (x, y) => y[order] - x[order] || x.timestamp_ms - y.timestamp_ms,
-  );
-  if (order === "uncached")
-    peaks = view.filter((x) => x.class !== "D" || x.flags.length);
+  if (sorted) {
+    view = sorted.view.filter(x => mask[x[queueIndex]]);
+    peaks = sorted.peaks.filter(x => mask[x[queueIndex]]);
+    selectionMasks.set(view, mask);
+  } else {
+    if (order !== "uncached")
+      peaks = view.filter((x) => x.class !== "D" || x.flags.length).sort(byU);
+    view.sort(
+      order === "uncached"
+        ? byU
+        : (x, y) => y[order] - x[order] || x.timestamp_ms - y.timestamp_ms,
+    );
+    if (order === "uncached")
+      peaks = view.filter((x) => x.class !== "D" || x.flags.length);
+  }
   selectionMs = performance.now() - startTime;
   const result = {
-    view, peaks,
+    view, peaks, order,
     u,
     input,
     cached,
@@ -2580,33 +2596,60 @@ function setupQueue(panel,data,relations) {
   const size=6;
   let dirty=true, offset=0, candidates=[], rows=[], filtered=[];
   const time=ms=>df.format(ms)+"."+String(ms%1000).padStart(3,"0");
-  function collect() {
-    if (!queue.open || !dirty) return;
-    dirty=false;
-    candidates=[];
-    const visible=new Set($("dateError").textContent ? [] : view);
-    const tasks=new Set();
-    let excluded=0;
+  // Build immutable fragments only when the queue is first opened. Each
+  // fragment keeps its identity through period, sort and verdict changes.
+  let fragments;
+  const scopes=new WeakMap();
+  function buildFragments() {
+    fragments=[];
     for (const e of data.episodes) {
       const key=[e.project,e.dialog,e.task].join(" · ");
       for (const r of e.runs || []) {
         const [a,b]=r.evidence.map(side=>logs[side.stream]);
         for (const f of delegationPieces(r)) {
           const left=a[f.i], right=b[f.j];
-          if (!visible.has(left) || !visible.has(right) || !visible.has(a[f.i-1]) || !visible.has(b[f.j-1])) {
-            excluded++;
-            continue;
-          }
-          tasks.add(key);
           const sim=f.similarity;
           const matches=sim && (sim.requests!==null || sim.outputs!==null)
             ? Number(sim.requests===true)+Number(sim.outputs===true) : -1;
-          const id=[left.log_alias,left.call_index,right.log_alias,right.call_index].join("/");
-          candidates.push({id,key,relation:e.relation,left,right,from:f.from,to:f.to,
+          fragments.push({index:fragments.length,key,relation:e.relation,left,right,from:f.from,to:f.to,
+            startLeft:a[f.i-1][queueIndex],startRight:b[f.j-1][queueIndex],
             duration:f.to-f.from,u:left.uncached+right.uncached,matches,sim});
         }
       }
     }
+    fragments.sort((a,b)=>b.duration-a.duration || a.from-b.from);
+  }
+  function scopeRows() {
+    if ($("dateError").textContent || !view.length) return {items:[],tasks:new Set()};
+    const saved=scopes.get(view);
+    if (saved) return saved;
+    const full=view.length===all.length;
+    let visible=selectionMasks.get(view);
+    if (!full && !visible) {
+      visible=new Uint8Array(all.length);
+      for (const x of view) visible[x[queueIndex]]=1;
+    }
+    const items=full ? fragments : [];
+    const tasks=new Set();
+    for (const f of fragments) {
+      if (visible) {
+        if (!visible[f.startLeft] || !visible[f.startRight] ||
+            !visible[f.left[queueIndex]] || !visible[f.right[queueIndex]]) continue;
+        items.push(f);
+      }
+      tasks.add(f.key);
+    }
+    const result={items,tasks};
+    scopes.set(view,result);
+    return result;
+  }
+  function collect() {
+    if (!queue.open || !dirty) return;
+    dirty=false;
+    if (!fragments) buildFragments();
+    const {items,tasks}=scopeRows();
+    candidates=items;
+    const excluded=fragments.length-items.length;
     const chosen=task.value;
     task.replaceChildren(new Option(tr("Все задачи"),""));
     for (const key of [...tasks].sort()) task.add(new Option(key,key));
@@ -2619,19 +2662,29 @@ function setupQueue(panel,data,relations) {
     select();
   }
   function select() {
-    filtered=candidates.filter(x=>(!task.value || task.value===x.key) &&
-      (!relation.value || relation.value===x.relation) &&
-      (!signal?.value || (signal.value==="match" ? x.matches>0 : x.matches<0)));
-    filtered.sort((a,b)=>b[sort.value]-a[sort.value] || a.from-b.from);
+    const chosen=task.value, type=relation.value, match=signal?.value, order=sort.value;
+    filtered=chosen || type || match ? candidates.filter(x=>(!chosen || chosen===x.key) &&
+      (!type || type===x.relation) &&
+      (!match || (match==="match" ? x.matches>0 : x.matches<0))) : candidates;
+    if (order!=="duration") {
+      if (filtered===candidates) filtered=candidates.slice();
+      filtered.sort((a,b)=>b[order]-a[order] || a.from-b.from || a.index-b.index);
+    }
     updateReview(0);
   }
   function updateReview(start) {
     const totals=new Map(labels.map(([id])=>[id,0]));
-    rows=[];
-    for (const x of filtered) {
-      const id=verdicts.get(x.id) || "";
-      totals.set(id,totals.get(id)+1);
-      if (review.value==="*" || review.value===id) rows.push(x);
+    const selected=review.value;
+    if (!verdicts.size) {
+      totals.set("",filtered.length);
+      rows=selected==="*" || selected==="" ? filtered : [];
+    } else {
+      rows=selected==="*" ? filtered : [];
+      for (const x of filtered) {
+        const id=verdicts.get(x) || "";
+        totals.set(id,totals.get(id)+1);
+        if (selected===id) rows.push(x);
+      }
     }
     for (const [i,[id,label]] of labels.entries())
       review.options[i+1].text=label+" · "+n(totals.get(id));
@@ -2670,10 +2723,10 @@ function setupQueue(panel,data,relations) {
       }
       const verdict=element(element(card,"label",tr("Ваша оценка фрагмента")),"select","","queueVerdict");
       for (const [id,label] of labels) verdict.add(new Option(label,id));
-      verdict.value=verdicts.get(row.id) || "";
+      verdict.value=verdicts.get(row) || "";
       verdict.onchange=()=>{
-        if (verdict.value) verdicts.set(row.id,verdict.value);
-        else verdicts.delete(row.id);
+        if (verdict.value) verdicts.set(row,verdict.value);
+        else verdicts.delete(row);
         const removed=review.value!=="*" && review.value!==verdict.value;
         updateReview(removed ? offset : null);
         if (removed) (cards.querySelector(".queueVerdict") || review).focus();
