@@ -3,7 +3,9 @@
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
+from statistics import StatisticsError, correlation
 
 from .growth import EXCLUSIONS
 from .replay import number, validated_rows
@@ -29,6 +31,35 @@ def share(part, whole):
     return round(part / whole, 6) if whole else None
 
 
+def rank_link(rows, column):
+    """Spearman correlation with average ranks for ties, null for constant samples."""
+    if len(rows) < 2:
+        return None
+
+    def ranks(index):
+        values = [row[index] for row in rows]
+        counts = Counter(values)
+        positions = {}
+        start = 0
+        for value in sorted(counts):
+            positions[value] = start + (counts[value] - 1) / 2
+            start += counts[value]
+        return [positions[x] for x in values]
+
+    try:
+        return round(correlation(ranks(column), ranks(2)), 6)
+    except StatisticsError:
+        return None
+
+
+def associations(rows):
+    return dict(
+        pairs=len(rows),
+        current_chars=rank_link(rows, 0),
+        prior_chars=rank_link(rows, 1),
+    )
+
+
 def audit(data):
     if number(data["schema_version"]) != 2 or number(data["growth_version"]) != 1:
         raise ValueError
@@ -49,6 +80,7 @@ def audit(data):
         delta_cached=0,
         delta_uncached=0,
     )
+    samples = {False: [], True: []}
     previous = None
     for row, *_ in validated_rows(calls):
         for key in FIELDS:
@@ -69,7 +101,11 @@ def audit(data):
             observed["pairs"] += 1
             for key in ("input", "cached", "uncached"):
                 observed["delta_" + key] += row[key] - previous[key]
-            gain = max(0, row["input"] - previous["input"])
+            delta = row["input"] - previous["input"]
+            samples[row["child"]].append(
+                (row["tool_chars"], previous["tool_chars"], delta)
+            )
+            gain = max(0, delta)
             observed["growth"] += gain
             observed["positive"] += int(gain > 0)
             if row["tool_chars"]:
@@ -112,6 +148,11 @@ def audit(data):
         reported_coverage={
             key: number(coverage[key]) for key in SIGNALS if key in coverage
         },
+        growth_spearman=dict(
+            all=associations(samples[False] + samples[True]),
+            root=associations(samples[False]),
+            child=associations(samples[True]),
+        ),
         savings=None,
     )
 

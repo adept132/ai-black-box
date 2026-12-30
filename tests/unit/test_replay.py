@@ -335,3 +335,14 @@ def test_audit_empty(folder, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "empty"
     assert all(v is None for v in result["shares"].values())
+
+
+def test_growth_associations_ties_and_constants():
+    from ai_black_box.metric_audit import associations
+
+    assert associations([]) == dict(pairs=0, current_chars=None, prior_chars=None)
+    assert associations([(1, 0, 1), (1, 0, 1), (3, 0, 4)]) == dict(
+        pairs=3, current_chars=1, prior_chars=None
+    )
+    assert associations([(1, 1, -1), (2, 2, -2)])["current_chars"] == -1
+    assert associations([(1, 1, 0)])["prior_chars"] is None

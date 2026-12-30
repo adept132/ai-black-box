@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.9.2 · Воспроизводимые задачи
+
+[12 practical tasks](docs/versions/v0.9.2.md) with fixed inputs and JSON grading. Audit tool text size against input growth. В исходники добавлены 12 задач, проверка ответов и расхода. В audit-metrics добавлена связь объёма вывода инструментов с ростом входа.
+
 ## 0.9.1 · Сверка метрик
 
 [Audit exported Codex metrics](docs/versions/v0.9.1.md) with audit-metrics. Compare totals, growth and eligibility coverage offline. Команда сверяет итоги, рост входа и охват по вызовам и расходу. Эффект рекомендаций остаётся неизвестным.
