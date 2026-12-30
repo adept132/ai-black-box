@@ -112,7 +112,12 @@ def benchmark(root, count, cycles):
     assert data["snapshot"]["all"]["pairs"] > 0
     html = root / "report.html"
     html.write_bytes(
-        render(report, release_calls=True, as_bytes=True, lang="en" if count == 250000 else "ru")
+        render(
+            report,
+            release_calls=True,
+            as_bytes=True,
+            lang="en" if count == 250000 else "ru",
+        )
     )
     fragments = sum(e["fragments"] for e in data["episodes"])
     del data
