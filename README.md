@@ -4,6 +4,8 @@
 
 [![Apache 2.0](assets/brand/license.svg)](LICENSE) ![Python 3.12–3.13](assets/brand/python.svg) ![Windows x64](assets/brand/platform.svg)
 
+[Platform results, installation, upgrades and removal](docs/versions/v0.9.0.md)
+
 **See where your Codex tokens go.** Find the largest uncached input, compare adjacent calls and inspect how much work came from subagents. AI Black Box reads local sessions and builds a self-contained HTML report.
 
 [Run the demo](#run-the-demo) · [Watch the walkthrough](assets/animations/walkthrough.gif) · [Mobile view](assets/screenshots/mobile.png)

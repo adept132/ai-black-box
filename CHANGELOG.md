@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.9.0 · Установка из исходников
+
+[Platform checks](docs/versions/v0.9.0.md) cover fresh installs, upgrades from 0.8.7, offline CLI scans, bilingual HTML and JSON exports and uninstall.
+
+[Матрица проверок](docs/versions/v0.9.0.md) охватывает установку, обновление с 0.8.7, автономный запуск CLI, экспорт HTML и JSON на двух языках и удаление.
+
 ## 0.8.7 · Приёмка импорта
 
 [Check all 24 profiles](docs/versions/v0.8.7.md) offline with `import-profiles`. Synthetic coverage only. All profiles remain experimental.

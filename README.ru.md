@@ -4,6 +4,8 @@
 
 [![Apache 2.0](assets/brand/license.svg)](LICENSE) ![Python 3.12–3.13](assets/brand/python.svg) ![Windows x64](assets/brand/platform.svg)
 
+[Установка, обновление и удаление по платформам](docs/versions/v0.9.0.md)
+
 **Узнайте, на что уходят токены Codex.** Откройте локальный отчёт, найдите пик входа вне кеша и сравните его с соседними вызовами. Демо работает без личной истории Codex.
 
 [Первый запуск Windows](START-HERE.md) · [Анимация на английском](assets/animations/walkthrough.gif) · [Мобильный экран](assets/screenshots/ru/mobile.png)
