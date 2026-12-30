@@ -1,3 +1,5 @@
+import base64
+import zlib
 from datetime import UTC, datetime
 from operator import itemgetter
 from pathlib import Path
@@ -9,6 +11,75 @@ import orjson
 from .analytics import Ledger
 
 UI = Path(__file__).parent / "ui"
+
+
+PACK_AT = 50_000
+
+
+def _packed_html(template, payload, header, chunks):
+    """Keep an immediately readable summary ahead of the compressed snapshot."""
+    coverage = payload["coverage"]
+    summary = (
+        orjson.dumps(
+            dict(
+                totals=payload["totals"],
+                period=payload["period"],
+                timezone=payload["timezone"],
+                read=coverage["files_read"],
+                seen=coverage["files_seen"],
+                archive=payload.get("archive_only", False),
+                partial=bool(payload["warnings"]) and not payload.get("archive_only"),
+            )
+        )
+        .decode()
+        .replace("<", "\\u003c")
+    )
+    compressor = zlib.compressobj(level=1, wbits=31)
+    compressed = bytearray(compressor.compress(header))
+    for i, chunk in enumerate(chunks):
+        if i:
+            compressed.extend(compressor.compress(b","))
+        compressed.extend(compressor.compress(chunk))
+    compressed.extend(compressor.compress(b"]}"))
+    compressed.extend(compressor.flush())
+    chunks.clear()
+    # The encoded data is inert. Only the bundled scripts execute, under the
+    # same offline CSP as the ordinary report. No eval or network fallback.
+    top, rest = template.split('<a class="skip"', 1)
+    top = top.replace("<html lang=", '<html class="opening" lang=', 1)
+    body, app = rest.split("<script>const D=/*DATA*/;", 1)
+    app = app.removesuffix("\n").removesuffix("</script></html>")
+    intro = (UI / "overview.html").read_text("utf8")
+    boot = (UI / "large.js").read_text("utf8")
+    front = (
+        top
+        + intro
+        + "<script>"
+        + boot
+        + "\nshowOverview("
+        + summary
+        + ");</script>"
+        + '<a class="skip"'
+        + body
+        + '<script id="packed" type="application/octet-stream">'
+    )
+    tail = (
+        """</script><script>
+function startReport(D) {
+"""
+        + app
+        + """
+  // Keep the same inspection hooks as the uncompressed viewer.
+  Object.assign(window, {D, $, draw, sum});
+  Object.defineProperties(window, {
+    view: {get: () => view},
+    selectionMs: {get: () => selectionMs}
+  });
+}
+unpackReport();
+</script></html>"""
+    )
+    return b"".join((front.encode(), base64.b64encode(compressed), tail.encode()))
 
 
 def render(
@@ -27,6 +98,7 @@ def render(
 
     if lang not in ("ru", "en"):
         raise ValueError("Unsupported report language")
+    packed = len(report["calls"]) >= PACK_AT and not demo
     payload = report.copy()
     if episodes:
         from .episodes import analyze
@@ -111,6 +183,9 @@ def render(
         .replace("/*JS*/", (UI / "app.js").read_text("utf8"))
         .replace("/*EN*/", (UI / "en.json").read_text("utf8").replace("<", "\\u003c"))
     )
+    if packed:
+        html = _packed_html(template, payload, header, chunks)
+        return html if as_bytes else html.decode()
     prefix, suffix = template.encode().split(b"/*DATA*/")
     parts = [prefix, header.replace(b"<", b"\\u003c")]
     for i, chunk in enumerate(chunks):

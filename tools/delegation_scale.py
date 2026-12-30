@@ -145,7 +145,19 @@ def benchmark(root, count, cycles):
         tab.set_default_timeout(120000)
         tab.goto(html.resolve().as_uri())
         result["edge"] = b.version
-        result["load_ms"] = round(tab.evaluate("performance.now()"))
+        tab.wait_for_function("""() => !document.documentElement.classList.contains('opening') ||
+            performance.getEntriesByName('report-error').length""")
+        assert not tab.evaluate("performance.getEntriesByName('report-error').length")
+        result["ready_ms"] = round(
+            tab.evaluate(
+                "performance.getEntriesByName('report-ready')[0]?.startTime ?? performance.now()"
+            )
+        )
+        result["load_ms"] = round(
+            tab.evaluate(
+                "performance.getEntriesByName('overview-painted')[0]?.startTime ?? performance.now()"
+            )
+        )
         tab.evaluate("window.openStart=performance.now()")
         tab.click("#delegation > summary")
         tab.click("#reviewQueue > summary")

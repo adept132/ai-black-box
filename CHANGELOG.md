@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.10.2 · Автономные отчёты
+
+[Offline reports](docs/versions/v0.10.2.md) show totals before decoding large snapshots. Для отчётов от 50 000 вызовов используется встроенное сжатие gzip. Для открытия подробностей нужен браузер с DecompressionStream.
+
 ## 0.10.1 · Ресурсы анализа
 
 [Scan performance](docs/versions/v0.10.1.md) covers one-shot scans, task-level endpoint counts and batched HTML encoding. При создании автономного отчёта анализатор освобождает обработанные записи и собирает HTML блоками UTF-8.

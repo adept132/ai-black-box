@@ -63,15 +63,34 @@ const roles = [tr("Основной"), tr("Субагент")];
 const choices = Object.fromEntries(
   ["project_alias", "group_alias", "model", "role", "class", "flags"].map(k => [k,new Set()]),
 );
-for (let row = 0; row < all.length; row++) {
-  const a = all[row], x = { ...shape };
-  x[queueIndex] = row;
-  x.pair = D.pair_keys?.[D.pair_codes[row]];
-  x.action = D.actions[a[D.columns.length]];
+// A fixed layout avoids millions of dynamic property assignments on the
+// common path. Fall back to the supplied schema for any other column order.
+const layout = "project_alias project_source log_alias group_alias call_index task_alias timestamp_ms model input cached uncached output reasoning gap_ms new_turn compacted tool_chars has_image child class flags pause_bin low";
+const commonLayout = D.columns.join(" ") === layout;
+function decodeCall(a, row) {
+  const dict = D.dictionaries;
+  const pair = D.pair_keys?.[D.pair_codes[row]];
+  const action = D.actions[a[D.columns.length]];
+  if (commonLayout) return {
+    action, pair,
+    project_alias: dict[0][a[0]], project_source: dict[1][a[1]],
+    log_alias: dict[2][a[2]], group_alias: dict[3][a[3]],
+    call_index: a[4], task_alias: a[5], timestamp_ms: a[6],
+    model: dict[7][a[7]], input: a[8], cached: a[9], uncached: a[10],
+    output: a[11], reasoning: a[12], gap_ms: a[13],
+    new_turn: dict[14][a[14]], compacted: dict[15][a[15]],
+    tool_chars: a[16], has_image: dict[17][a[17]], child: dict[18][a[18]],
+    class: dict[19][a[19]], flags: a[20], pause_bin: dict[21][a[21]],
+    low: dict[22][a[22]], day:null, role:null, [queueIndex]:row
+  };
+  const x = { ...shape, action, pair, [queueIndex]:row };
   for (let i = 0; i < D.columns.length; i++) {
-    const dict = D.dictionaries[i];
-    x[D.columns[i]] = dict === null ? a[i] : dict[a[i]];
+    x[D.columns[i]] = dict[i] === null ? a[i] : dict[i][a[i]];
   }
+  return x;
+}
+for (let row = 0; row < all.length; row++) {
+  const x = decodeCall(all[row],row);
   (logs[x.log_alias] ??= []).push(x);
   const bucket = Math.floor(x.timestamp_ms / dayBucket);
   if (!days.has(bucket)) days.set(bucket, date(x.timestamp_ms));

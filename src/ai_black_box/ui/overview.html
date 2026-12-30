@@ -1,0 +1,11 @@
+<style>
+.opening body > :not(#overview) {display:none!important}
+#overviewCards {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px}
+#overviewCards strong {display:block;font-size:clamp(18px,2vw,26px);letter-spacing:-.6px;overflow-wrap:anywhere}
+#overviewCards div:nth-child(4) {color:var(--accent)}
+#overviewStatus {padding:18px;background:var(--panel);color:white;border-radius:12px}
+</style>
+<div id="overview"><header><div><b>AI Black Box</b><a id="overviewLanguage"></a></div></header>
+<main><div class="line"><h1 id="overviewTitle"></h1><span id="overviewPeriod"></span></div>
+<p id="overviewHealth"></p><section id="overviewCards"></section>
+<p role="status" id="overviewStatus"></p></main></div>
