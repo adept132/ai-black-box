@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.9.3 · Проверка рекомендаций
+
+[Paired trials](docs/versions/v0.9.3.md) compare three recommendations in AB and BA order. Offline grading preserves failures. В исходниках доступны парные проверки фильтрации, выборочного чтения и краткой передачи результата.
+
 ## 0.9.2 · Воспроизводимые задачи
 
 [12 practical tasks](docs/versions/v0.9.2.md) with fixed inputs and JSON grading. Audit tool text size against input growth. В исходники добавлены 12 задач, проверка ответов и расхода. В audit-metrics добавлена связь объёма вывода инструментов с ростом входа.
