@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.9.9 · Аудит готовности
+
+[Readiness audit](docs/versions/v0.9.9.md) checks trial claims and scale budgets, extends upgrade and downgrade coverage. Проверка ограничений эксперимента, производительности, приватности и сохранности отчётов при смене версии.
+
 ## 0.9.8 · Синтетические задачи и контроль расхода
 
 [ParcelTown](docs/versions/v0.9.8.md) compares code changes, quality and token usage in paired CLI runs. Контрольные расхождения после сжатия с нулевой записью и прежним итогом выделены отдельно. Подсчёт токенов сохранён.

@@ -88,7 +88,8 @@ def lifecycle(work, previous):
                 "--python",
                 sys.executable,
             ],
-            env=dict(os.environ, UV_PROJECT_ENVIRONMENT=str(env)),
+            # A DLL loaded from a hard-linked uv cache can block cleanup on Windows.
+            env=dict(os.environ, UV_PROJECT_ENVIRONMENT=str(env), UV_LINK_MODE="copy"),
             cwd=source,
             check=True,
         )
@@ -97,17 +98,10 @@ def lifecycle(work, previous):
 
     reports = work / "saved reports"
     reports.mkdir()
-    if previous:
-        install(previous, "0.8.7")
-        cli("demo", "--out", reports / "previous.html")
-    before = digest(reports)
-    install(ROOT, VERSION)
-    if digest(reports) != before:
-        raise RuntimeError("Upgrade changed existing reports")
-    json.loads(cli("doctor", "--json"))
-    for lang in ("en", "ru"):
-        html = reports / f"{lang}.html"
-        data = reports / f"{lang}.json"
+
+    def scan(label, lang):
+        html = reports / f"{label}.html"
+        data = reports / f"{label}.json"
         cli(
             "scan",
             "--input",
@@ -126,14 +120,42 @@ def lifecycle(work, previous):
             data,
             code=3,
         )
-        totals = json.loads(data.read_bytes())["totals"]
-        if (
-            totals["calls"] != 7
-            or totals["uncached"] != 316001
-            or b"</html>" not in html.read_bytes().lower()
-        ):
-            raise RuntimeError("Unexpected scan or export")
+        raw = data.read_bytes()
+        page = html.read_bytes()
+        if b"PRIVATE_" in raw or b"PRIVATE_" in page or b"</html>" not in page.lower():
+            raise RuntimeError("Fixture marker leaked or HTML incomplete")
+        parsed = json.loads(raw)
+        totals = parsed["totals"]
+        if totals["calls"] != 7 or totals["uncached"] != 316001:
+            raise RuntimeError("Unexpected scan totals")
+        return {
+            key: parsed[key] for key in ("schema_version", "totals", "calls", "groups")
+        }
+
+    if previous:
+        version = tomllib.loads((previous / "pyproject.toml").read_text("utf8"))[
+            "project"
+        ]["version"]
+        if version not in ("0.8.7", "0.9.8"):
+            raise ValueError("Unsupported baseline")
+        install(previous, version)
+        baseline = scan("baseline", "en")
+        cli("demo", "--out", reports / "previous.html")
+    before = digest(reports)
+    install(ROOT, VERSION)
+    if digest(reports) != before:
+        raise RuntimeError("Upgrade changed existing reports")
+    json.loads(cli("doctor", "--json"))
+    for lang in ("en", "ru"):
+        current = scan(lang, lang)
+        if previous and current != baseline:
+            raise RuntimeError("Upgrade changed core scan results")
     saved = digest(reports)
+    if previous:
+        install(previous, version)
+        if saved != digest(reports) or scan("downgrade", "en") != baseline:
+            raise RuntimeError("Downgrade changed saved reports or scan results")
+        saved = digest(reports)
     subprocess.run(
         ["uv", "pip", "uninstall", "--python", python, "ai-black-box"],
         cwd=work,
@@ -163,14 +185,17 @@ if __name__ == "__main__":
         # canonicalize our own workspace, never user-supplied scan inputs.
         root = Path(tmp).resolve(strict=True)
         lifecycle(root / "fresh install", None)
-        lifecycle(root / "upgrade", Path(sys.argv[1]).resolve())
+        if len(sys.argv) < 2:
+            raise ValueError("Provide at least one baseline checkout")
+        for i, path in enumerate(sys.argv[1:]):
+            lifecycle(root / f"upgrade {i}", Path(path).resolve())
     result = " | ".join(
         [
             platform.platform(),
             platform.machine(),
             platform.python_version(),
             VERSION,
-            "fresh + upgrade, offline scan EN/RU, HTML + JSON, uninstall passed",
+            "fresh + upgrade + downgrade, offline scan EN/RU, HTML + JSON, uninstall passed",
         ]
     )
     print(result)

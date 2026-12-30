@@ -28,10 +28,15 @@ jobs:
           ref: f194a3b3083b59f347782f48c26c70a1882fbed2 # v0.8.7
           path: build/previous
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c9a8296a3406c9aafa894fe1e15afc96f51398db # v0.9.8
+          path: build/latest
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
       - uses: astral-sh/setup-uv@v6
         with:
           version: '0.14.0'
-      - run: python tools/check_platform.py build/previous
+      - run: python tools/check_platform.py build/previous build/latest
