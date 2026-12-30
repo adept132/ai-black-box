@@ -15,6 +15,7 @@ logger = logging.getLogger(NAME)
 
 
 HELP_RU = {
+    "Audit numeric report totals and context growth": "Сверить итоги и рост контекста числового отчёта",
     "Recalculate context growth from a numeric JSON report": "Пересчитать рост контекста из числового отчёта JSON",
     "Numeric JSON from scan --json": "Числовой отчёт scan --json",
     "Local diagnostics for Codex sessions.": "Локальная диагностика сеансов Codex.",
@@ -120,6 +121,10 @@ def build_parser(language="ru") -> Parser:
     doctor.add_argument(
         "--json", action="store_true", help="Print machine-readable output"
     )
+    audit = commands.add_parser(
+        "audit-metrics", help=label("Audit numeric report totals and context growth")
+    )
+    audit.add_argument("--input", required=True, help="Numeric JSON from scan --json")
     replay = commands.add_parser(
         "replay-growth",
         help=label("Recalculate context growth from a numeric JSON report"),
@@ -301,6 +306,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .usage_import import run
 
         return run(args)
+    if args.command == "audit-metrics":
+        from .metric_audit import run
+
+        return run(args.input, args.lang)
     if args.command == "replay-growth":
         from .replay import run
 

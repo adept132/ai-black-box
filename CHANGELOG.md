@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.9.1 · Сверка метрик
+
+[Audit exported Codex metrics](docs/versions/v0.9.1.md) with audit-metrics. Compare totals, growth and eligibility coverage offline. Команда сверяет итоги, рост входа и охват по вызовам и расходу. Эффект рекомендаций остаётся неизвестным.
+
 ## 0.9.0 · Установка из исходников
 
 [Platform checks](docs/versions/v0.9.0.md) cover fresh installs, upgrades from 0.8.7, offline CLI scans, bilingual HTML and JSON exports and uninstall.

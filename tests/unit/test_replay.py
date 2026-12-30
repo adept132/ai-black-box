@@ -269,3 +269,69 @@ def test_tool_groups_report(folder, capsys, page, lang):
     assert ("Малая выборка" if lang == "ru" else "Small sample") in body
     assert ("не доказывает" if lang == "ru" else "does not establish") in body
     assert page.evaluate("document.documentElement.scrollWidth") <= 360
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+def test_audit_metrics(folder, capsys, lang):
+    out, data = fixture(folder, capsys)
+    data["coverage"]["private-key"] = "private-value"
+    out.write_text(json.dumps(data), "utf8")
+    args = ["audit-metrics", "--input", str(out), "--lang", lang]
+    assert main(args) == 0
+    raw = capsys.readouterr().out
+    assert "private-" not in raw
+    result = json.loads(raw)
+    assert result["reported_partial"] is True
+    assert result["savings"] is None
+    assert result["totals"] == data["totals"]
+    assert result["observed"] == data["context_growth"]["observed"]
+    assert result["usage"] == data["context_growth"]["usage"]
+    assert result["shares"]["eligible_calls"] == round(
+        result["observed"]["pairs"] / len(data["calls"]), 6
+    )
+    assert ("Exported" if lang == "en" else "Сверены") in result["scope"]
+    data["totals"]["child_uncached"] += 1
+    data["context_growth"]["observed"]["delta_cached"] -= 1
+    data["context_growth"]["usage"]["first"]["calls"] += 1
+    out.write_text(json.dumps(data), "utf8")
+    assert main(args) == 3
+    assert json.loads(capsys.readouterr().out)["differences"] == [
+        "totals.child_uncached",
+        "observed.delta_cached",
+        "usage.first.calls",
+    ]
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("child", 1),
+        ("task_alias", "private-name"),
+        ("output", -1),
+        ("reasoning", True),
+        ("uncached", 999999),
+    ],
+)
+def test_audit_invalid_row(folder, capsys, key, value):
+    out, data = fixture(folder, capsys)
+    data["calls"][0][key] = value
+    out.write_text(json.dumps(data), "utf8")
+    assert main(["audit-metrics", "--input", str(out)]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and captured.err and "private" not in captured.err
+
+
+def test_audit_empty(folder, capsys):
+    out, data = fixture(folder, capsys)
+    data["calls"] = []
+    for section in (
+        data["totals"],
+        data["context_growth"]["observed"],
+        *data["context_growth"]["usage"].values(),
+    ):
+        section.update(dict.fromkeys(section, 0))
+    out.write_text(json.dumps(data), "utf8")
+    assert main(["audit-metrics", "--input", str(out)]) == 3
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "empty"
+    assert all(v is None for v in result["shares"].values())

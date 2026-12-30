@@ -13,8 +13,7 @@ def number(value):
     return value
 
 
-def replay(calls):
-    result = Growth()
+def validated_rows(calls):
     previous = None
     streams = set()
     for call in calls:
@@ -86,7 +85,7 @@ def replay(calls):
                 )
             ):
                 raise ValueError
-        result.accumulate(
+        yield (
             call,
             (previous["input"], previous["cached"]) if previous else None,
             reason,
@@ -95,6 +94,12 @@ def replay(calls):
             split,
         )
         previous = call
+
+
+def replay(calls):
+    result = Growth()
+    for row in validated_rows(calls):
+        result.accumulate(*row)
     return result.result()
 
 
