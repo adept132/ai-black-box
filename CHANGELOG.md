@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.8 · Инструкции и контекст
+
+[Context trials](docs/versions/v0.11.8.md) measure repeated instruction effects, tool availability and handoff retention. Добавлены раздельные сравнения инструкций, доступности поиска и переноса контекста с контрольной точкой.
+
 ## 0.11.7 · Индексы кода
 
 [Search trials](docs/versions/v0.11.7.md) separate fixed excerpts from optional lookup and compare local retrieval methods. Добавлены сравнение индексов, проверка обновления и учёт неполных серий.
