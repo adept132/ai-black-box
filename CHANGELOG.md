@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.3 · Проверка качества
+
+[Quality checks](docs/versions/v0.11.3.md) compare baseline and patched results on open and hidden tests. Добавлена проверка границ правки и результатов четырёх запусков с отдельным учётом ошибок окружения.
+
 ## 0.11.2 · Исторические задачи
 
 [Historical tasks](docs/versions/v0.11.2.md) adds a source-only verifier for private, versioned task sets. Верификатор сверяет входные данные, зависимости и разделение основной и отложенной выборок.
