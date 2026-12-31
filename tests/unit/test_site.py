@@ -64,6 +64,9 @@ def test_routes(base):
 def test_release_urls():
     assert tag_for("0.1.0rc6") == "v0.1.0-rc.6"
     assert tag_for("0.1.0") == "v0.1.0"
+    assert tag_for("0.11.8.1") == "v0.11.8.1"
+    with pytest.raises(ValueError):
+        tag_for("0.11.8.1.2")
     with TemporaryDirectory() as temp:
         root = Path(temp)
         for options in [

@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def tag_for(version):
-    if not re.fullmatch(r"\d+\.\d+\.\d+(?:rc\d+)?", version):
+    if not re.fullmatch(r"\d+\.\d+\.\d+(?:\.\d+)?(?:rc\d+)?", version):
         raise ValueError("Unexpected version")
     return "v" + version.replace("rc", "-rc.")
 

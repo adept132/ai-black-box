@@ -188,7 +188,7 @@ def build(out, base="", repo="", release=""):
     if repo and not re.fullmatch(REPO_PATTERN, repo):
         raise ValueError("Invalid repository")
     if release and (
-        not repo or not re.fullmatch(r"v\d+\.\d+\.\d+(?:-rc\.\d+)?", release)
+        not repo or not re.fullmatch(r"v\d+\.\d+\.\d+(?:\.\d+)?(?:-rc\.\d+)?", release)
     ):
         raise ValueError("Invalid release reference")
     out.mkdir(parents=True, exist_ok=True)

@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.8.1 · Частичный прогресс
+
+[Failure analysis](docs/versions/v0.11.8.1.md) separates acceptance from independent checks and changes in failing assertions. Добавлена локальная оценка частичных исправлений и регрессий без изменения исходной приёмки.
+
 ## 0.11.8 · Инструкции и контекст
 
 [Context trials](docs/versions/v0.11.8.md) measure repeated instruction effects, tool availability and handoff retention. Добавлены раздельные сравнения инструкций, доступности поиска и переноса контекста с контрольной точкой.
