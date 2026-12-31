@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.9 · Независимая перепроверка
+
+[Holdout trials](docs/versions/v0.11.9.md) separate retrieval, full acceptance and costs for pairs with two successful solutions. Учитываются исключения, порядок, потери качества и разброс по задачам.
+
 ## 0.11.8.2 · Контракты данных
 
 [Contract trials](docs/versions/v0.11.8.2.md) compare short tasks and explicit constraints under fixed retrieval. Добавлено парное сравнение качества и расхода с разделением по источнику требований.
