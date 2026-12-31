@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.7 · Индексы кода
+
+[Search trials](docs/versions/v0.11.7.md) separate fixed excerpts from optional lookup and compare local retrieval methods. Добавлены сравнение индексов, проверка обновления и учёт неполных серий.
+
 ## 0.11.6 · Субагенты
 
 [Delegation trials](docs/versions/v0.11.6.md) compare whole-session trees and independent grades. Добавлена локальная проверка расхода, повторов и качества в сопоставимых группах.
