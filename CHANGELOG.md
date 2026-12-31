@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.4 · Сравнение ревью
+
+[Review pairs](docs/versions/v0.11.4.md) adds offline scoring for paired, independently labelled reviews. В исходниках доступны проверка актуальности фрагментов после сжатия и подсчёт пропущенных дефектов, ложных замечаний и повторных чтений.
+
 ## 0.11.3 · Проверка качества
 
 [Quality checks](docs/versions/v0.11.3.md) compare baseline and patched results on open and hidden tests. Добавлена проверка границ правки и результатов четырёх запусков с отдельным учётом ошибок окружения.
