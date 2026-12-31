@@ -11,6 +11,41 @@ def audit(monkeypatch):
     return readiness
 
 
+def test_both_queue_states(audit):
+    runs = []
+    for _ in range(3):
+        run = []
+        for n in audit.SIZES:
+            row = dict(
+                calls=n,
+                u=n,
+                edge="mock",
+                scan_render_s=70,
+                rss_mib=450,
+                html_mib=14,
+                load_ms=750,
+                ready_ms=5000,
+            )
+            for k in ("half", "full", "closed_half", "closed_full"):
+                row[k] = [410, 250]
+                row[k + "_samples"] = [410, 250, 240]
+            run.append(row)
+        runs.append(run)
+    stats = audit.budgets(runs)[500000]
+    assert stats["load_ms"]["within_median"]
+    assert not stats["ready_ms"]["within_median"]
+    assert stats["closed_half"]["over_limit"] == 3
+    assert stats["closed_half"]["observations"] == 9
+    assert stats["closed_half"]["maximum"] == 410
+    assert stats["closed_full"]["median"] == 250
+    runs[1][1]["closed_full_samples"][1] = 320
+    with pytest.raises(ValueError):
+        audit.budgets(runs)
+    del runs[1][1]["closed_full"]
+    with pytest.raises(ValueError):
+        audit.budgets(runs)
+
+
 def test_budgets(audit):
     def run(ms):
         return [

@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.10.3 · Быстродействие фильтров
+
+[Performance audit](docs/versions/v0.10.3.md) covers narrowing and restoring the period with the review queue open and closed. Отчёт повторно использует статистику потоков и пауз. Замеры показывают длительность первой фильтрации отдельно от медианы повторений.
+
 ## 0.10.2 · Автономные отчёты
 
 [Offline reports](docs/versions/v0.10.2.md) show totals before decoding large snapshots. Для отчётов от 50 000 вызовов используется встроенное сжатие gzip. Для открытия подробностей нужен браузер с DecompressionStream.

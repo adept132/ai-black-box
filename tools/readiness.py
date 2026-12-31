@@ -87,6 +87,18 @@ def budgets(runs):
     require(len(runs) == 3)
     for run in runs:
         require(tuple(row["calls"] for row in run) == SIZES)
+    limits = LIMITS.copy()
+    filters = {"half", "full"}
+    rows_all = [r for run in runs for r in run]
+    if any("ready_ms" in r for r in rows_all):
+        limits["ready_ms"] = 3000
+    if any(
+        "closed_half" in r or "closed_full" in r or "half_samples" in r
+        for r in rows_all
+    ):
+        require("ready_ms" in limits)
+        filters.update(("closed_half", "closed_full"))
+        limits.update(closed_half=300, closed_full=300)
     output = {}
     for size, rows in zip(SIZES, zip(*runs, strict=True), strict=True):
         require(len({r["edge"] for r in rows}) == 1)
@@ -96,11 +108,17 @@ def budgets(runs):
             and rows[0]["u"] > 0
         )
         stats = {}
-        for key, limit in LIMITS.items():
+        for key, limit in limits.items():
             values = []
+            observations = []
             for r in rows:
-                samples = r[key] if key in ("half", "full") else [r[key]]
-                require(len(samples) == (2 if key in ("half", "full") else 1))
+                require(key in r)
+                samples = r[key] if key in filters else [r[key]]
+                require(len(samples) == (2 if key in filters else 1))
+                if "closed_half" in limits and key in filters:
+                    raw = r.get(key + "_samples", [])
+                    require(len(raw) == 3 and all(count(v) and v > 0 for v in raw))
+                    require(samples == [raw[0], median(raw)])
                 require(
                     all(
                         type(x) in (float, int) and math.isfinite(x) and x > 0
@@ -108,8 +126,15 @@ def budgets(runs):
                     )
                 )
                 values.append(samples[-1])
+                if "closed_half" in limits and key in filters:
+                    observations.extend(raw)
+                else:
+                    observations.append(samples[-1])
             stats[key] = dict(
-                first=rows[0][key][0] if key in ("half", "full") else values[0],
+                first=rows[0][key][0] if key in filters else values[0],
+                over_limit=sum(v > limit for v in observations),
+                observations=len(observations),
+                maximum=max(observations),
                 median=median(values),
                 limit=limit,
                 within_median=median(values) <= limit,

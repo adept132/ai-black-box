@@ -457,7 +457,8 @@ def test_cached_queue_preserves_order_and_review(page):
         assert page.inner_text("#reviewQueue") == initial
         assert page.evaluate("""() => {
           const snapshot=()=>JSON.stringify([view.map(x=>x[queueIndex]),peaks.map(x=>x[queueIndex]),
-             $("cards").textContent,$("reviewQueue").innerText]);
+             $("cards").textContent,$("reviewQueue").innerText,
+             $("tree").textContent,$("pauses").textContent]);
           for (const option of $("sort").options) {
             $("sort").value=option.value;
             $("fclass").value="";

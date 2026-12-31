@@ -11,6 +11,26 @@ from ai_black_box import report
 from ai_black_box.actions import recommend
 
 
+def test_large_sort_matches_stable_reference(page):
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "sort.html"
+        path.write_bytes(report.render(report.sample(), as_bytes=True))
+        page.goto(path.as_uri())
+        assert page.evaluate("""() => {
+            const rows = Array.from({length:50001}, (_,i) => ({
+                uncached: i % 17, timestamp_ms: (50001-i) % 13
+            }));
+            for (const max of [100, Number.MAX_SAFE_INTEGER]) {
+                rows[25000].uncached = max;
+                const expected = rows.slice().sort((a,b) =>
+                    b.uncached-a.uncached || a.timestamp_ms-b.timestamp_ms);
+                if (!sortUncached(rows.slice()).every((r,i)=>r===expected[i])) return false;
+            }
+            return true;
+        }""")
+        page.goto("about:blank")
+
+
 def test_packed_chunks_and_unicode(monkeypatch):
     monkeypatch.setattr(report, "PACK_AT", 4096)
     data = example().report()

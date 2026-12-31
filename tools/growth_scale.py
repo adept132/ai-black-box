@@ -128,8 +128,7 @@ def benchmark(root, count, cycles):
         tab.set_default_timeout(120000)
         tab.goto(html.resolve().as_uri())
         result["edge"] = b.version
-        tab.wait_for_function("""() => !document.documentElement.classList.contains('opening') ||
-            performance.getEntriesByName('report-error').length""")
+        tab.locator("html:not(.opening) #cards").wait_for()
         assert not tab.evaluate("performance.getEntriesByName('report-error').length")
         result["ready_ms"] = round(
             tab.evaluate(

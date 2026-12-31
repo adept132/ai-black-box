@@ -99,6 +99,29 @@ def verify_csv(path, count, expected):
     assert all(seen) and total == expected
 
 
+def measure_filters(tab, count, cycles, expected, result, prefix):
+    half_u = sum(size - cache for size, cache in map(usage, range(count // 2, count)))
+    times = {"half": [], "full": []}
+    for _ in range(cycles):
+        for key, date in [("half", "2026-01-16"), ("full", "2026-01-01")]:
+            ms, length, total = tab.evaluate(
+                """async date=>{
+                  const t=performance.now();
+                  $("d0").value=date;
+                  draw();
+                  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+                  return [performance.now()-t,view.length,sum(view)]
+                }""",
+                date,
+            )
+            assert length == (count if key == "full" else count // 2)
+            assert total == (expected if key == "full" else half_u)
+            times[key].append(round(ms))
+    for k, v in times.items():
+        result[prefix + k] = [v[0], median(v)]
+        result[prefix + k + "_samples"] = v
+
+
 def benchmark(root, count, cycles):
     logs = root / "logs"
     expected = generate(logs, count)
@@ -145,8 +168,7 @@ def benchmark(root, count, cycles):
         tab.set_default_timeout(120000)
         tab.goto(html.resolve().as_uri())
         result["edge"] = b.version
-        tab.wait_for_function("""() => !document.documentElement.classList.contains('opening') ||
-            performance.getEntriesByName('report-error').length""")
+        tab.locator("html:not(.opening) #cards").wait_for()
         assert not tab.evaluate("performance.getEntriesByName('report-error').length")
         result["ready_ms"] = round(
             tab.evaluate(
@@ -163,23 +185,7 @@ def benchmark(root, count, cycles):
         tab.click("#reviewQueue > summary")
         tab.wait_for_selector(".queueCard")
         result["open_ms"] = round(tab.evaluate("performance.now()-openStart"))
-        times = {"half": [], "full": []}
-        for _ in range(cycles):
-            for key, date in [("half", "2026-01-16"), ("full", "2026-01-01")]:
-                ms, length = tab.evaluate(
-                    """async date=>{
-                  const t=performance.now();
-                  $("d0").value=date;
-                  draw();
-                  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-                  return [performance.now()-t,view.length]
-                }""",
-                    date,
-                )
-                assert length == (count if key == "full" else count // 2)
-                times[key].append(round(ms))
-        for k, v in times.items():
-            result[k] = [v[0], median(v)]
+        measure_filters(tab, count, cycles, expected, result, "")
         target = tab.locator(".queueSide button").first
         target.press("Enter")
         tab.keyboard.press("Escape")
@@ -190,6 +196,11 @@ def benchmark(root, count, cycles):
         with tab.expect_download() as download:
             tab.click("#csv")
         verify_csv(download.value.path(), count, expected)
+        # A new document starts with its own selection cache and a closed queue.
+        tab.reload()
+        tab.locator("html:not(.opening) #cards").wait_for()
+        assert not tab.locator("#reviewQueue[open]").count()
+        measure_filters(tab, count, cycles, expected, result, "closed_")
         assert not errors, errors
         b.close()
     return result

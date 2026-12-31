@@ -502,6 +502,36 @@ if (largeReport && "IntersectionObserver" in window) {
 }
 
 // Calls are immutable within a report. Only these four filters affect the weekly comparison.
+// For large tables, sort contiguous numeric keys instead of chasing object
+// references for every comparison. The original index breaks exact ties.
+function sortUncached(rows) {
+  const size = rows.length;
+  if (size < 50000) return rows.sort(byU);
+  const keys = new Float64Array(size);
+  for (let i = 0; i < size; i++) {
+    const u = rows[i].uncached;
+    if (!Number.isSafeInteger(u) || u < 0 || u > Math.floor(Number.MAX_SAFE_INTEGER / size))
+      return rows.sort(byU);
+    keys[i] = i - u * size;
+  }
+  keys.sort();
+  const ordered = new Array(size);
+  let start = 0;
+  for (let i = 0; i < size; i++) {
+    const row = rows[(keys[i] % size + size) % size];
+    ordered[i] = row;
+    if (i && ordered[i-1].uncached === row.uncached) continue;
+    if (i - start > 1) sortTies(i);
+    start = i;
+  }
+  if (size - start > 1) sortTies(size);
+  function sortTies(end) {
+    const ties = ordered.slice(start, end).sort(byU);
+    for (let j = 0; j < ties.length; j++) ordered[start+j] = ties[j];
+  }
+  return ordered;
+}
+
 function selectRows(a, b) {
   const project = $("fproject_alias").value,
     group = $("fgroup_alias").value,
@@ -537,7 +567,7 @@ function selectRows(a, b) {
   );
   const byDay = new Map(),
     groups = new Map(),
-    pauses = [[], [], [], []];
+    pauses = Array.from({length:4}, () => ({values:[], low:0}));
   let u = 0,
     input = 0,
     cached = 0,
@@ -567,25 +597,46 @@ function selectRows(a, b) {
     output += x.output;
     classes[x.class].v.push(x);
     classes[x.class].u += x.uncached;
-    if (x.pause_bin != null) pauses[x.pause_bin].push(x);
+    if (x.pause_bin != null) {
+      const pause = pauses[x.pause_bin];
+      pause.values.push(x.uncached);
+      if (x.low) pause.low++;
+    }
     byDay.set(x.day, (byDay.get(x.day) || 0) + x.uncached);
-    if (!groups.has(x.log_alias)) groups.set(x.log_alias, []);
-    groups.get(x.log_alias).push(x);
+    let stream = groups.get(x.log_alias);
+    if (!stream) {
+      stream = {rows:[], own:0, peaks:0, peakU:0};
+      groups.set(x.log_alias, stream);
+    }
+    stream.rows.push(x);
+    stream.own += x.uncached;
+    if (x.class !== "D") {
+      stream.peaks++;
+      stream.peakU += x.uncached;
+    }
   }
   if (sorted) {
-    view = sorted.view.filter(x => mask[x[queueIndex]]);
-    peaks = sorted.peaks.filter(x => mask[x[queueIndex]]);
+    // Keep the sort order in a contiguous index for subsequent masks.
+    const indices = sorted.indices;
+    peaks = [];
+    for (const i of indices) {
+      if (!mask[i]) continue;
+      const x = all[i];
+      view.push(x);
+      if (order === "uncached" && (x.class !== "D" || x.flags.length)) peaks.push(x);
+    }
+    // Peak navigation always uses uncached rank, even when the table does not.
+    if (order !== "uncached") peaks = sorted.peaks.filter(x => mask[x[queueIndex]]);
     selectionMasks.set(view, mask);
   } else {
-    if (order !== "uncached")
-      peaks = view.filter((x) => x.class !== "D" || x.flags.length).sort(byU);
-    view.sort(
-      order === "uncached"
-        ? byU
-        : (x, y) => y[order] - x[order] || x.timestamp_ms - y.timestamp_ms,
-    );
-    if (order === "uncached")
-      peaks = view.filter((x) => x.class !== "D" || x.flags.length);
+    const isPeak = x => x.class !== "D" || x.flags.length;
+    if (order === "uncached") {
+      view = sortUncached(view);
+      peaks = view.filter(isPeak);
+    } else {
+      peaks = sortUncached(view.filter(isPeak));
+      view.sort((x, y) => y[order] - x[order] || x.timestamp_ms - y.timestamp_ms);
+    }
   }
   selectionMs = performance.now() - startTime;
   const result = {
@@ -598,9 +649,13 @@ function selectRows(a, b) {
     cats: Object.values(classes),
     byDay,
     groups,
-    pauses,
+    pauses: pauses.map(({values, low}) => ({count:values.length, low, median:med(values)})),
   };
   if (largeReport) {
+    if (view.length === all.length) {
+      result.indices = new Uint32Array(view.length);
+      for (let i=0; i<view.length; i++) result.indices[i] = view[i][queueIndex];
+    }
     if (selections.size === 2) selections.delete(selections.keys().next().value);
     selections.set(selectionKey, result);
   }
@@ -749,7 +804,7 @@ function draw() {
   element(summary, "span", tr("Крупнейший вход вне кеша"));
   element(summary, "b", n(primary.uncached));
   element(summary, "span", address(primary), "peakLocation");
-  const stream = groups.get(primary.log_alias);
+  const stream = groups.get(primary.log_alias).rows;
   if (stream.length > 1 && primary.uncached > 0) {
     const start = Math.max(0, Math.min(stream.indexOf(primary) - 17, stream.length - 35));
     const rows = stream.slice(start, start + 35);
@@ -813,14 +868,8 @@ function draw() {
   $("pauses").innerHTML = tbl(
     [tr("Минуты"), tr("Случаи"), tr("Доля"), tr("Медиана U")],
     ["< 5", "5 – 30", "30 – 60", "≥ 60"].map((k, i) => {
-      let v = pauses[i],
-        l = v.filter((x) => x.low).length;
-      return [
-        k,
-        l + "/" + v.length,
-        pct(l, v.length),
-        n(med(v.map((x) => x.uncached))),
-      ];
+      const {low, count, median} = pauses[i];
+      return [k, low + "/" + count, pct(low, count), n(median)];
     }),
   );
   if (!weeklyObserver) renderWeeks();
@@ -2488,7 +2537,7 @@ const linkIssues = {
 
 function delegationTree(groups) {
   const nodes = new Map(D.groups.map(g => [g.log_alias,
-    {...g, rows:groups.get(g.log_alias) || [], kids:[], descendants:0, visible:false}]));
+    {...g, own:0, peaks:0, peakU:0, ...groups.get(g.log_alias), kids:[], descendants:0, visible:false}]));
   const stack = [];
   for (const node of nodes.values()) {
     if (node.parent) nodes.get(node.parent).kids.push(node);
@@ -2504,8 +2553,7 @@ function delegationTree(groups) {
   // Propagate each subtree exactly once, including zero-U calls and empty ancestors.
   for (let i=order.length-1;i>=0;i--) {
     const node = order[i];
-    node.own = sum(node.rows);
-    node.visible ||= !!node.rows.length;
+    node.visible ||= groups.has(node.log_alias);
     if (node.parent) {
       const parent = nodes.get(node.parent);
       parent.visible ||= node.visible;
@@ -2519,8 +2567,7 @@ function delegationTree(groups) {
       '<button data-g="'+g.group_alias+tr('">Весь диалог ')+g.group_alias+tr("</button> · Поток ")+g.log_alias;
     const issue = g.link_issue || (g.orphan ? "missing" : "");
     if (issue) name += " · "+linkIssues[issue];
-    const peaks = g.rows.filter(x=>x.class!=="D");
-    tree.push([name,n(g.own),n(g.descendants),n(peaks.length)+" / "+n(sum(peaks))]);
+    tree.push([name,n(g.own),n(g.descendants),n(g.peaks)+" / "+n(g.peakU)]);
   }
   $("tree").innerHTML = tbl([tr("Диалог и поток"),tr("Свой U"),tr("Потомки"),"A–C / U"],tree);
 }
@@ -2617,7 +2664,7 @@ function setupQueue(panel,data,relations) {
   const time=ms=>df.format(ms)+"."+String(ms%1000).padStart(3,"0");
   // Build immutable fragments only when the queue is first opened. Each
   // fragment keeps its identity through period, sort and verdict changes.
-  let fragments;
+  let fragments, boundaries;
   const scopes=new WeakMap();
   function buildFragments() {
     fragments=[];
@@ -2637,6 +2684,17 @@ function setupQueue(panel,data,relations) {
       }
     }
     fragments.sort((a,b)=>b.duration-a.duration || a.from-b.from);
+    // Read four adjacent integers per fragment on each scope change.
+    if (largeReport) {
+      boundaries = new Uint32Array(fragments.length * 4);
+      let i = 0;
+      for (const f of fragments) {
+        boundaries[i++] = f.startLeft;
+        boundaries[i++] = f.startRight;
+        boundaries[i++] = f.left[queueIndex];
+        boundaries[i++] = f.right[queueIndex];
+      }
+    }
   }
   function scopeRows() {
     if ($("dateError").textContent || !view.length) return {items:[],tasks:new Set()};
@@ -2650,10 +2708,16 @@ function setupQueue(panel,data,relations) {
     }
     const items=full ? fragments : [];
     const tasks=new Set();
-    for (const f of fragments) {
+    for (let i=0; i<fragments.length; i++) {
+      const f = fragments[i];
       if (visible) {
-        if (!visible[f.startLeft] || !visible[f.startRight] ||
-            !visible[f.left[queueIndex]] || !visible[f.right[queueIndex]]) continue;
+        const j = 4*i;
+        const included = boundaries
+          ? visible[boundaries[j]] && visible[boundaries[j+1]] &&
+            visible[boundaries[j+2]] && visible[boundaries[j+3]]
+          : visible[f.startLeft] && visible[f.startRight] &&
+            visible[f.left[queueIndex]] && visible[f.right[queueIndex]];
+        if (!included) continue;
         items.push(f);
       }
       tasks.add(f.key);
@@ -2670,8 +2734,10 @@ function setupQueue(panel,data,relations) {
     candidates=items;
     const excluded=fragments.length-items.length;
     const chosen=task.value;
-    task.replaceChildren(new Option(tr("Все задачи"),""));
-    for (const key of [...tasks].sort()) task.add(new Option(key,key));
+    const options = document.createDocumentFragment();
+    options.append(new Option(tr("Все задачи"),""));
+    for (const key of [...tasks].sort()) options.append(new Option(key,key));
+    task.replaceChildren(options);
     if (tasks.has(chosen)) task.value=chosen;
     scope.textContent=tr("Фильтры отчёта")+" · "+($("fproject_alias").value || tr("Все проекты"))+
       " · "+($("d0").value || first)+" — "+($("d1").value || last)+". "+
