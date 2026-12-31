@@ -20,10 +20,13 @@ PILOT = ("T01", "T02", "T03", "T09")
 MAIN = tuple(f"T{i:02}" for i in range(1, 13))
 
 
+FOLLOWUP = ("T07", "T12", "T06", "T08")
+
+
 def schedule(phase):
     if phase == "calibration":
         return [("C01", 0, "A"), ("C02", 0, "A")]
-    tasks = PILOT if phase == "pilot" else MAIN
+    tasks = {"pilot": PILOT, "main": MAIN, "followup": FOLLOWUP}[phase]
     return [
         (task, rep, arm)
         for rep in range(1, 3 if phase == "pilot" else 4)
@@ -61,18 +64,23 @@ def read_events(path):
     )
 
 
+def instruction(phase, task, arm, advice, protocol=2):
+    prompt = fixture.trial_prompt(task, protocol)
+    if phase == "followup" and task == "T12":
+        prompt += " State your verdict on the patch and explain the relevant boundary."
+    return prompt + ("\n" + advice[task] if arm == "B" else "")
+
+
 def one(folder, slot, plan, cli, settings, advice):
     task, repeat, arm = plan[slot]
     run = folder / f"{slot + 1:02}"
     run.mkdir()
-    seed = repeat + (20 if folder.name == "main" else 0)
+    seed = repeat + {"main": 20, "followup": 40}.get(folder.name, 0)
     with TemporaryDirectory(prefix="parcel-") as tmp:
         root = Path(tmp) / "service"
         fixture.trial_files(root, task, seed)
         original = grader.manifest(root)
-        prompt = fixture.trial_prompt(task)
-        if arm == "B":
-            prompt += "\n" + advice[task]
+        prompt = instruction(folder.name, task, arm, advice)
         meta = dict(
             task=task,
             repeat=repeat,
@@ -98,7 +106,7 @@ def one(folder, slot, plan, cli, settings, advice):
                         "--sandbox",
                         "workspace-write",
                         "-c",
-                        'model_reasoning_effort="medium",protocol=2',
+                        'model_reasoning_effort="medium"',
                         "--json",
                         "-o",
                         run / "answer",
@@ -144,7 +152,7 @@ def one(folder, slot, plan, cli, settings, advice):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
-    p.add_argument("phase", choices=("calibration", "pilot", "main"))
+    p.add_argument("phase", choices=("calibration", "pilot", "main", "followup"))
     p.add_argument("--cli", type=Path)
     p.add_argument("--live", action="store_true")
     args = p.parse_args()
@@ -155,13 +163,16 @@ def main():
     if not args.cli:
         p.error("A CLI executable is required")
     cli = args.cli.resolve(strict=True)
-    settings = dict(cli=sha(cli.read_bytes()), model=configured(), effort="medium")
+    settings = dict(
+        cli=sha(cli.read_bytes()), model=configured(), effort="medium", protocol=2
+    )
     folder = args.root.absolute() / args.phase
     advice = {}
     if args.phase != "calibration":
         from service_analysis import ADVICE, authorize
 
-        authorize(folder.parent, args.phase, settings)
+        if args.phase != "followup":
+            authorize(folder.parent, args.phase, settings)
         advice = ADVICE
     folder.mkdir(parents=True, exist_ok=False)
     save(folder / "plan.json", dict(plan=plan, settings=settings, advice=advice))
@@ -174,7 +185,7 @@ def main():
     def pair(i):
         return [one(folder, j, plan, cli, settings, advice) for j in (i, i + 1)]
 
-    width = 2 if args.phase == "pilot" else 3
+    width = {"pilot": 2, "main": 3, "followup": 4}[args.phase]
     with ThreadPoolExecutor(width) as pool:
         for start in range(0, len(plan), 2 * width):
             results = list(

@@ -1,5 +1,13 @@
 # История изменений
 
+## 0.11.0 · Изолированный стенд
+
+[Offline lab](docs/versions/v0.11.0.md) adds a local consistency check for two runs from the same clean snapshot. Проверка сверяет отметки об изоляции, восстановлении, тестовых данных и контракте клиента с сервером. Код частного проекта и его журналы в дистрибутив не входят.
+
+## 0.10.4 · Проверка рекомендаций по типу задачи
+
+[Task trials](docs/versions/v0.10.4.md) compare paired Codex sessions on four synthetic tasks. Добавлена отдельная проверка T07 и T12 с контрольными задачами T06 и T08. Отчёт разделяет качество решения, видимые результаты тестов, расход токенов и время.
+
 ## 0.10.3 · Быстродействие фильтров
 
 [Performance audit](docs/versions/v0.10.3.md) covers narrowing and restoring the period with the review queue open and closed. Отчёт повторно использует статистику потоков и пауз. Замеры показывают длительность первой фильтрации отдельно от медианы повторений.

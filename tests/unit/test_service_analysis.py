@@ -112,3 +112,88 @@ def test_grader_error_is_separate(trial):
     assert result["arms"]["B"]["failed_grader"] == 1
     assert result["arms"]["B"]["failed_cli"] == result["regressions"] == 0
     assert result["usable"] == 7
+
+
+def test_followup_plan_and_private_export(trial):
+    import service_followup as follow
+    import service_trials as trials
+
+    analysis, _, rows = trial
+    plan = trials.schedule("followup")
+    assert len(plan) == 24
+    assert {t for t, _, _ in plan} == {"T06", "T07", "T08", "T12"}
+    data, checks = [], []
+    for task, rep, arm in plan:
+        text = trials.instruction("followup", task, arm, analysis.ADVICE)
+        assert (analysis.ADVICE[task] in text) == (arm == "B")
+        assert ("existing cases.json" in text) == (task == "T07")
+        assert ("your verdict" in text) == (task == "T12")
+        data.append(
+            dict(rows[int(arm == "B")], task=task, repeat=rep, arm=arm, seed=40 + rep)
+        )
+        checks.append(follow.diagnostics([], "PRIVATE", task))
+    data[0].update(infrastructure=True, passed=False, usage=None, exit=124)
+    checks[0] = None
+    result = follow.summarize(data, checks)
+    assert result["usable"] == 11
+    assert result["per_task"]["T07"]["quality"]["A"]["observed"] == 2
+    assert result["per_task"]["T12"]["quality"]["B"]["all_failures_detailed"] is None
+    assert result["per_task"]["T06"]["input"]["median"] == -10
+    assert "PRIVATE" not in json.dumps(result)
+    with pytest.raises(ValueError):
+        follow.summarize(data[:-2], checks[:-2])
+    data[0]["errors"] = "PRIVATE"
+    with pytest.raises(ValueError):
+        follow.summarize(data, checks)
+
+
+def test_followup_diagnostic_evidence(trial):
+    from service_followup import diagnostics
+
+    def event(text, code):
+        return dict(
+            type="item.completed",
+            item=dict(type="command_execution", exit_code=code, aggregated_output=text),
+        )
+
+    ok = event("Ran 160 tests in 0.4s\r\n\r\nOK\r\n", 0)
+    failed = "Ran 160 tests in 1s\nFAILED (failures=1)\n"
+    evidence = diagnostics(
+        [ok, event(failed, 1), event("FAIL: test_threshold\n" + failed, 1)],
+        "Rejected because it applies below 500.",
+        "T12",
+    )
+    assert evidence == dict(
+        test_summary=True, failed_suites=2, detailed_failures=1, review_markers=True
+    )
+    missing = diagnostics([event("Ran 160 tests in 1s\nOK", 1)], "500", "T12")
+    assert not missing["test_summary"] and not missing["review_markers"]
+
+
+def test_public_followup_numbers_match_attempts(trial):
+    from statistics import median
+
+    from service_trials import schedule
+
+    path = Path(__file__).resolve().parents[2] / "docs/task-trials-0104.json"
+    report = json.loads(path.read_bytes())
+    rows = report["per_attempt"]
+    assert [(x["task"], x["round"], x["arm"]) for x in rows] == schedule("followup")
+    assert report["usable"] == 12 and all(x["status"] == "passed" for x in rows)
+    for row in rows:
+        assert row["public"] == 160 and row["expected"] == row["hidden"] > 0
+        assert row["diagnostics"]["test_summary"]
+        assert not row["diagnostics"]["failed_suites"]
+        if row["task"] == "T12":
+            assert row["diagnostics"]["review_markers"]
+    for task, stats in report["per_task"].items():
+        for key in ("input", "uncached", "output", "ms"):
+            changes = []
+            for rep in (1, 2, 3):
+                pair = {
+                    x["arm"]: x["ms"] if key == "ms" else x["usage"][key]
+                    for x in rows
+                    if x["task"] == task and x["round"] == rep
+                }
+                changes.append(100 * (pair["B"] - pair["A"]) / pair["A"])
+            assert stats[key]["median"] == pytest.approx(median(changes), abs=0.0051)

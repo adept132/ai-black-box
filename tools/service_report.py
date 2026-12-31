@@ -6,8 +6,7 @@ from pathlib import Path
 from statistics import median
 
 from service_analysis import ADVICE, compare, pilot_ready, rows, spread
-from service_fixture import trial_prompt
-from service_trials import read_events, sha
+from service_trials import instruction, read_events, sha
 
 KEYS = ("input", "uncached", "cached_input", "output", "ms", "commands", "chars")
 
@@ -24,11 +23,13 @@ def verify(root, phase):
         meta = json.loads((run / "started.json").read_bytes())
         require(all(row[k] == v for k, v in meta.items()))
         task = row["task"]
-        instruction = trial_prompt(task, row["settings"].get("protocol", 1)) + (
-            "\n" + ADVICE[task] if row["arm"] == "B" else ""
+        text = instruction(
+            phase, task, row["arm"], ADVICE, row["settings"].get("protocol", 1)
         )
-        require(row["instruction"] == sha(instruction.encode()))
-        require(row["seed"] == row["repeat"] + (20 if phase == "main" else 0))
+        require(row["instruction"] == sha(text.encode()))
+        require(
+            row["seed"] == row["repeat"] + {"main": 20, "followup": 40}.get(phase, 0)
+        )
         require(type(row["passed"]) is bool and type(row["infrastructure"]) is bool)
         require(type(row["ms"]) is int and row["ms"] >= 0)
         if row["infrastructure"]:
