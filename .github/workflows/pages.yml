@@ -46,7 +46,7 @@ jobs:
           set -euo pipefail
           if [[ "$DEPLOY" == "true" && -z "$BASE_URL" ]]; then exit 1; fi
           if [[ -n "$RELEASE" ]]; then
-            [[ "$RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
+            [[ "$RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-rc\.[0-9]+)?$ ]]
             gh release view "$RELEASE" --json isDraft,assets |
               jq -e --arg file "AI-Black-Box-$RELEASE-Windows-x64.zip" --arg sha "AI-Black-Box-$RELEASE-SHA256SUMS.txt" '
                 (.isDraft == false) and any(.assets[]; .name == $file) and any(.assets[]; .name == $sha)'
