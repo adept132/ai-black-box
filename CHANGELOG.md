@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.10 · Диагностика промахов поиска
+
+[Search diagnostics](docs/versions/v0.11.10.md) replay one and five windows under a shared character cap. Оценщик различает промахи по файлу, символу и строкам и сохраняет основания для запроса следующего фрагмента.
+
 ## 0.11.9 · Независимая перепроверка
 
 [Holdout trials](docs/versions/v0.11.9.md) separate retrieval, full acceptance and costs for pairs with two successful solutions. Учитываются исключения, порядок, потери качества и разброс по задачам.
