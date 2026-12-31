@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.2 · Исторические задачи
+
+[Historical tasks](docs/versions/v0.11.2.md) adds a source-only verifier for private, versioned task sets. Верификатор сверяет входные данные, зависимости и разделение основной и отложенной выборок.
+
 ## 0.11.1 · Ретроспектива Codex
 
 [Project retrospective](docs/versions/v0.11.1.md) groups local usage by root turn and reports coverage gaps. В исходниках доступен анализ повторных выводов, контекста и расхода субагентов.
