@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.6 · Субагенты
+
+[Delegation trials](docs/versions/v0.11.6.md) compare whole-session trees and independent grades. Добавлена локальная проверка расхода, повторов и качества в сопоставимых группах.
+
 ## 0.11.5 · Тесты и диагностика
 
 [Tests and diagnostics](docs/versions/v0.11.5.md) compares selected tests against full controls and measures diagnostic retention. Добавлены проверка пропущенных падений и фильтр с возвратом к исходному выводу при неполных данных.
