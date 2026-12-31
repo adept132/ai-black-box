@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.1 · Ретроспектива Codex
+
+[Project retrospective](docs/versions/v0.11.1.md) groups local usage by root turn and reports coverage gaps. В исходниках доступен анализ повторных выводов, контекста и расхода субагентов.
+
 ## 0.11.0 · Изолированный стенд
 
 [Offline lab](docs/versions/v0.11.0.md) adds a local consistency check for two runs from the same clean snapshot. Проверка сверяет отметки об изоляции, восстановлении, тестовых данных и контракте клиента с сервером. Код частного проекта и его журналы в дистрибутив не входят.
