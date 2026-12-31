@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.11 · Адаптивное получение контекста
+
+[Adaptive context](docs/versions/v0.11.11.md) follows definitions, callers, types and error handlers in a supplied snapshot. Пошаговое чтение учитывает заголовки, исключает повторы строк и показывает причину остановки.
+
 ## 0.11.10 · Диагностика промахов поиска
 
 [Search diagnostics](docs/versions/v0.11.10.md) replay one and five windows under a shared character cap. Оценщик различает промахи по файлу, символу и строкам и сохраняет основания для запроса следующего фрагмента.
