@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.5 · Тесты и диагностика
+
+[Tests and diagnostics](docs/versions/v0.11.5.md) compares selected tests against full controls and measures diagnostic retention. Добавлены проверка пропущенных падений и фильтр с возвратом к исходному выводу при неполных данных.
+
 ## 0.11.4 · Сравнение ревью
 
 [Review pairs](docs/versions/v0.11.4.md) adds offline scoring for paired, independently labelled reviews. В исходниках доступны проверка актуальности фрагментов после сжатия и подсчёт пропущенных дефектов, ложных замечаний и повторных чтений.
