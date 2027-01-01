@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.13.6 · Живое сравнение трёх стратегий
+
+[Live context pilot](docs/versions/v0.13.6.md) scores reversed three-arm runs with hidden tests, control tasks, follow-up costs and rejected edits. The source tool works offline.
+
+Локальный инструмент сравнивает три режима с обратным порядком, учитывает скрытые тесты, регрессии на контрольных задачах, переходы от пустого ответа к ошибке и расход обоих шагов.
+
 ## 0.13.5 · Слепое сравнение поиска
 
 [Blind retrieval](docs/versions/v0.13.5.md) freezes three strategies before scoring. All three reached the same six of sixteen new tasks. A single 6,000-character budget covered the most historical edit regions. No live model calls were used.
