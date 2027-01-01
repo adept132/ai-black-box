@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.12.5 · Поиск по диагностике
+
+[Diagnostic search](docs/versions/v0.12.5.md) compares log coordinates and function boundaries under a shared context budget. Локальная проверка учитывает промахи и объём выдачи. Режим по умолчанию сохранён.
+
 ## 0.12.4 · Происхождение результатов
 
 [Result provenance](docs/versions/v0.12.4.md) checks the separately pinned protocol, controls and input files before accepting a signal. Калибровка, неполная выборка и ухудшения отмечены отдельно. Старые отчёты сохраняют метрики без повышения уровня.
