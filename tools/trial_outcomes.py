@@ -27,6 +27,15 @@ def outcome(status, reason, accepted):
     return response, tests
 
 
+def requested(row):
+    single = "context_request" in row
+    if "context_requests" in row:
+        items = row["context_requests"]
+        require(not single and isinstance(items, list) and 1 <= len(items) <= 2)
+        return items
+    return [row["context_request"]] if single else []
+
+
 def trial(row, base, reference, *, view=None):
     status = row["status"]
     reason = row.get("empty_reason", "unknown" if status == "empty" else None)
@@ -35,16 +44,17 @@ def trial(row, base, reference, *, view=None):
     stats.update(empty=int(status == "empty"))
     stats["response_" + response] = 1
     stats["tests_" + tests] = 1
-    if "context_request" in row:
-        require(response == "need_context")
+    requests = requested(row)
+    require(not requests or response == "need_context")
     if response == "need_context":
-        if "context_request" not in row:
-            code = "missing"
-        elif view is None:
-            code = "unchecked"
-        else:
-            code = check_response(view, row).code
-        stats["request_" + code] = 1
+        if not requests:
+            stats["request_missing"] = 1
+        for request in requests:
+            if view is None:
+                code = "unchecked"
+            else:
+                code = check_response(view, dict(row, context_request=request)).code
+            stats["request_" + code] += 1
     return stats
 
 

@@ -93,7 +93,7 @@ class SourceView(View):
                 if anchor.code == "verified":
                     self.frames.setdefault(anchor.path, []).append(anchor.line - 1)
 
-    def supplement(self, response, cap=LIMIT):
+    def supplement(self, response, cap=LIMIT, *, reserved=None):
         require(type(cap) is int and 0 < cap <= LIMIT)
         anchor = check_response(self, response)
         if anchor.code != "verified":
@@ -131,6 +131,8 @@ class SourceView(View):
             stop = function_end(p, lines, start) or stop
         else:
             return Supplement("unsupported", fact)
+        if reserved:
+            seen = seen.union(reserved.get(p, ()))
         if start in seen:
             return Supplement("already_shown", fact)
         a, b = start, start + 1

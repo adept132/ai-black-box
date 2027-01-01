@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.13.4 · Один дополнительный шаг
+
+[One follow-up](docs/versions/v0.13.4.md) lets local trials add up to two verified excerpts within a shared 2,000-character allowance. Both steps count toward usage and latency. The CLI replays receipts offline.
+
+В локальном эксперименте после запроса контекста можно добавить до двух проверенных фрагментов в пределах 2 000 символов. Считаются затраты обоих шагов и повторная передача исходной выборки.
+
 ## 0.13.3 · Связи между файлами
 
 [Cross-file links](docs/versions/v0.13.3.md) follow one named import to a declaration or call site on explicit request. Replay on four familiar tasks found no additional historical edit regions. Default retrieval is unchanged.
