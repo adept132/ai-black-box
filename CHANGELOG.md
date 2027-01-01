@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.14 · Фильтрация диагностики в работе агента
+
+[Diagnostic filtering](docs/versions/v0.11.14.md) compares full and compact test logs, including reveals, and measures sequential source delivery separately. Сравнение учитывает приёмку, пропуски диагностики, повторные чтения, время и токены.
+
 ## 0.11.13 · Проверка решений с адаптивным поиском
 
 [Live search](docs/versions/v0.11.13.md) compares fixes under fixed and on-demand retrieval with equal source budgets. Раздельно учитываются приёмка, регрессии, пустые ответы, ошибки выбора подсистемы, сбои и расход токенов.
