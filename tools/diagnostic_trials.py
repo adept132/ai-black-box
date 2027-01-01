@@ -6,9 +6,9 @@ from collections import Counter
 from pathlib import Path
 from statistics import median
 
-from contract_trials import measure
 from history_quality import edit_syntax_error, require, validate
 from lab_acceptance import unique
+from trial_outcomes import STATUSES, trial
 
 
 def diagnostic_loss(raw, messages, text):
@@ -36,7 +36,7 @@ def observe(t, r):
     for key in ("snapshot", "model", "settings", "brief", "source", "log"):
         require(t[key] == r[key])
     status = r["status"]
-    require(status in ("infra", "empty", "invalid_edit", "graded"))
+    require(status in STATUSES)
     calls = count(r["requests"])
     delivered = count(r["delivered"])
     errors = count(r["errors"])
@@ -60,18 +60,11 @@ def observe(t, r):
         and edit_syntax_error(t["base"], r["result"])
     )
     scored = dict(r, status="invalid_edit", result=None) if defect else r
-    stats = measure(
-        dict(scored, status="invalid_edit") if status == "empty" else scored,
-        t["base"],
-        t["reference"],
-    )
-    if status == "empty":
-        stats["invalid"] = 0
+    stats = trial(scored, t["base"], t["reference"])
     opened = delivered if filtering else 0
     initial = t["short"] if filtering else t["raw"]
     stats.update(
         edit_defect=int(defect),
-        empty=int(status == "empty"),
         requests=calls,
         errors=errors,
         source_chars=sum(r["sizes"]),

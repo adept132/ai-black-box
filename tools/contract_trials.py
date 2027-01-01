@@ -14,9 +14,12 @@ def require(ok):
         raise ValueError("Invalid contract experiment")
 
 
-def measure(row, base, reference):
+def measure(row, base, reference, *, allow_empty=False):
     status = row["status"]
-    require(status in ("infra", "invalid_edit", "graded"))
+    require(
+        status in ("infra", "invalid_edit", "graded")
+        or (allow_empty and status in ("empty", "invalid_format"))
+    )
     usage = row["usage"]
     stats = Counter(
         attempts=1,
@@ -42,7 +45,8 @@ def measure(row, base, reference):
         stats["uncached"] = stats["input"] - stats["cached"]
     if status != "graded":
         require(row.get("result") is None)
-        stats["infra" if status == "infra" else "invalid"] = 1
+        if status != "empty":
+            stats["infra" if status == "infra" else "invalid"] = 1
         return stats
     result = row["result"]
     require(validate(result) in ("pass", "fail"))

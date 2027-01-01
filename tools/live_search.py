@@ -5,9 +5,9 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from contract_trials import measure
 from history_quality import require, validate
 from lab_acceptance import unique
+from trial_outcomes import STATUSES, trial
 
 
 def nonnegative(value):
@@ -31,26 +31,17 @@ def observe(row, task):
     else:
         require(len(sizes) <= 4 and len(sizes) - 1 <= calls - errors)
     status = row["status"]
-    require(status in ("infra", "empty", "invalid_edit", "graded"))
+    require(status in STATUSES)
     if status != "infra" and mode == "B":
         require(calls == len(sizes) - 1 and not errors)
     require(type(row["wrong_subsystem"]) is bool and type(row["hit"]) is bool)
     require(not row["wrong_subsystem"] or status in ("invalid_edit", "graded"))
     missing = row["ms"] is None
     require(not missing or status == "infra")
-    stats = measure(
-        dict(
-            row,
-            ms=0 if missing else row["ms"],
-            status="invalid_edit" if status == "empty" else status,
-        ),
-        task["base"],
-        task["reference"],
+    stats = trial(
+        dict(row, ms=0 if missing else row["ms"]), task["base"], task["reference"]
     )
-    if status == "empty":
-        stats["invalid"] = 0
     stats.update(
-        empty=int(status == "empty"),
         wrong_subsystem=int(row["wrong_subsystem"]),
         regressions=int(stats["regressed"] > 0),
         chars=sum(sizes),

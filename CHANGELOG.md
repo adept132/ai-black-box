@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.13.0 · Причины пустых ответов
+
+[Trial outcomes](docs/versions/v0.13.0.md) separate requests for context, unnecessary or unsafe changes, malformed responses, invalid edits and infrastructure failures from test results. Legacy empty responses keep an unknown reason unless reviewed separately.
+
+Локальная оценка экспериментов различает причины пустых ответов и отдельно учитывает прохождение тестов. Для старых записей доступна отдельная разметка без изменения оригиналов.
+
 ## 0.12.6 · Независимая приёмка серии
 
 [Series acceptance](docs/versions/v0.12.6.md) documents the diagnostic search pilot and shows replication limits in CLI and HTML. Согласованы ограничения рекомендаций в навыке и интерфейсе. Подтверждения на другом проекте пока нет.

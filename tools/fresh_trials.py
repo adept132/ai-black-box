@@ -6,9 +6,9 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from contract_trials import measure
 from history_quality import require, validate
 from lab_acceptance import unique
+from trial_outcomes import STATUSES, trial
 
 
 def sign_flip(changes):
@@ -43,17 +43,10 @@ def observation(t, r):
     require(type(r["chars"]) is int and 0 <= r["chars"] <= 4000)
     require(type(r["cap"]) is int and r["cap"] == 4000)
     status = r["status"]
-    require(status in ("graded", "empty", "infra", "invalid_edit"))
+    require(status in STATUSES)
     require(r["chars"] or status != "graded")
-    stats = measure(
-        dict(r, status="invalid_edit" if status == "empty" else status),
-        t["base"],
-        t["reference"],
-    )
-    if status == "empty":
-        stats["invalid"] = 0
+    stats = trial(r, t["base"], t["reference"])
     stats.update(
-        empty=int(status == "empty"),
         chars=r["chars"],
         regressions=int(stats["regressed"] > 0),
     )
