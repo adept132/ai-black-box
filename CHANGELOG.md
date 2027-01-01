@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.13.2 · Точечное дополнение контекста
+
+[Targeted context](docs/versions/v0.13.2.md) retrieves one bounded excerpt from a supplied source snapshot after checking the request. The source tool reports skip reasons and excludes previously shown lines.
+
+Локальный инструмент выбирает один фрагмент по координате, началу оборванной функции или определению символа. Он исключает уже показанные строки и объясняет пропуски.
+
 ## 0.13.1 · Проверка запроса контекста
 
 [Context requests](docs/versions/v0.13.1.md) can now be checked offline against a supplied pre-edit snapshot and the original visible context. No additional source is delivered.
