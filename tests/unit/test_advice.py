@@ -67,3 +67,41 @@ def test_report_card(page, tmp_path, lang):
             assert advice.card(key, lang)[field] in text
         if lang == "en":
             assert not re.search("[А-Яа-я]", text)
+
+
+def test_group_before_limiting():
+    def row(u, project="P01", kind="A", log="L01"):
+        return dict(
+            uncached=u,
+            project_alias=project,
+            log_alias=log,
+            call_index=1,
+            group_alias="G01",
+            flags=[],
+            child=False,
+            input=u,
+            cached=0,
+            output=0,
+            gap_ms=0,
+            **{"class": kind},
+        )
+
+    rows = [row(u) for u in (30, 50, 40, 60)] + [
+        row(25, kind="B"),
+        row(25, "P02"),
+        row(20, "P03"),
+    ]
+    for i, item in enumerate(rows, 1):
+        item["call_index"] = i
+    result = actions.diagnose(rows)
+    assert result["calls"] == 7 and result["uncached"] == 250
+    a, b, c = result["findings"]
+    assert (a["calls"], a["uncached"]) == (4, 180)
+    assert [x["uncached"] for x in a["examples"]] == [60, 50, 40]
+    assert [x["call_index"] for x in a["examples"]] == [4, 2, 3]
+    assert [x["uncached"] for x in a["neighbors"]] == [40, 60, 25]
+    assert b["action_id"] == "checkpoints" and b["project"] == "P01"
+    assert c["action_id"] == "handoff" and c["project"] == "P02"
+    assert len(c["neighbors"]) == 1
+    unknown = actions.diagnose([row(1, "P00", log=x) for x in ("L01", "L02")])
+    assert len(unknown["findings"]) == 2

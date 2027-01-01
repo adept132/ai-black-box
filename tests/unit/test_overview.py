@@ -1106,7 +1106,7 @@ def test_priorities(page, folder, lang, width):
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     if lang == "en":
         assert not any("А" <= c <= "я" for c in page.inner_text("#priorities"))
-    cards.first.locator("button").click()
+    cards.first.locator("button").first.click()
     assert page.locator("#panel .trialPlan").count() == 1
     page.keyboard.press("Escape")
     page.fill("#priorityRates input[name=handoff]", "101")
@@ -1123,10 +1123,13 @@ def test_priorities(page, folder, lang, width):
         ...Array.from({length:20},(_,i)=>row("handoff","P01",50,i))];
       const rank=(rate,partial=false)=>rankSignals(rows,partial,{handoff:rate,"trim-output":10});
       const a=rank(10);
-      return a.length===4 && a[0].action==="handoff" && a[0].confidence===3 &&
-        a[0].saving===100n && a[1].confidence===1 && a[1].saving===90n &&
-        a.slice(2).every(g=>g.review && g.saving===null) &&
-        rank(1)[0].action==="trim-output" && rank(10,true).every(g=>g.confidence===1) &&
+      return a.length===4 && a[2].action==="handoff" && a[2].confidence===3 &&
+        a[2].saving===100n && a[3].confidence===1 && a[3].saving===90n &&
+        a[2].calls===20 && a[2].examples.length===3 && a[2].u===1000 &&
+        a.slice(0,2).every(g=>g.review && g.saving===null) &&
+        a.map(g=>g.u).join()==="100000,90000,1000,900" &&
+        [0,1,100].every(rate=>rank(rate).every((g,i)=>g.key===a[i].key)) &&
+        rank(10,true).every(g=>g.confidence===1) &&
         rankSignals([],false,{}).length===0;
     }""")
 
@@ -1151,7 +1154,7 @@ def test_jump_to_tools_and_back(page, folder, lang, width):
             )
             page.keyboard.press("Tab")
             assert page.evaluate(
-                "document.activeElement===document.querySelectorAll('.priorityCard button')[10]"
+                "document.activeElement===document.querySelectorAll('.priorityCard')[10].querySelector('button')"
             )
         page.locator(f"#{section} .backToSections").press("Enter")
         assert page.evaluate("document.activeElement.id") == "jump"

@@ -1144,24 +1144,23 @@ function rankSignals(rows, incomplete, rates) {
     const key = x.project_alias + "/" + x.action;
     let g = groups.get(key);
     if (!g) {
-      g = {key, action:x.action, peak:x, u:0, calls:0, tasks:new Set()};
+      g = {key, action:x.action, peak:x, examples:[], u:0, calls:0, tasks:new Set()};
       groups.set(key,g);
     }
     g.calls++;
     g.u += x.uncached;
-    if (x.uncached > g.peak.uncached) g.peak = x;
+    g.examples.push(x);
+    g.examples.sort((a,b)=>b.uncached-a.uncached);
+    if (g.examples.length>3) g.examples.pop();
+    g.peak = g.examples[0];
     if (x.task_alias && g.tasks.size < 20) g.tasks.add(x.task_alias);
   }
   for (const g of groups.values()) {
-    const plan = plans[g.action];
     g.review = g.action === "issue-draft" || g.action === "split-work";
     g.confidence = incomplete || g.review || g.tasks.size < 10 ? 1 : g.tasks.size < 20 ? 2 : 3;
     g.saving = g.review ? null : (BigInt(g.u)*BigInt(rates[g.action])+50n)/100n;
-    // Integer scale of 36 keeps all effort/risk divisors exact.
-    g.score = (g.saving ?? 0n) * BigInt(36*g.confidence/(plan.effort*plan.risk));
   }
-  return [...groups.values()].sort((a,b) => Number(a.review)-Number(b.review) ||
-    (a.score === b.score ? b.u-a.u || a.key.localeCompare(b.key) : a.score > b.score ? -1 : 1));
+  return [...groups.values()].sort((a,b) => b.u-a.u || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
 function renderPriorities() {
@@ -1194,13 +1193,16 @@ function renderPriorities() {
     for (;index<end;index++) {
       const g = groups[index], plan = plans[g.action];
       const card = element(block,"article","","priorityCard");
-      element(card,"strong",(g.review ? tr("Сначала проверить") : "№ "+n(index+1))+" · "+
+      element(card,"strong","№ "+n(index+1)+(g.review ? " · "+tr("Сначала проверить") : "")+" · "+
         (names.get(g.peak.project_alias) || g.peak.project_alias)+" · "+actionNames[g.action]);
       element(card,"p",tr("Вызовы")+" "+n(g.calls)+" · "+tr("Измерено в выборке · U")+" "+n(g.u)+" · "+
         (g.review ? tr("Экономия неизвестна") : tr("Сценарий снижения")+" "+n(g.saving)+" U ("+n(rates[g.action])+"%)"));
       element(card,"p",tr("Повторяемость сигнала")+" · "+levels[g.confidence]+" · "+tr("Задачи")+" "+n(g.tasks.size)+(g.tasks.size===20?"+":""));
       element(card,"p",tr("Трудоёмкость")+" · "+levels[plan.effort]+" · "+tr("Риск для качества")+" · "+n(plan.risk)+"/3");
-      element(card,"button",tr("Открыть крупнейший вызов")).onclick = () => openRow(g.peak);
+      g.examples.forEach((row,i) => {
+        const title = i ? tr("Открыть пример")+" "+n(i+1) : tr("Открыть крупнейший вызов");
+        element(card,"button",title+" · "+n(row.uncached)+" U").onclick = () => openRow(row);
+      });
       showPlan(card,g.action);
     }
     list.insertBefore(block,more);

@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.12.1 · Приоритеты и повторы
+
+[Recommendation priorities](docs/versions/v0.12.1.md) groups signals by project and action and ranks them by measured uncached input. Сценарные проценты больше не меняют порядок. Для каждой группы доступны частота и до трёх примеров.
+
 ## 0.12.0 · Основания рекомендаций
 
 [Recommendation evidence](docs/versions/v0.12.0.md) shows the scope, results and limits of each action in the report and CLI. Отделили повторяемость и сценарные оценки от результатов проверки качества и расхода.

@@ -203,12 +203,28 @@ def preview(a, project, rows, now):
 
 
 def diagnose(rows):
-    found = []
-    for i in sorted(range(len(rows)), key=lambda j: -rows[j]["uncached"]):
-        x = rows[i]
+    groups = {}
+    for i, x in enumerate(rows):
         action = recommend(x)
         if not action:
             continue
+        project = x["project_alias"]
+        key = (project, action, x["log_alias"] if project == "P00" else "")
+        item = groups.setdefault(key, dict(calls=0, uncached=0, peaks=[]))
+        item["calls"] += 1
+        item["uncached"] += x["uncached"]
+        peaks = item["peaks"]
+        peaks.append(i)
+        peaks.sort(key=lambda j: -rows[j]["uncached"])
+        del peaks[3:]
+
+    found = []
+    for project, action, log in sorted(
+        groups, key=lambda k: (-groups[k]["uncached"], k)
+    )[:3]:
+        item = groups[project, action, log]
+        i = item["peaks"][0]
+        x = rows[i]
         around = [
             {
                 k: y[k]
@@ -223,18 +239,27 @@ def diagnose(rows):
                 )
             }
             for y in rows[max(i - 1, 0) : i + 2]
-            if x["log_alias"] == y["log_alias"]
+            if x["log_alias"] == y["log_alias"] and project == y["project_alias"]
         ]
         found.append(
             dict(
                 action_id=action,
                 neighbors=around,
-                uncached=x["uncached"],
+                project=project,
+                calls=item["calls"],
+                uncached=item["uncached"],
+                examples=[
+                    dict(
+                        log=rows[j]["log_alias"],
+                        call_index=rows[j]["call_index"],
+                        group=rows[j]["group_alias"],
+                        uncached=rows[j]["uncached"],
+                    )
+                    for j in item["peaks"]
+                ],
                 group=x["group_alias"],
             )
         )
-        if len(found) == 3:
-            break
     return dict(
         findings=found, calls=len(rows), uncached=sum(x["uncached"] for x in rows)
     )
