@@ -479,6 +479,7 @@ let selectionMs = 0,
 const largeReport = all.length >= 50000;
 const selections = new Map();
 const selectionMasks = new WeakMap();
+let selectionFacts;
 let weeklyObserver;
 function renderWeeks() {
   const weeks = $("weeks");
@@ -579,7 +580,7 @@ function selectRows(a, b) {
   );
   const mask = sorted ? new Uint8Array(all.length) : null;
   view = [];
-  let primary;
+  let primary, firstSeen=Infinity, lastSeen=-Infinity, hasAdvice=false;
   for (const x of weeklyRows) {
     if (
       (kind && x.class !== kind) ||
@@ -588,6 +589,9 @@ function selectRows(a, b) {
       x.day > b
     )
       continue;
+    firstSeen=Math.min(firstSeen,x.timestamp_ms);
+    lastSeen=Math.max(lastSeen,x.timestamp_ms);
+    if (x.action && x.project_alias!=="P00") hasAdvice=true;
     if (mask) mask[x[queueIndex]] = 1;
     else view.push(x);
     if (!primary || byU(x, primary) < 0) primary = x;
@@ -646,7 +650,7 @@ function selectRows(a, b) {
     cached,
     output,
     primary,
-    cats: Object.values(classes),
+    cats: Object.values(classes), firstSeen, lastSeen, hasAdvice,
     byDay,
     groups,
     pauses: pauses.map(({values, low}) => ({count:values.length, low, median:med(values)})),
@@ -667,8 +671,8 @@ function draw() {
   updatePreset();
   const a = $("d0").value || first,
     b = $("d1").value || last;
-  const { u, input, cached, output, primary, cats, byDay, groups, pauses } =
-    selectRows(a, b);
+  selectionFacts = selectRows(a, b);
+  const { u, input, cached, output, primary, cats, byDay, groups, pauses } = selectionFacts;
   const dates = [$("d0"), $("d1")];
   const outside = dates.some((d) => !d.validity.valid);
   const reversed = !outside && a > b;
@@ -802,8 +806,11 @@ function draw() {
   const peak = element(lead, "div", "", "line");
   const summary = element(peak, "span", "", "peakSummary");
   element(summary, "span", tr("Крупнейший вход вне кеша"));
-  element(summary, "b", n(primary.uncached));
+  const amount = element(summary,"div","","peakAmount");
+  element(amount, "b", n(primary.uncached));
+  if (u > 0) element(amount,"span",pct(primary.uncached,u)+" "+tr("от U выборки"),"peakShare");
   element(summary, "span", address(primary), "peakLocation");
+  element(summary,"small",signalLabel(primary),"peakSignal");
   const stream = groups.get(primary.log_alias).rows;
   if (stream.length > 1 && primary.uncached > 0) {
     const start = Math.max(0, Math.min(stream.indexOf(primary) - 17, stream.length - 35));
@@ -822,14 +829,14 @@ function draw() {
       tr(" по порядку, вызовов на графике ") + rows.length +
       tr(". Максимум ") + n(primary.uncached) + tr(" в вызове ") + primary.call_index);
   }
-  const inspect = element(peak, "button", tr("Проверить"));
+  const inspect = element(peak, "button", tr("Соседи"));
   summary.id = "peakSummary";
   inspect.id = "inspect";
   inspect.setAttribute("aria-describedby", summary.id);
   inspect.setAttribute("aria-haspopup", "dialog");
   inspect.onclick = () => openRow(primary);
   if (primary.action) {
-    const button = element(peak, "button", "Action Center");
+    const button = element(peak, "button", primary.action === "issue-draft" ? tr("Описать пик") : tr("Что сделать"));
     button.id = "center";
     button.onclick = () => {
       openRow(primary);
@@ -856,12 +863,23 @@ function draw() {
     const inspectClass = element(
       contribution,
       "button",
-      tr("Проверить пик класса ") + top.k,
+      tr("Пик класса ") + top.k,
     );
     inspectClass.id = "inspectClass";
+    inspectClass.setAttribute("aria-label",tr("Проверить пик класса ")+top.k);
     inspectClass.onclick = () => openRow(largest(top.v));
   } else {
     contribution.textContent = tr("Нет совпадений A–C по выбранным условиям");
+  }
+  if (selectionFacts.hasAdvice) {
+    const route=element(contribution,"button",tr("Рекомендации"),"reviewRoute");
+    route.id="reviewFirst";
+    route.onclick=()=>{
+      const section=$("priorities");
+      section.open=true;
+      section.querySelector("summary").focus();
+      section.scrollIntoView({block:"start"});
+    };
   }
   drawDays(byDay, a, b);
   delegationTree(groups);
@@ -944,6 +962,17 @@ function show() {
   $("next").disabled = (page + 1) * 100 >= view.length;
 }
 let initialCall;
+function signalLabel(x) {
+  return [names[x.class], ...x.flags.map(f => labels[f]), x.child ? tr("Субагент") : ""].filter(Boolean).join(" · ");
+}
+function alternative(x) {
+  if (x.flags.includes("quick_zero")) return tr("Проверьте смену модели и начало нового хода. Причина промаха кеша неизвестна.");
+  if (x.flags.includes("large_tool")) return tr("Большой вывод мог быть нужен для проверки. Сопоставьте его с изменением входа.");
+  if (x.class === "A") return tr("После паузы могла начаться другая задача. Сверьте идентификаторы задач.");
+  if (x.class === "B") return tr("После сжатия мог добавиться новый запрос. Проверьте соседние ходы.");
+  if (x.child) return tr("Похожее чтение могло быть независимой проверкой.");
+  return tr("Сверьте соседние вызовы. Пик может отражать объём самой задачи.");
+}
 function openRow(x) {
   current = x;
   let a = logs[x.log_alias],
@@ -1025,6 +1054,15 @@ function openRow(x) {
       : tr("Рост не рассчитан") + " · " + (pairLabels[x.pair] || tr("Нет данных")) + ". ") +
     (a[i + 1] ? "" : tr("Следующего вызова в окне нет.")) +
     tr("</p><p><b>Что известно</b> · Журнал не объясняет решение сервера о кеше. Совпадение во времени не доказывает причину.</p>");
+  const facts = $("facts");
+  element(facts,"strong",signalLabel(x),"signalLabel");
+  element(facts,"p",tr("Возможное объяснение")+" · "+alternative(x),"signalReason");
+  const scope = element(facts,"p","","signalScope");
+  if (view.includes(x) && scenarioBase != null) {
+    const alike = selectionFacts.cats.find(c=>c.k===x.class);
+    scope.textContent = tr("Класс")+" "+x.class+" · "+n(alike.v.length)+" / "+n(view.length)+" · "+pct(alike.u,scenarioBase)+" "+tr("от U выборки")+" · "+df.format(selectionFacts.firstSeen)+" — "+df.format(selectionFacts.lastSeen);
+  } else scope.textContent = tr("Вне фильтра");
+  if (partial) scope.append(" · "+tr("Неполное покрытие"));
   $("md").value = [
     "## AI Black Box · v" + D.rules_version,
     "",
@@ -1164,6 +1202,12 @@ function rankSignals(rows, incomplete, rates) {
   return [...groups.values()].sort((a,b) => b.u-a.u || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
+function projectCheck(g, incomplete) {
+  if (incomplete) return tr("Сначала проверьте пропуски в истории и повторите анализ.");
+  if (g.review) return alternative(g.peak);
+  if (g.tasks.size < 10) return tr("Соберите ещё примеры. Сравните пик с соседними вызовами до изменения правил.");
+  return D.advice[g.action] ? tr(D.advice[g.action].check) : alternative(g.peak);
+}
 function renderPriorities() {
   if (!$("priorities").open) return;
   const list = $("priorityList"), rates = {};
@@ -1178,6 +1222,8 @@ function renderPriorities() {
     return;
   }
   const groups = rankSignals(scenarioBase == null ? [] : view,partial,rates);
+  if (reviewOrder.value==="review")
+    groups.sort((a,b)=> b.confidence-a.confidence || plans[a.action].risk-plans[b.action].risk || b.u-a.u);
   if (!groups.length) {
     element(list,"p",tr("В выборке нет рекомендаций с определённым проектом."));
     return;
@@ -1196,14 +1242,37 @@ function renderPriorities() {
       const card = element(block,"article","","priorityCard");
       element(card,"strong","№ "+n(index+1)+(g.review ? " · "+tr("Сначала проверить") : "")+" · "+
         (names.get(g.peak.project_alias) || g.peak.project_alias)+" · "+actionNames[g.action]);
-      element(card,"p",tr("Вызовы")+" "+n(g.calls)+" · "+tr("Измерено в выборке · U")+" "+n(g.u)+" · "+
-        (g.review ? tr("Экономия неизвестна") : tr("Сценарий снижения")+" "+n(g.saving)+" U ("+n(rates[g.action])+"%)"));
+      const bases=D.advice[g.action];
+      element(card,"p",tr("Факт")+" · "+tr("Вызовы")+" "+n(g.calls)+" · "+tr("Измерено в выборке · U")+" "+n(g.u),"usageFact");
+      element(card,"p",bases.scenario_basis==="unknown" ? tr("Экономия неизвестна") :
+        tr("Сценарий снижения")+" · " +tr("пример")+" "+n(g.saving)+" U ("+n(rates[g.action])+"%)","usageEstimate");
+      element(card,"p",tr("Гипотеза")+" · "+tr("Эффект на вашем проекте не проверен."),"usageHypothesis");
       element(card,"p",tr("Повторяемость сигнала")+" · "+levels[g.confidence]+" · "+tr("Задачи")+" "+n(g.tasks.size)+(g.tasks.size===20?"+":""));
       element(card,"p",tr("Трудоёмкость")+" · "+levels[plan.effort]+" · "+tr("Риск для качества")+" · "+n(plan.risk)+"/3");
+      const share = element(card,"div","","usageShare");
+      element(share,"span",pct(g.u,scenarioBase)+" "+tr("от U выборки")+" · "+n(g.calls)+" / "+n(view.length)+" "+tr("вызовов"));
+      if (scenarioBase>0) {
+        const bar = element(share,"meter","");
+        bar.max=scenarioBase;
+        bar.value=g.u;
+        bar.setAttribute("aria-label",tr("Доля входа вне кеша"));
+      }
+      const check=element(card,"div","","projectCheck");
+      element(check,"b",tr("Следующий шаг")+" · "+address(g.peak));
+      element(check,"p",projectCheck(g,partial));
+      element(check,"small",tr("Почему этот пример")+" · "+signalLabel(g.peak));
       g.examples.forEach((row,i) => {
         const title = i ? tr("Открыть пример")+" "+n(i+1) : tr("Открыть крупнейший вызов");
         element(card,"button",title+" · "+n(row.uncached)+" U").onclick = () => openRow(row);
       });
+      if (g.action !== "issue-draft") {
+        const draft=element(card,"button",tr("Проверить запрос для Codex"),"prepareRequest");
+        draft.setAttribute("aria-haspopup","dialog");
+        draft.onclick=()=>{
+          openRow(g.peak);
+          $("transfer").click();
+        };
+      }
       showPlan(card,g.action);
     }
     list.insertBefore(block,more);
@@ -1234,6 +1303,14 @@ for (const link of $("jump").querySelectorAll("a")) {
     target.tabIndex = -1;
   }
 }
+const sortLabel = document.createElement("label");
+sortLabel.textContent=tr("Порядок проверки");
+const reviewOrder=element(sortLabel,"select","");
+reviewOrder.id="reviewOrder";
+reviewOrder.add(new Option(tr("Сначала наибольший расход"),"usage"));
+reviewOrder.add(new Option(tr("Повторяемость и риск"),"review"));
+$("priorityList").before(sortLabel);
+reviewOrder.onchange=renderPriorities;
 $("priorities").ontoggle = renderPriorities;
 for (const name of ["handoff","trim-output","checkpoints"]) {
   const field = element($("priorityRates"),"label",actionNames[name]+" · "+tr("Пробное снижение U, %"));
@@ -1312,6 +1389,18 @@ function actions(x) {
     request.scrollTop = 0;
     $("clip").disabled = D.demo;
     if (!transfer) $("clip").textContent = tr("Скопировать правило");
+    if (transfer) {
+      const guide=document.createElement("p");
+      guide.className="scopeCheck";
+      guide.textContent=D.demo ? tr("Демо. Посмотрите пример запроса. Копирование отключено.") :
+        tr("Сверьте проект в Codex. Запрос содержит только код действия и инструкции для проверки.");
+      $("prompt").prepend(guide);
+      const discard=element($("prompt"),"button",tr("Убрать запрос"),"discardRequest");
+      discard.onclick=()=>{
+        $("prompt").replaceChildren();
+        $("transfer").focus();
+      };
+    }
     copyControl($("request"), $("clip"), transfer);
   };
   $("rule").onclick = () => show(false);
@@ -1745,6 +1834,51 @@ function calculateScenario() {
 }
 $("scenario").oninput = calculateScenario;
 
+const reworkDrafts = new WeakMap();
+function showRework(card,x,blockers) {
+  const section=element(card,"details","","rework");
+  element(section,"summary",tr("Повторные исправления"));
+  const totals=x.samples.map(s=>s.tasks);
+  if (totals.some(total=>!Number.isSafeInteger(total)||total<=0)) {
+    element(section,"p",tr("Нужны завершённые задачи за обе недели."));
+    return;
+  }
+  element(section,"p",tr("Сколько завершённых задач пришлось исправлять повторно? Считайте каждую один раз. Ввод остаётся в памяти вкладки до перезагрузки."));
+  const fields=element(section,"div","","experimentFields");
+  const values=reworkDrafts.get(x) || ["",""];
+  reworkDrafts.set(x,values);
+  const inputs=totals.map((total,i)=>{
+    const label=element(fields,"label",(i?tr("После"):tr("До"))+" · 0–"+n(total));
+    const input=element(label,"input","");
+    Object.assign(input,{type:"number",min:0,max:total,step:1,value:values[i],autocomplete:"off"});
+    return input;
+  });
+  const result=element(section,"p","","reworkStatus");
+  result.setAttribute("role","status");
+  function refresh(){
+    const invalid=inputs.map((field,i)=>{
+      values[i]=field.value;
+      const bad=!field.validity.valid;
+      field.setAttribute("aria-invalid",String(bad));
+      return bad;
+    });
+    if (invalid.some(Boolean)) result.textContent=tr("Укажите целое число в пределах каждой недели.");
+    else if (values.includes("")) result.textContent=tr("Нет оценки за обе недели. Пустое поле не означает ноль.");
+    else {
+      const rates=values.map((v,i)=>pct(Number(v),totals[i]));
+      const worse=Number(values[1])*totals[0]>Number(values[0])*totals[1];
+      result.textContent=rates.join(" → ")+" · "+(blockers.length || x.legacy || !x.personal
+        ? tr("Условия сравнения не выполнены. Доли показаны для справки.")
+        : worse ? tr("Доля повторных правок выросла. Проверьте качество.") : tr("Ручная оценка. Причина изменения неизвестна."));
+    }
+  }
+  fields.oninput=refresh;
+  element(section,"button",tr("Очистить оценку")).onclick=()=>{
+    for (const input of inputs) input.value="";
+    refresh();
+  };
+  refresh();
+}
 function setupTrends(card, experiment) {
   const series = experiment.series;
   if (!series) {
@@ -2330,6 +2464,7 @@ function setupCalendar() {
       if (blockers.length)
         element(card,"p",blockers.map(k => reasons[k]).filter(Boolean).join(" · "),"checkWarning");
       const change = x.personal?.median_u_delta;
+      showRework(card,x,blockers);
       const verdict = element(card,"div","","personalResult");
       if (change == null) {
         element(verdict,"b",tr("Для оценки расхода не хватает данных."));

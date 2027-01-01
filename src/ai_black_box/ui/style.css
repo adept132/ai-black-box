@@ -893,3 +893,38 @@ header a:focus-visible {outline-color: var(--peak)}
 .adviceFacts dt {font-weight:600}
 .adviceFacts dd {margin:0}
 @media(max-width:600px){.adviceFacts{display:block}.adviceFacts dd{margin:2px 0 10px}.adviceNote span{display:block;margin:0}}
+
+.peakAmount {display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.peakShare {font-size:14px;color:var(--lid);font-variant-numeric:tabular-nums}
+#lead button {min-height:44px}
+
+.peakSignal {color:var(--lid);font-size:14px}
+.signalScope {font-size:14px;color:var(--slate)}
+.signalReason {margin:5px 0}
+@media(max-width:600px){#lead .peakSummary{gap:1px}#lead .line:first-child{gap:6px}}
+
+#reviewOrder {display:block;max-width:100%;margin:5px 0 12px;min-height:44px}
+.usageShare {display:grid;gap:4px;margin:10px 0;font-size:14px;color:var(--slate)}
+.usageShare meter {width:100%;height:12px;accent-color:var(--accent)}
+
+#lead .reviewRoute {margin-top:10px;background:transparent;border:1px solid #82B5AD;color:var(--lid)}
+#lead .reviewRoute:hover {background:#24515A;color:white}
+.projectCheck {border-left:3px solid var(--accent);padding:10px 14px;background:var(--canvas);margin:10px 0;color:var(--ink)}
+.projectCheck small {font-size:14px;color:var(--slate)}
+
+.usageFact {font-weight:650}
+.usageEstimate,.usageHypothesis {color:var(--slate)}
+
+.prepareRequest,.discardRequest {min-height:44px}
+#prompt .scopeCheck {padding:10px 12px;background:var(--canvas);color:var(--ink);border-left:3px solid var(--accent)}
+.discardRequest {margin-inline-start:6px}
+
+.rework {margin:12px 0}
+.rework input {min-height:44px;max-width:100%}
+.reworkStatus {font-variant-numeric:tabular-nums;font-weight:600}
+
+#lead .line .reviewRoute {margin:0;padding-inline:10px}
+#lead .line + .line {column-gap:10px}
+#action > button, #prompt button {margin-block:4px;min-height:44px}
+.priorityCard meter {display:block;width:100%}
+@media(max-width:600px){#lead .line + .line > span{flex-basis:100%}}

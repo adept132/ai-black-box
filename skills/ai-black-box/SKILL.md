@@ -11,7 +11,7 @@ Respond in the user's language. For English terminal previews append `--lang en`
 
 ## Scope and privacy
 
-Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.13.8 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
+Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.14.8 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
 
 ## Diagnose
 
@@ -20,6 +20,8 @@ Run `ai-black-box diagnose --current --json` for the current thread or `ai-black
 Project aliases P01, P02 and group aliases G01, G02 belong to one report. Never pass them as preview or experiment keys. When showing a project recommendation, mention the observed signal and recheck applicability in the user-selected project. Treat profiles as estimates. An incomparable result from a previous scope version cannot support an effect claim.
 
 ## Evidence limits
+
+Use usage_basis for measured counts, scenario_basis for illustrative percentages or unknown savings, effect_basis for unconfirmed impact. Отделяй факты от сценариев и гипотез. Неизвестное не равно нулю.
 
 For diagnostic code selection use `ai-black-box action evidence diagnostic-context --json --lang en`. Explain that the mode is disabled. All 22 pairs with new excerpts tied. Neither quality nor savings were confirmed. Never suggest applying this study or starting it as an experiment.
 

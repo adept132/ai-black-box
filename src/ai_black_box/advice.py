@@ -21,6 +21,8 @@ def _card(projects, tasks, pairs, study, *labels):
         study=study,
         savings_confirmed=False,
         external_replication=False,
+        usage_basis="measured",
+        effect_basis="unconfirmed",
         **dict(zip(FIELDS, (*labels, scope), strict=True)),
     )
 
@@ -111,6 +113,12 @@ def context_evidence(lang="ru"):
         savings_confirmed=False,
         external_replication=False,
         **texts,
+    )
+
+
+for _key, _item in CARDS.items():
+    _item["scenario_basis"] = (
+        "unknown" if _key in ("issue-draft", "split-work") else "illustrative"
     )
 
 

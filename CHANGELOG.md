@@ -1,5 +1,41 @@
 # История изменений
 
+## 0.14.8 · Сквозная проверка отчёта
+
+[Verify the report journey in both languages on desktop and narrow screens](docs/versions/v0.14.8.md)
+
+## 0.14.7 · Повторные исправления за две недели
+
+[Compare rework rates alongside weekly usage and quality](docs/versions/v0.14.7.md)
+
+## 0.14.6 · Передача в Codex
+
+[Prepare a review-only Codex request from a project recommendation](docs/versions/v0.14.6.md)
+
+## 0.14.5 · Факт, оценка и гипотеза
+
+[Separate measured usage, illustrative scenarios and unverified effects](docs/versions/v0.14.5.md)
+
+## 0.14.4 · Следующий шаг для проекта
+
+[Tailor the next check to project coverage and recurring signals](docs/versions/v0.14.4.md)
+
+## 0.14.3 · Очередь проверки
+
+[Add an optional review order based on recurrence, risk and measured usage](docs/versions/v0.14.3.md)
+
+## 0.14.2 · Основания диагностики
+
+[Explain signals and plausible alternatives beside the selected call](docs/versions/v0.14.2.md)
+
+## 0.14.1 · Первый экран
+
+[Show the peak share and a clear next step on the first screen](docs/versions/v0.14.1.md)
+
+## 0.14.0 · Аудит первого запуска
+
+[Audit the first run in Edge. Timings measure scripted interactions, not user comprehension.](docs/versions/v0.14.0.md)
+
 ## 0.13.8 · Решение по дополнению контекста
 
 [Diagnostic code selection](docs/versions/v0.13.8.md) stays disabled. The CLI, report and Codex skill explain the pilot and held-out results in both languages.
