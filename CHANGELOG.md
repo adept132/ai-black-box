@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.13 · Проверка решений с адаптивным поиском
+
+[Live search](docs/versions/v0.11.13.md) compares fixes under fixed and on-demand retrieval with equal source budgets. Раздельно учитываются приёмка, регрессии, пустые ответы, ошибки выбора подсистемы, сбои и расход токенов.
+
 ## 0.11.12 · Сравнение стратегий и бюджета
 
 [Search budgets](docs/versions/v0.11.12.md) compare fixed and adaptive retrieval under four limits. Учтены стоимость шагов, задержки, новые и потерянные попадания.
