@@ -147,6 +147,7 @@ docs/versions/v0.11.12.md
 docs/versions/v0.11.13.md
 docs/versions/v0.11.14.md
 docs/versions/v0.11.15.md
+docs/versions/v0.12.0.md
 docs/task-trials-0104.json
 skills/ai-black-box/SKILL.md
 skills/ai-black-box/agents/openai.yaml

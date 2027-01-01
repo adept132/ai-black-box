@@ -11,6 +11,7 @@ from tempfile import NamedTemporaryFile
 
 from platformdirs import user_data_path
 
+from .advice import card, translations
 from .analytics import Ledger
 from .projects import SCOPE_VERSION
 from .scanner import linked, roots
@@ -241,6 +242,13 @@ def diagnose(rows):
 
 def run(a, version):
     def respond(status, data=None, coverage=None, code=0):
+        if (
+            data
+            and a.command == "experiment"
+            and a.operation == "plan"
+            and "action" in data
+        ):
+            data["evidence"] = card(data["action"], a.lang)
         result = dict(
             version=version,
             status=status,
@@ -255,6 +263,10 @@ def run(a, version):
         print(encoded)
         return code
 
+    if a.command == "action" and a.operation == "evidence":
+        if a.key not in RULES:
+            return respond("unsupported_action")
+        return respond("ok", dict(action=a.key, evidence=card(a.key, a.lang)))
     now = int(time.time() * 1000)
     try:
         paths = roots(a)
@@ -315,10 +327,16 @@ def run(a, version):
         if book.code == 4:
             return respond("unreadable", coverage=coverage, code=4)
         if a.command == "diagnose":
+            findings = diagnose(rows)
+            keys = {x["action_id"] for x in findings["findings"]}
+            keys.update(
+                p["action"] for p in report["projects"][:3] if p["action"] in RULES
+            )
             return respond(
                 "ok" if rows else "empty",
                 dict(
-                    diagnose(rows),
+                    **findings,
+                    evidence={k: card(k, compact=True) for k in sorted(keys)},
                     projects=[
                         {
                             k: p[k]
@@ -333,6 +351,8 @@ def run(a, version):
         if a.local_preview and a.json:
             return respond("incompatible_options", code=2)
         status, data = preview(a, project, rows, now)
+        if status == "preview":
+            data["evidence"] = card(a.key, a.lang)
         if a.local_preview and status == "preview":
             # Never include the local root in the agent protocol.
             root = str(project)
@@ -341,11 +361,20 @@ def run(a, version):
             def label(ru, english):
                 return english if en else ru
 
-            catalog = (
-                json.loads((Path(__file__).parent / "ui" / "en.json").read_text("utf8"))
-                if en
-                else {}
+            catalog = translations() if en else {}
+            info = data["evidence"]
+            print(
+                label("Основание ·", "Evidence ·"),
+                label(
+                    "Пилот" if info["study"] else "Наблюдение",
+                    "Pilot" if info["study"] else "Observation",
+                ),
+                label("· проектов", "· projects"),
+                info["projects"],
+                label("· экономия не подтверждена", "· savings unconfirmed"),
             )
+            for field in ("applies", "text", "quality", "tokens", "risk", "check"):
+                print(info[field])
             print(
                 label("Корень проекта ·", "Project root ·"),
                 root if root.isprintable() else ascii(root),
@@ -400,6 +429,9 @@ def register(commands):
     area.add_argument("--current", action="store_true")
     area.add_argument("--project")
     act = commands.add_parser("action").add_subparsers(dest="operation", required=True)
+    evidence = act.add_parser("evidence")
+    evidence.add_argument("key")
+    evidence.add_argument("--json", action="store_true")
     prev = act.add_parser("preview")
     prev.add_argument("key")
     prev.add_argument("--project", required=True)

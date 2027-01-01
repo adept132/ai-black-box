@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.12.0 · Основания рекомендаций
+
+[Recommendation evidence](docs/versions/v0.12.0.md) shows the scope, results and limits of each action in the report and CLI. Отделили повторяемость и сценарные оценки от результатов проверки качества и расхода.
+
 ## 0.11.15 · Новая независимая проверка
 
 [Independent evaluation](docs/versions/v0.11.15.md) scores a frozen panel of previously unused tasks. Отдельные критерии для качества решений и экономии учитывают порядок запусков, регрессии, разброс и неопределённость.

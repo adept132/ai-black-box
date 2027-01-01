@@ -1,6 +1,6 @@
 [project]
 name = "ai-black-box"
-version = "0.11.15"
+version = "0.12.0"
 description = "Local diagnostics for Codex session logs"
 readme = "README.md"
 license = "Apache-2.0"

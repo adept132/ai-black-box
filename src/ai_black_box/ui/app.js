@@ -1105,8 +1105,27 @@ const plans = {
 };
 function showPlan(box, action) {
   const plan = plans[action];
+  const info = D.advice[action];
+  const note = element(box,"div","","adviceNote");
+  element(note,"b",info.study ? tr("Пилот")+" "+info.study : tr("Сигнал в истории"));
+  element(note,"span",action === "issue-draft" ? tr("Только диагностика") : tr("Экономия не подтверждена"));
+  element(note,"p",tr("Риск")+" · "+tr(info.risk));
   const detail = element(box,"details","","trialPlan");
   element(detail,"summary",tr("Проверка и откат"));
+  const scope = info.study
+    ? tr("Проектов в пилоте")+" "+n(info.projects)+" · "+tr("Проверено задач")+" "+n(info.tasks)+" · "+tr("Пар запусков")+" "+n(info.pairs)
+    : tr("Для этого действия нет отдельного пилота.");
+  element(detail,"p",scope,"adviceScope");
+  const facts = element(detail,"dl","","adviceFacts");
+  for (const [field,label] of [
+    ["applies",tr("Где применимо")],["text",tr("Объём текста")],
+    ["quality",tr("Качество решений")],["tokens",tr("Токены")],
+    ["check",tr("Что проверить")]
+  ]) {
+    element(facts,"dt",label);
+    element(facts,"dd",tr(info[field]));
+  }
+  element(detail,"div",tr("Проверка на вашем проекте"),"adviceHeading");
   element(detail,"p",plan.trial);
   if (action !== "issue-draft")
     element(detail,"p",tr("Сравните две сопоставимые недели до и после одного изменения. Нужны хотя бы 10 завершённых задач в каждой, полное покрытие и подтверждение, что качество не ухудшилось."));
@@ -1178,8 +1197,8 @@ function renderPriorities() {
       element(card,"strong",(g.review ? tr("Сначала проверить") : "№ "+n(index+1))+" · "+
         (names.get(g.peak.project_alias) || g.peak.project_alias)+" · "+actionNames[g.action]);
       element(card,"p",tr("Вызовы")+" "+n(g.calls)+" · "+tr("Измерено в выборке · U")+" "+n(g.u)+" · "+
-        (g.review ? tr("Экономия неизвестна") : tr("Возможная экономия")+" "+n(g.saving)+" U ("+n(rates[g.action])+"%)"));
-      element(card,"p",tr("Уверенность")+" · "+levels[g.confidence]+" · "+tr("Задачи")+" "+n(g.tasks.size)+(g.tasks.size===20?"+":""));
+        (g.review ? tr("Экономия неизвестна") : tr("Сценарий снижения")+" "+n(g.saving)+" U ("+n(rates[g.action])+"%)"));
+      element(card,"p",tr("Повторяемость сигнала")+" · "+levels[g.confidence]+" · "+tr("Задачи")+" "+n(g.tasks.size)+(g.tasks.size===20?"+":""));
       element(card,"p",tr("Трудоёмкость")+" · "+levels[plan.effort]+" · "+tr("Риск для качества")+" · "+n(plan.risk)+"/3");
       element(card,"button",tr("Открыть крупнейший вызов")).onclick = () => openRow(g.peak);
       showPlan(card,g.action);
