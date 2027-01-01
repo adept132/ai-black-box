@@ -2394,11 +2394,41 @@ function setupCalendar() {
   for (const id of new Set(timeline.map(x => x.project))) project.add(new Option(names.get(id) || id, id));
   state.add(new Option(tr("Все состояния"), ""));
   for (const [key, text] of Object.entries(statuses)) state.add(new Option(text, key));
+  const ranking = document.createElement("div");
+  ranking.id = "fieldRanking";
+  $("timeline").before(ranking);
+  function rank(rows) {
+    ranking.replaceChildren();
+    const latest = new Map();
+    for (const x of rows) {
+      if (x.state !== "finished" || x.due > D.generated_ms || x.status === "observing") continue;
+      const key = x.project + "/" + x.action;
+      if (!latest.has(key) || latest.get(key).start < x.start) latest.set(key,x);
+    }
+    const scores = [];
+    for (const x of latest.values()) {
+      const delta = x.personal?.median_u_delta;
+      const base = x.samples?.[0]?.median_u;
+      const valid = !x.personal?.blockers?.length && ["same","better"].includes(x.quality) && Number.isFinite(delta) && base > 0;
+      if (valid || x.quality === "worse")
+        scores.push({x, pct: valid ? 100*delta/base : null});
+    }
+    if (!scores.length) return;
+    element(ranking,"strong",tr("Последняя завершённая проверка каждого правила по проектам"));
+    element(ranking,"p",tr("По изменению медианы U на задачу. Сравнение недель не доказывает эффект правила."));
+    for (const {x,pct} of scores.sort((a,b)=>(a.pct ?? Infinity)-(b.pct ?? Infinity))) {
+      const warning = pct === null || pct > 0;
+      const text = pct === null ? tr("Качество хуже") : (pct>0?"+":"")+n(pct)+"%";
+      element(ranking,"p",(names.get(x.project)||x.project)+" · "+actionNames[x.action]+" · "+text,warning?"checkWarning":"");
+      if (warning) element(ranking,"small",tr("Проверьте состав задач и действующее правило. Если ухудшение подтвердится, согласуйте откат через experiment revert. Автоматических изменений нет."));
+    }
+  }
   function display() {
     const list = $("timeline");
     list.replaceChildren();
     const rows = timeline.filter(x => (!project.value || x.project === project.value)
       && (!state.value || x.state === state.value));
+    rank(rows);
     $("calendarCount").textContent = tr("Экспериментов") + " · " + n(rows.length);
     for (const x of rows) {
       const card = element(list, "li", "");

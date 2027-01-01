@@ -1,5 +1,17 @@
 # История изменений
 
+## 0.15.9 · Единое обновление серии 0.15
+
+[Field studies](docs/versions/v0.15.9.md) include a 30-day local review, paired costs including failures and warnings in the experiment calendar. Outcomes require independent assessment.
+
+В одном выпуске собраны проверка без записи, сравнение проектов за месяц, расчёт затрат с учётом отказов и персональные предупреждения. История сеансов не подтверждает успешность решения.
+
+## 0.15.0 · Проверка рабочего наблюдения
+
+[Read-only review](docs/versions/v0.15.0.md) checks the rule and replays baseline metrics without saving state. A changed baseline blocks interpretation.
+
+Команда experiment check --read-only проверяет правило и повторяет расчёт исходной недели. При расхождении изменение показателей не интерпретируется. Неполная неделя не подтверждает пользу.
+
 ## 0.14.8 · Сквозная проверка отчёта
 
 [Verify the report journey in both languages on desktop and narrow screens](docs/versions/v0.14.8.md)

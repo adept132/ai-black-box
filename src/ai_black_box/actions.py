@@ -484,7 +484,15 @@ def register(commands):
         if p.prog.split()[-1] != "list":
             p.add_argument("key")
         if p.prog.endswith("check"):
-            p.add_argument(
+            mode = p.add_mutually_exclusive_group()
+            mode.add_argument(
+                "--read-only",
+                action="store_true",
+                help="Проверить без записи и восстановления состояния эксперимента"
+                if p.language == "ru"
+                else "Check without saving or recovering experiment state",
+            )
+            mode.add_argument(
                 "--quality",
                 choices=["unknown", "same", "better", "worse"],
                 default=None,

@@ -122,6 +122,28 @@ def build_parser(language="ru") -> Parser:
     doctor.add_argument(
         "--json", action="store_true", help="Print machine-readable output"
     )
+    study = commands.add_parser(
+        "field-study",
+        help="Review local project costs"
+        if language == "en"
+        else "Сравнить затраты по проектам",
+    )
+    mode = study.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
+        "--project",
+        action="append",
+        help="Repeat for each project"
+        if language == "en"
+        else "Укажите для каждого проекта",
+    )
+    mode.add_argument(
+        "--review",
+        help="Paired review JSON" if language == "en" else "JSON парных оценок",
+    )
+    study.add_argument(
+        "--input", help="Session directory" if language == "en" else "Папка сеансов"
+    )
+    study.set_defaults(home=None)
     audit = commands.add_parser(
         "audit-metrics", help=label("Audit numeric report totals and context growth")
     )
@@ -305,6 +327,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "import-usage":
         from .usage_import import run
+
+        return run(args)
+    if args.command == "field-study":
+        from .field_study import run
 
         return run(args)
     if args.command == "audit-metrics":

@@ -3,6 +3,7 @@
 import json
 import time
 from collections import Counter, defaultdict
+from contextlib import nullcontext
 from statistics import median
 
 from filelock import FileLock
@@ -380,13 +381,25 @@ def execute(a, project, paths, now, respond):
             if a.operation == "list"
             else respond("not_found")
         )
-    with FileLock(str(folder / "experiment.lock"), timeout=3):
+    readonly = a.operation == "check" and getattr(a, "read_only", False)
+    with (
+        nullcontext()
+        if readonly
+        else FileLock(str(folder / "experiment.lock"), timeout=3)
+    ):
         items = {}
-        for path in folder.glob("E*.json"):
-            entry = read(folder, path.stem, "E")
+        if readonly:
+            # State files are replaced atomically. A reader checks the same
+            # snapshot after scanning and never creates a lock or recovers edits.
+            entry = read(folder, a.key, "E")
             if entry:
-                recover(entry, project, folder)
-                items[entry["id"]] = entry
+                items[a.key] = entry
+        else:
+            for path in folder.glob("E*.json"):
+                entry = read(folder, path.stem, "E")
+                if entry:
+                    recover(entry, project, folder)
+                    items[entry["id"]] = entry
         op = a.operation
         if op == "list":
             ordered = sorted(items.values(), key=lambda e: -e["start"])
@@ -441,6 +454,44 @@ def execute(a, project, paths, now, respond):
                 quality,
                 profiles=(e.get("baseline_profile"), current_profile),
             )
+            if readonly:
+                replay_profile = {}
+                replay = measure(
+                    book,
+                    project,
+                    start - WEEK,
+                    start,
+                    profile=replay_profile,
+                    experiment_id=e["id"],
+                )
+                fields = (
+                    "tasks",
+                    "excluded_tasks",
+                    "missing_calls",
+                    "eligible",
+                    "large",
+                    "compactions",
+                    "median_u",
+                    "median_output",
+                    "child_share",
+                )
+                changed = [key for key in fields if replay[key] != e["before"].get(key)]
+                if replay_profile != e.get("baseline_profile"):
+                    changed.append("profile")
+                result["baseline_changes"] = changed
+                if changed:
+                    result["personal"]["blockers"].append("baseline_changed")
+                    result["personal"].update(usage="blocked", median_u_delta=None)
+                    for field in ("delta", "relative_pct", "delta_pp"):
+                        if field in result:
+                            result[field] = None
+                    if result["status"] not in (
+                        "observing",
+                        "insufficient",
+                        "quality_warning",
+                    ):
+                        result["status"] = "incomparable"
+                    result["reasons"].append("baseline_changed")
             if not rule_matches():
                 return respond("conflict", dict(**summary(e), reasons=["rule_changed"]))
             result["quality_required"] = (
@@ -449,15 +500,25 @@ def execute(a, project, paths, now, respond):
             result["baseline_start"] = start - WEEK
             result["observed_end"] = end
             result["rule_verified"] = True if not e["manual"] else None
-            e.update(checked=now, after=after, observed_profile=current_profile)
-            if now >= start + WEEK:
-                e.update(
-                    status="finished",
-                    quality=quality,
-                    outcome=result["status"],
-                    delta=result["delta"],
+            if readonly:
+                if read(folder, a.key, "E") != e:
+                    return respond("conflict", dict(reasons=["state_changed"]))
+                result.update(
+                    read_only=True,
+                    window_complete=now - start >= WEEK,
+                    elapsed_ms=end - start,
+                    baseline_cutoff_gap_ms=start - e.get("baseline_cutoff", start),
                 )
-            write(folder, e)
+            else:
+                e.update(checked=now, after=after, observed_profile=current_profile)
+                if now >= start + WEEK:
+                    e.update(
+                        status="finished",
+                        quality=quality,
+                        outcome=result["status"],
+                        delta=result["delta"],
+                    )
+                write(folder, e)
             # The CLI response has an 8 KiB limit. The detailed series stays local.
             for key in ("before", "after"):
                 result[key] = {

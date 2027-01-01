@@ -1,4 +1,7 @@
 {
+  "Последняя завершённая проверка каждого правила по проектам": "Latest completed check for each rule by project",
+  "По изменению медианы U на задачу. Сравнение недель не доказывает эффект правила.": "Ranked by change in median U per task. Comparing weeks cannot establish the effect of a rule.",
+  "Проверьте состав задач и действующее правило. Если ухудшение подтвердится, согласуйте откат через experiment revert. Автоматических изменений нет.": "Check the task mix and active rule. If performance has declined, obtain approval before using experiment revert. Nothing changes automatically.",
   "Качество не оценено": "Quality has not been assessed",
   "Прочитаны не все файлы или данные неполны": "Some files were unreadable or data is incomplete",
   "Нет данных о расходе на задачу": "Usage per task is unavailable",
