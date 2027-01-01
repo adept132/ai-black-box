@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.13.1 · Проверка запроса контекста
+
+[Context requests](docs/versions/v0.13.1.md) can now be checked offline against a supplied pre-edit snapshot and the original visible context. No additional source is delivered.
+
+Локальная проверка запроса недостающего факта отклоняет неподтверждённые координаты и неоднозначные имена. Автоматического дочитывания кода нет.
+
 ## 0.13.0 · Причины пустых ответов
 
 [Trial outcomes](docs/versions/v0.13.0.md) separate requests for context, unnecessary or unsafe changes, malformed responses, invalid edits and infrastructure failures from test results. Legacy empty responses keep an unknown reason unless reviewed separately.

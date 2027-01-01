@@ -5,6 +5,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from context_request import check_response
 from contract_trials import measure
 from history_quality import require
 from lab_acceptance import unique
@@ -26,7 +27,7 @@ def outcome(status, reason, accepted):
     return response, tests
 
 
-def trial(row, base, reference):
+def trial(row, base, reference, *, view=None):
     status = row["status"]
     reason = row.get("empty_reason", "unknown" if status == "empty" else None)
     stats = measure(row, base, reference, allow_empty=True)
@@ -34,6 +35,16 @@ def trial(row, base, reference):
     stats.update(empty=int(status == "empty"))
     stats["response_" + response] = 1
     stats["tests_" + tests] = 1
+    if "context_request" in row:
+        require(response == "need_context")
+    if response == "need_context":
+        if "context_request" not in row:
+            code = "missing"
+        elif view is None:
+            code = "unchecked"
+        else:
+            code = check_response(view, row).code
+        stats["request_" + code] = 1
     return stats
 
 
