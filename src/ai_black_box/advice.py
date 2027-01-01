@@ -89,6 +89,31 @@ CARDS = {
 }
 
 
+CONTEXT_KEY = "diagnostic-context"
+_CONTEXT_LABELS = {
+    "title": "Почему дополнение кода по диагностике отключено?",
+    "status": "В приложении этот режим отключён. Поиск работает как прежде. Это отдельная проверка подбора кода, а не фильтрации журнала.",
+    "pilot": "Пилот на 12 задачах. Принято 5 из 24 решений с обычной выдачей и 6 из 24 с дополнением. Единственный выигрыш пришёлся на одинаковый код. В 22 парах с новым фрагментом результат совпал.",
+    "reserve": "На двух отложенных задачах того же проекта оба режима вернули по четыре ответа без правки. Проверки на другом проекте не было.",
+    "limit": "Улучшение качества и экономия токенов не подтверждены. В пилоте вход вне кеша вырос на 5,0%, выход на 31,8%. На отложенных задачах нет успешных решений для сравнения затрат.",
+}
+
+
+def context_evidence(lang="ru"):
+    """Read-only study, deliberately excluded from the action catalogue."""
+    texts = _CONTEXT_LABELS
+    if lang == "en":
+        texts = {k: translations()[v] for k, v in texts.items()}
+    return dict(
+        study="0.13.7",
+        enabled=False,
+        quality_confirmed=False,
+        savings_confirmed=False,
+        external_replication=False,
+        **texts,
+    )
+
+
 @lru_cache(maxsize=1)
 def translations():
     return json.loads((Path(__file__).parent / "ui" / "en.json").read_text("utf8"))

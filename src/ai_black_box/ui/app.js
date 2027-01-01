@@ -1240,6 +1240,10 @@ for (const name of ["handoff","trim-output","checkpoints"]) {
   Object.assign(element(field,"input",""),{name,type:"number",min:0,max:100,step:1,value:10,required:true});
 }
 $("priorityRates").oninput = renderPriorities;
+const studyBox = $("contextStudy");
+element(studyBox,"summary",tr(D.context_study.title));
+for (const field of ["status","pilot","reserve","limit"])
+  element(studyBox,"p",tr(D.context_study[field]));
 
 function actions(x) {
   $("md").parentElement.open = false;

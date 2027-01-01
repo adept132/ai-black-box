@@ -796,5 +796,10 @@
   "Исправление не проверяется.": "No fix is evaluated.",
   "Экономия не оценивается.": "Savings are not estimated.",
   "В черновике могут остаться личные данные.": "Drafts may contain personal data.",
-  "Сверьте соседние вызовы и удалите личные данные до отправки.": "Compare adjacent calls and remove personal data before sharing."
+  "Сверьте соседние вызовы и удалите личные данные до отправки.": "Compare adjacent calls and remove personal data before sharing.",
+  "Почему дополнение кода по диагностике отключено?": "Why are diagnostic code excerpts disabled?",
+  "В приложении этот режим отключён. Поиск работает как прежде. Это отдельная проверка подбора кода, а не фильтрации журнала.": "This mode is disabled in the app. Default search is unchanged. The study tested code selection separately from log filtering.",
+  "Пилот на 12 задачах. Принято 5 из 24 решений с обычной выдачей и 6 из 24 с дополнением. Единственный выигрыш пришёлся на одинаковый код. В 22 парах с новым фрагментом результат совпал.": "Pilot on 12 tasks. Tests accepted 5 of 24 baseline attempts and 6 of 24 with the new strategy. The only gain came from identical code. All 22 pairs with a new excerpt tied.",
+  "На двух отложенных задачах того же проекта оба режима вернули по четыре ответа без правки. Проверки на другом проекте не было.": "On two held-out tasks from the same project, both modes returned four empty edits each. No other project was tested.",
+  "Улучшение качества и экономия токенов не подтверждены. В пилоте вход вне кеша вырос на 5,0%, выход на 31,8%. На отложенных задачах нет успешных решений для сравнения затрат.": "Neither higher quality nor token savings were confirmed. Pilot uncached input rose 5.0% and output rose 31.8%. There were no successful held-out solutions for a cost comparison."
 }

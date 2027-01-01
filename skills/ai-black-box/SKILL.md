@@ -11,7 +11,7 @@ Respond in the user's language. For English terminal previews append `--lang en`
 
 ## Scope and privacy
 
-Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.13.7 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
+Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.13.8 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
 
 ## Diagnose
 
@@ -20,6 +20,10 @@ Run `ai-black-box diagnose --current --json` for the current thread or `ai-black
 Project aliases P01, P02 and group aliases G01, G02 belong to one report. Never pass them as preview or experiment keys. When showing a project recommendation, mention the observed signal and recheck applicability in the user-selected project. Treat profiles as estimates. An incomparable result from a previous scope version cannot support an effect claim.
 
 ## Evidence limits
+
+For diagnostic code selection use `ai-black-box action evidence diagnostic-context --json --lang en`. Explain that the mode is disabled. All 22 pairs with new excerpts tied. Neither quality nor savings were confirmed. Never suggest applying this study or starting it as an experiment.
+
+Для подбора кода по диагностике используй `ai-black-box action evidence diagnostic-context --json --lang ru`. Режим отключён. Все 22 пары с новым фрагментом дали одинаковый исход. Улучшение качества и экономия не подтверждены. Не предлагай применять этот режим или запускать его как эксперимент.
 
 Use `external_replication` and `scope_limit` from action evidence. A pilot on one project has no independent replication on another project. An observation without a pilot cannot establish effectiveness. Say when savings are unconfirmed. Do not promote a recommendation from a repeated calibration, a simulated percentage, a retrieval hit or a before/after difference. The diagnostic search pilot evaluated source selection, separately from log filtering. Do not enable either automatically.
 

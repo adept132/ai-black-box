@@ -95,7 +95,7 @@ def render(
     as_bytes=False,
 ):
     from .actions import RULES, recommend
-    from .advice import CARDS
+    from .advice import CARDS, context_evidence
 
     if lang not in ("ru", "en"):
         raise ValueError("Unsupported report language")
@@ -169,6 +169,7 @@ def render(
         demo=demo,
         rules=RULES,
         advice=CARDS,
+        context_study=context_evidence(),
         columns=columns,
         actions=list(actions),
         dictionaries=[list(code) if code is not None else None for code in codes],

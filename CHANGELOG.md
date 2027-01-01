@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.13.8 · Решение по дополнению контекста
+
+[Diagnostic code selection](docs/versions/v0.13.8.md) stays disabled. The CLI, report and Codex skill explain the pilot and held-out results in both languages.
+
+Подбор кода по диагностике остаётся отключённым. Добавили справку о результатах пилота и независимой проверки без возможности применить режим или начать наблюдение.
+
 ## 0.13.7 · Проверка одного вызова
 
 [Single-call diagnostic retrieval](docs/versions/v0.13.7.md) compares two 6,000-character strategies and scores the frozen reserve separately from the pilot.

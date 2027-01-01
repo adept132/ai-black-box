@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 
 from platformdirs import user_data_path
 
-from .advice import card, translations
+from .advice import CONTEXT_KEY, card, context_evidence, translations
 from .analytics import Ledger
 from .projects import SCOPE_VERSION
 from .scanner import linked, roots
@@ -288,6 +288,10 @@ def run(a, version):
         print(encoded)
         return code
 
+    if getattr(a, "key", None) == CONTEXT_KEY:
+        if a.command == "action" and a.operation == "evidence":
+            return respond("ok", dict(action=a.key, evidence=context_evidence(a.lang)))
+        return respond("unsupported_action")
     if a.command == "action" and a.operation == "evidence":
         if a.key not in RULES:
             return respond("unsupported_action")
