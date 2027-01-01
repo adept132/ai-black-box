@@ -38,10 +38,23 @@ jobs:
           ref: dccfe490bb2990e87629299f709715bd8428ce65 # v0.15.9
           path: build/stable
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d49cb1bf8b806a4ad1e2351b73aeae5c511196b5 # v0.16.10
+          path: build/last-stable
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a1b4a8868e9d93a1a553b600db630270187447eb # v1.0.0-rc.1
+          path: build/candidate
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
       - uses: astral-sh/setup-uv@v6
         with:
           version: '0.14.0'
-      - run: python tools/check_platform.py build/previous build/latest build/stable
+      - run: python tools/check_platform.py build/previous build/latest build/stable build/last-stable build/candidate
+      - name: Check symbolic link protection on Unix
+        if: runner.os != 'Windows'
+        run: uv run --locked --python ${{ matrix.python }} pytest -q tests/unit/test_actions.py::test_symlink_instructions

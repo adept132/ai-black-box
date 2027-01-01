@@ -37,6 +37,10 @@ def digest(folder):
     }
 
 
+BASELINES = ("0.8.7", "0.9.8", "0.15.9", "0.16.10", "1.0.0rc1")
+STATE_BASELINES = BASELINES[2:]
+
+
 def lifecycle(work, previous):
     work.mkdir()
     env = work / "env"
@@ -126,7 +130,16 @@ def lifecycle(work, previous):
             raise RuntimeError("Fixture marker leaked or HTML incomplete")
         parsed = json.loads(raw)
         totals = parsed["totals"]
-        if totals["calls"] != 7 or totals["uncached"] != 316001:
+        if totals != dict(
+            input=594000,
+            cached=277999,
+            uncached=316001,
+            output=650,
+            reasoning=70,
+            calls=7,
+            root_turns=2,
+            child_uncached=1000,
+        ):
             raise RuntimeError("Unexpected scan totals")
         return {
             key: parsed[key] for key in ("schema_version", "totals", "calls", "groups")
@@ -147,7 +160,9 @@ def lifecycle(work, previous):
     target = project / "AGENTS.md"
     target.write_bytes(b"synthetic\r\n")
 
-    def experiment(*command):
+    def experiment(*command, interrupt=False):
+        marker = work / "guard.loaded"
+        marker.unlink(missing_ok=True)
         script = """
 from ai_black_box import actions
 from ai_black_box.cli import main
@@ -155,13 +170,23 @@ from pathlib import Path
 import sys
 actions.user_data_path = lambda *a,**kw: Path.cwd()/"state"
 actions.time.time = lambda: 1767229200
-main(sys.argv[1:])
+if sys.argv[1] == "interrupt":
+    import os
+    from ai_black_box import experiments
+    original_write = experiments.write
+    def interrupt_write(folder, entry):
+        if entry["status"] == "active":
+            os._exit(73)
+        original_write(folder, entry)
+    experiments.write = interrupt_write
+main(sys.argv[2:])
 """
         result = subprocess.run(
             [
                 python,
                 "-c",
                 script,
+                "interrupt" if interrupt else "normal",
                 *command,
                 "--project",
                 project,
@@ -172,40 +197,75 @@ main(sys.argv[1:])
             cwd=work,
             env=offline,
             capture_output=True,
-            check=True,
+            timeout=60,
         )
         if (
-            work / "network.attempt"
-        ).exists() or b"PRIVATE_" in result.stdout + result.stderr:
+            not marker.exists()
+            or (work / "network.attempt").exists()
+            or b"PRIVATE_" in result.stdout + result.stderr
+        ):
             raise RuntimeError("Unexpected experiment disclosure")
-        return json.loads(result.stdout)
+        if result.returncode != (73 if interrupt else 0):
+            raise RuntimeError("Unexpected experiment process exit")
+        return None if interrupt else json.loads(result.stdout)
 
     eid = None
     if previous:
         version = tomllib.loads((previous / "pyproject.toml").read_text("utf8"))[
             "project"
         ]["version"]
-        if version not in ("0.8.7", "0.9.8", "0.15.9"):
+        if version not in BASELINES:
             raise ValueError("Unsupported baseline")
         install(previous, version)
         baseline = scan("baseline", "en")
         cli("demo", "--out", reports / "previous.html")
-        if version == "0.15.9":
+        if version in STATE_BASELINES:
+            interrupt = version in ("0.16.10", "1.0.0rc1")
             key = experiment("action", "preview", "trim-output")["data"]["preview_id"]
-            eid = experiment("action", "apply", key)["data"]["experiment_id"]
-            if eid.encode() not in target.read_bytes():
+            experiment("action", "apply", key, interrupt=interrupt)
+            files = list(state.rglob("E*.json"))
+            if len(files) != 1:
+                raise RuntimeError("Expected one experiment")
+            record = files[0]
+            eid = record.stem
+            initial = json.loads(record.read_bytes())
+            if initial["status"] != ("pending" if interrupt else "active"):
+                raise RuntimeError("Wrong pre-upgrade state")
+            if target.read_bytes().count(eid.encode()) != 2:
                 raise RuntimeError("Missing test rule")
             original = (digest(state), target.read_bytes())
     before = digest(reports)
     install(ROOT, VERSION)
     if digest(reports) != before:
         raise RuntimeError("Upgrade changed existing reports")
-    json.loads(cli("doctor", "--json"))
+    if json.loads(cli("doctor", "--json"))["version"] != VERSION:
+        raise RuntimeError("Unexpected runtime")
+    reference = scan("first", "en")
+    frozen_reports = digest(reports)
     for lang in ("en", "ru"):
         current = scan(lang, lang)
-        if previous and current != baseline:
+        if current != reference or (previous and current != baseline):
             raise RuntimeError("Upgrade changed core scan results")
+    if not frozen_reports.items() <= digest(reports).items():
+        raise RuntimeError("Reanalysis modified saved reports")
     if eid:
+        if (digest(state), target.read_bytes()) != original:
+            raise RuntimeError("Installation or scan changed experiment")
+        for _ in range(2):
+            entries = experiment("experiment", "list")["data"]["experiments"]
+            if (
+                len(entries) != 1
+                or entries[0]["experiment_id"] != eid
+                or entries[0]["status"] != "active"
+            ):
+                raise RuntimeError("Recovery did not produce exactly one active rule")
+            restored = json.loads(record.read_bytes())
+            if (
+                restored != dict(initial, status="active")
+                or target.read_bytes() != original[1]
+            ):
+                raise RuntimeError("Recovery changed the baseline or duplicated a rule")
+        original = (digest(state), target.read_bytes())
         for _ in range(2):
             data = experiment("experiment", "check", eid, "--read-only")
             if (
@@ -213,11 +273,27 @@ main(sys.argv[1:])
                 or (digest(state), target.read_bytes()) != original
             ):
                 raise RuntimeError("State changed during upgrade")
+        # A conflicting edit must survive, including on a second attempt.
+        edited = original[1].replace(eid.encode(), b"edited", 1)
+        target.write_bytes(edited)
+        conflict = experiment("experiment", "revert", eid)
         if (
-            experiment("experiment", "revert", eid)["status"] != "cancelled"
-            or target.read_bytes() != b"synthetic\r\n"
+            conflict["status"] != "conflict"
+            or target.read_bytes() != edited
+            or digest(state) != original[0]
         ):
-            raise RuntimeError("Rollback failed")
+            raise RuntimeError("Conflicting edit was not preserved")
+        suffix = b"neighbor\r\n"
+        target.write_bytes(original[1] + suffix)
+        for _ in range(2):
+            result = experiment("experiment", "revert", eid)
+            if (
+                result["status"] != "cancelled"
+                or not result["data"]["rollback_verified"]
+                or target.read_bytes() != b"synthetic\r\n" + suffix
+            ):
+                raise RuntimeError("Rollback failed")
+    preserved = (digest(project), digest(state), synthetic.read_bytes())
     saved = digest(reports)
     if previous:
         install(previous, version)
@@ -249,8 +325,18 @@ main(sys.argv[1:])
         != b"None"
     ):
         raise RuntimeError("Incomplete uninstall")
+    if preserved != (digest(project), digest(state), synthetic.read_bytes()):
+        raise RuntimeError("Downgrade or uninstall changed local data")
     if inputs != digest(logs) or saved != digest(reports):
         raise RuntimeError("Input or output changed")
+    return dict(
+        source=version if previous else "fresh",
+        candidate_scans=3,
+        state="interrupted" if eid and interrupt else "active" if eid else "not_tested",
+        rule_rollback=True if eid else None,
+        downgrade=True if previous else None,
+        uninstalled=True,
+    )
 
 
 if __name__ == "__main__":
@@ -258,11 +344,22 @@ if __name__ == "__main__":
         # macOS exposes temporary folders through /var, a symlink. Only
         # canonicalize our own workspace, never user-supplied scan inputs.
         root = Path(tmp).resolve(strict=True)
-        lifecycle(root / "fresh install", None)
+        results = [lifecycle(root / "fresh install", None)]
         if len(sys.argv) < 2:
             raise ValueError("Provide at least one baseline checkout")
         for i, path in enumerate(sys.argv[1:]):
-            lifecycle(root / f"upgrade {i}", Path(path).resolve())
+            results.append(lifecycle(root / f"upgrade {i}", Path(path).resolve()))
+    print(
+        json.dumps(
+            dict(
+                version=VERSION,
+                python=platform.python_version(),
+                system=platform.system(),
+                arch=platform.machine(),
+                checks=results,
+            )
+        )
+    )
     result = " | ".join(
         [
             platform.platform(),
@@ -276,3 +373,8 @@ if __name__ == "__main__":
     if "GITHUB_STEP_SUMMARY" in os.environ:
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as summary:
             print(result, file=summary)
+            for row in results:
+                print(
+                    f"- {row['source']} → {VERSION} · state {row['state']} · candidate scans {row['candidate_scans']}",
+                    file=summary,
+                )

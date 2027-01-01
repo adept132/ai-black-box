@@ -1,6 +1,6 @@
 # <img src="assets/brand/logo.svg" width="40" height="40" alt=""> AI Black Box
 
-**English** · [Русский](README.ru.md) · [Release candidate 1.0.0-rc.1](docs/versions/v1.0.0-rc.1.md)
+**English** · [Русский](README.ru.md) · [Release candidate 1.0.0-rc.2](docs/versions/v1.0.0-rc.2.md)
 
 [![Apache 2.0](assets/brand/license.svg)](LICENSE) ![Python 3.12–3.13](assets/brand/python.svg) ![Windows x64](assets/brand/platform.svg)
 

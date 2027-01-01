@@ -55,10 +55,10 @@ project_alias,project_source,log_alias,group_alias,call_index,task_alias,timesta
 
 ## Recovery / Восстановление
 
-- Test baselines for Python installs are 0.8.7, 0.9.8 and 0.15.9. Only 0.15.9 is tested for round-trip experiment state (schema 1, scope 2, rules 1). No destructive conversion is required. Other 0.x combinations remain unverified.
+- RC2 install and downgrade baselines are 0.8.7, 0.9.8, 0.15.9, 0.16.10 and 1.0.0-rc.1. State checks cover 0.15.9 and the two newer baselines (schema 1, scope 2, rules 1). No destructive conversion is required. Other 0.x combinations remain unverified.
 - Stop running processes. Back up the project instructions and the private ai-black-box application data directory together. Keep old reports. Install the new version separately. Check doctor and experiment check --read-only with the original source and session scope. A read-only check does not recover pending writes.
 - On conflict stop changes, inspect the current file and restore a consistent backup only with approval. Restore the previous binary or environment separately. Never overwrite edits made since backup. Verify the rule and baseline again before resuming.
 
-Проверяются установка, обновление и возврат для 0.8.7, 0.9.8 и 0.15.9. Перенос состояния экспериментов в обе стороны проверяется только с 0.15.9 для схемы 1, области 2 и правил 1. Перезапись данных для перехода не требуется. Остальные версии 0.x не проверены.
+Для RC2 проверяются установка, обновление и возврат для 0.8.7, 0.9.8, 0.15.9, 0.16.10 и 1.0.0-rc.1. Состояние экспериментов проверяется для трёх последних версий со схемой 1, областью 2 и правилами 1. Перезапись данных для перехода не требуется. Остальные версии 0.x не проверены.
 
 Остановите процессы. Вместе сохраните резервные копии инструкций проекта и локальной папки данных ai-black-box. Сохраните отчёты. Установите новую версию отдельно. Запустите doctor и experiment check --read-only с исходной областью сеансов. Этот режим не завершает прерванную запись. При конфликте остановитесь, сверьте изменения и согласуйте восстановление пары файлов. Не затирайте последующие правки. При необходимости верните прежнюю сборку и повторите сверку правила и исходного периода.

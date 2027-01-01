@@ -1,5 +1,11 @@
 # История изменений
 
+## 1.0.0-rc.2 · Проверка переходов между версиями
+
+[RC2](docs/versions/v1.0.0-rc.2.md) tests fresh installs, repeat scans, interrupted state recovery and rollback against four 0.x baselines and RC1.
+
+Расширена матрица установки. Проверяется сохранность локальных данных при обновлении, восстановлении, возврате к прежней версии и удалении.
+
 ## 1.0.0-rc.1 · Заморозка функциональности
 
 [RC1](docs/versions/v1.0.0-rc.1.md) freezes the 0.16.10 interfaces. The acceptance matrix separates automated checks from live sessions and manual review.
