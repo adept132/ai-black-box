@@ -1,5 +1,11 @@
 # История изменений
 
+## [1.0.0](docs/versions/v1.0.0.md) · First stable release / Первый стабильный выпуск
+
+Local Codex usage analysis, offline reports and reversible project guidance. The analyzer and data formats match RC3. See [compatibility](docs/COMPATIBILITY.md) for backup and recovery. The Windows executable is unsigned.
+
+Локальный анализ Codex, автономные отчёты и обратимые рекомендации для проектов. Анализатор и форматы сохранены с RC3. [Установка и ограничения](docs/versions/v1.0.0.md). Windows EXE без подписи.
+
 ## 1.0.0-rc.3 · Итоговая приёмка
 
 [RC3](docs/versions/v1.0.0-rc.3.md) separates candidate checks from the stable release decision. Stable publishing requires evidence for outstanding scenarios, accessibility and known risks.

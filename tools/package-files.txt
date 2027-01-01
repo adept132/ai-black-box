@@ -184,3 +184,4 @@ docs/contracts-1.0.json
 docs/versions/v1.0.0-rc.1.md
 docs/versions/v1.0.0-rc.2.md
 docs/versions/v1.0.0-rc.3.md
+docs/versions/v1.0.0.md
