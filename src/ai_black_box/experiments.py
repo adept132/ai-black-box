@@ -398,8 +398,12 @@ def execute(a, project, paths, now, respond):
             for path in folder.glob("E*.json"):
                 entry = read(folder, path.stem, "E")
                 if entry:
-                    recover(entry, project, folder)
+                    if entry.get("schema") != 1 or entry.get("rules") != 1:
+                        return respond("conflict")
                     items[entry["id"]] = entry
+            # Preflight all versions before any pending write is recovered.
+            for entry in items.values():
+                recover(entry, project, folder)
         op = a.operation
         if op == "list":
             ordered = sorted(items.values(), key=lambda e: -e["start"])
@@ -531,6 +535,8 @@ def execute(a, project, paths, now, respond):
         if not preview:
             return respond("not_found")
         eid = "E" + a.key[1:]
+        if preview.get("schema") != 1:
+            return respond("conflict")
         if preview["manual"] != (op == "start"):
             return respond("wrong_mode")
         if eid in items and items[eid]["status"] != "interrupted":

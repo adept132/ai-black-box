@@ -132,15 +132,70 @@ def lifecycle(work, previous):
             key: parsed[key] for key in ("schema_version", "totals", "calls", "groups")
         }
 
+    # Exercise both installed distributions against the same disposable state.
+    state = work / "state"
+    project = work / "synthetic"
+    project.mkdir()
+    (project / ".git").mkdir()
+    synthetic = work / "fixture.jsonl"
+    synthetic.write_text(
+        (logs / "parent.jsonl")
+        .read_text("utf8")
+        .replace('"PRIVATE_PATH_XYZ"', json.dumps(str(project))),
+        "utf8",
+    )
+    target = project / "AGENTS.md"
+    target.write_bytes(b"synthetic\r\n")
+
+    def experiment(*command):
+        script = """
+from ai_black_box import actions
+from ai_black_box.cli import main
+from pathlib import Path
+import sys
+actions.user_data_path = lambda *a,**kw: Path.cwd()/"state"
+actions.time.time = lambda: 1767229200
+main(sys.argv[1:])
+"""
+        result = subprocess.run(
+            [
+                python,
+                "-c",
+                script,
+                *command,
+                "--project",
+                project,
+                "--input",
+                synthetic,
+                "--json",
+            ],
+            cwd=work,
+            env=offline,
+            capture_output=True,
+            check=True,
+        )
+        if (
+            work / "network.attempt"
+        ).exists() or b"PRIVATE_" in result.stdout + result.stderr:
+            raise RuntimeError("Unexpected experiment disclosure")
+        return json.loads(result.stdout)
+
+    eid = None
     if previous:
         version = tomllib.loads((previous / "pyproject.toml").read_text("utf8"))[
             "project"
         ]["version"]
-        if version not in ("0.8.7", "0.9.8"):
+        if version not in ("0.8.7", "0.9.8", "0.15.9"):
             raise ValueError("Unsupported baseline")
         install(previous, version)
         baseline = scan("baseline", "en")
         cli("demo", "--out", reports / "previous.html")
+        if version == "0.15.9":
+            key = experiment("action", "preview", "trim-output")["data"]["preview_id"]
+            eid = experiment("action", "apply", key)["data"]["experiment_id"]
+            if eid.encode() not in target.read_bytes():
+                raise RuntimeError("Missing test rule")
+            original = (digest(state), target.read_bytes())
     before = digest(reports)
     install(ROOT, VERSION)
     if digest(reports) != before:
@@ -150,9 +205,28 @@ def lifecycle(work, previous):
         current = scan(lang, lang)
         if previous and current != baseline:
             raise RuntimeError("Upgrade changed core scan results")
+    if eid:
+        for _ in range(2):
+            data = experiment("experiment", "check", eid, "--read-only")
+            if (
+                not data["data"]["rule_verified"]
+                or (digest(state), target.read_bytes()) != original
+            ):
+                raise RuntimeError("State changed during upgrade")
+        if (
+            experiment("experiment", "revert", eid)["status"] != "cancelled"
+            or target.read_bytes() != b"synthetic\r\n"
+        ):
+            raise RuntimeError("Rollback failed")
     saved = digest(reports)
     if previous:
         install(previous, version)
+        if (
+            eid
+            and experiment("experiment", "list")["data"]["experiments"][0]["status"]
+            != "cancelled"
+        ):
+            raise RuntimeError("Downgrade lost cancellation")
         if saved != digest(reports) or scan("downgrade", "en") != baseline:
             raise RuntimeError("Downgrade changed saved reports or scan results")
         saved = digest(reports)

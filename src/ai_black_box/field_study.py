@@ -78,7 +78,12 @@ def observe(paths, projects, end):
         )
         del book
     return dict(
-        mode="history", days=30, end_ms=end, projects=result, savings_confirmed=False
+        schema_version=1,
+        mode="history",
+        days=30,
+        end_ms=end,
+        projects=result,
+        savings_confirmed=False,
     )
 
 
@@ -193,7 +198,9 @@ def review(data):
                 budget=item["budget"],
             )
         )
-    return dict(mode="review", projects=results, savings_confirmed=False)
+    return dict(
+        schema_version=1, mode="review", projects=results, savings_confirmed=False
+    )
 
 
 def unique(items):

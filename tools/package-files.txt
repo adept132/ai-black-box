@@ -177,3 +177,5 @@ docs/versions/v0.14.7.md
 docs/versions/v0.14.8.md
 docs/versions/v0.15.0.md
 docs/versions/v0.15.9.md
+docs/versions/v0.16.10.md
+docs/COMPATIBILITY.md

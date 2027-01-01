@@ -151,8 +151,10 @@ def lines(blocks, c):
                     buf.extend(view[pos:end])
                 try:
                     obj = orjson.loads(buf if buf else view[pos:end])
-                    if not isinstance(obj, dict) or not isinstance(
-                        obj.get("payload", {}), dict
+                    if (
+                        not isinstance(obj, dict)
+                        or not isinstance(obj.get("payload", {}), dict)
+                        or not isinstance(obj.get("type", ""), str)
                     ):
                         raise ValueError
                 except ValueError:

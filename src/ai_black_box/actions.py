@@ -78,15 +78,17 @@ def storage(project):
 
 
 def atomic(path, content):
-    with NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        temp = Path(f.name)
-        f.write(content)
-        f.flush()
-        os.fsync(f.fileno())
+    temp = None
     try:
+        with NamedTemporaryFile(dir=path.parent, delete=False) as f:
+            temp = Path(f.name)
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
         temp.replace(path)
     finally:
-        temp.unlink(missing_ok=True)
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def write(folder, data):
@@ -101,6 +103,12 @@ def read(folder, key, prefix):
     if not p.is_file() or linked(p):
         return None
     r = json.loads(p.read_bytes())
+    if not isinstance(r, dict):
+        raise ValueError
+    # Calendar summaries from before schema 1 are still readable. Mutating
+    # commands require an explicit version before attempting recovery.
+    if "schema" in r and (type(r["schema"]) is not int or r["schema"] != 1):
+        raise ValueError
     if r["id"] != key or r["project"] != folder.name:
         return None
     return r

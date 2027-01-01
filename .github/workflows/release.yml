@@ -22,9 +22,22 @@ jobs:
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked pytest -q
+      - uses: actions/checkout@v4
+        with:
+          ref: dccfe490bb2990e87629299f709715bd8428ce65 # v0.15.9
+          path: build/benchmark-base
+          persist-credentials: false
+      - run: uv run --locked python tools/regression_guard.py build/benchmark-base
       - run: uv build --out-dir build/python
       - run: uv run --locked python tools/verify_python_package.py build/python
       - run: ./tools/build.ps1
+      - name: Check adapter fixtures against the packaged CLI
+        shell: pwsh
+        run: |
+          uv run --locked python tools/audit_import_080.py --exe dist/ai-black-box/ai-black-box.exe > build/adapters.json
+          if ($LASTEXITCODE) { throw 'Adapter audit failed' }
+          $audit = Get-Content build/adapters.json -Raw | ConvertFrom-Json
+          if ($audit.differences -ne 0 -or $audit.profiles -lt 24 -or $audit.checks -lt 48) { throw 'Adapter regression' }
       - name: Prepare archive set from this commit
         run: |
           $tag = uv run --locked python tools/prepare_release.py dist build/release

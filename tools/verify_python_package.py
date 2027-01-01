@@ -26,6 +26,13 @@ def verify(folder):
     base = f"ai_black_box-{version}"
     names = ["LICENSE", "NOTICE.md"]
     with zipfile.ZipFile(folder / f"{base}-py3-none-any.whl") as wheel:
+        if any(
+            not n.startswith(("ai_black_box/", base + ".dist-info/"))
+            or "/tools/" in n
+            or "/tests/" in n
+            for n in wheel.namelist()
+        ):
+            raise ValueError("Unexpected runtime package")
         info = base + ".dist-info/"
         check_metadata(
             wheel.read(info + "METADATA"),

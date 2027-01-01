@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.16.10 · Надёжность и совместимость
+
+[0.16.0–0.16.10](docs/versions/v0.16.10.md) adds compatibility checks against 0.15.9, safer recovery after failed writes and release checks for numeric and performance regressions.
+
+Проверены обновление с 0.15.9 и откат на синтетических данных. Добавлены защита от несовместимого состояния и проверка регрессий перед выпуском.
+
 ## 0.15.9 · Единое обновление серии 0.15
 
 [Field studies](docs/versions/v0.15.9.md) include a 30-day local review, paired costs including failures and warnings in the experiment calendar. Outcomes require independent assessment.
