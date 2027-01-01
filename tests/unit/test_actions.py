@@ -331,8 +331,18 @@ def test_weekly_observation(sandbox, monkeypatch):
     assert final["status"] == "decreased", final
     assert final["data"]["rule_verified"] and final["data"]["quality_required"]
     assert final["data"]["delta_pp"] == -100
+    assert final["data"]["baseline_start"] == end - 2 * actions.WEEK
+    assert final["data"]["observed_end"] == end
+    assert "quality_unknown" in final["data"]["personal"]["blockers"]
+    assert final["data"]["personal"]["median_u_delta"] is None
+    rated = cli("experiment", "check", eid, "--quality", "same")
+    assert rated["data"]["personal"]["blockers"] == []
+    assert cli("experiment", "check", eid)["data"]["quality"] == "same"
+    reset = cli("experiment", "check", eid, "--quality", "unknown")
+    assert reset["data"]["quality_required"]
     alert = cli("experiment", "check", eid, "--quality", "worse")
     assert alert["status"] == "quality_warning" and alert["data"]["delta"] is None
+    assert alert["data"]["personal"]["usage"] == "blocked"
     path.write_bytes(path.read_bytes() + b"independent")
     result = cli("experiment", "revert", eid)
     assert result["status"] == "cancelled" and result["data"]["rollback_verified"]

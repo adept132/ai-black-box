@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.12.2 · Персональная проверка
+
+[Personal evaluation](docs/versions/v0.12.2.md) separates weekly usage from the action metric and checks quality and comparability. В календаре и CLI показаны покрытие обеих недель и ограничения вывода об экономии.
+
 ## 0.12.1 · Приоритеты и повторы
 
 [Recommendation priorities](docs/versions/v0.12.1.md) groups signals by project and action and ranks them by measured uncached input. Сценарные проценты больше не меняют порядок. Для каждой группы доступны частота и до трёх примеров.

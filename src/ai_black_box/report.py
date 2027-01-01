@@ -445,6 +445,8 @@ def demo_calendar():
             before=sample_metrics(12),
             after=sample_metrics(8, interim=state == "active"),
         )
+        if project == "P02" and state == "finished":
+            item["quality"] = "unknown"
         if project == "P03":
             item["observed_profile"]["models"] = {"b": 100}
             item["outcome"] = "incomparable"

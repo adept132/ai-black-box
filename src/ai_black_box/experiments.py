@@ -233,6 +233,37 @@ def compare(action, before, after, elapsed, quality, *, profiles=None):
         for field in ("delta", "relative_pct", "delta_pp"):
             if field in result:
                 result[field] = None
+    # The action metric can fall even when usage per task increases.
+    blockers = list(reasons)
+    if profiles is None:
+        blockers.append("profile_missing")
+    if quality not in ("same", "better", "worse"):
+        blockers.append("quality_unknown")
+    for sample in samples:
+        coverage = sample.get("coverage")
+        if (
+            sample.get("partial") is not False
+            or type(coverage) not in (int, float)
+            or coverage != 1
+        ):
+            blockers.append("incomplete_coverage")
+            break
+    usage = [x.get("median_u") for x in samples]
+    if any(type(v) not in (int, float) or not 0 <= v <= 2**53 - 1 for v in usage):
+        blockers.append("usage_missing")
+    change = None if blockers else usage[1] - usage[0]
+    result["personal"] = dict(
+        blockers=blockers,
+        median_u_delta=change,
+        usage="blocked"
+        if blockers
+        else "lower"
+        if change < 0
+        else "higher"
+        if change > 0
+        else "unchanged",
+        savings_confirmed=False,
+    )
     return dict(status=status, reasons=reasons, **result)
 
 
@@ -400,7 +431,7 @@ def execute(a, project, paths, now, respond):
                 experiment_id=e["id"],
             )
             quality = (
-                a.quality if a.quality != "unknown" else e.get("quality", "unknown")
+                a.quality if a.quality is not None else e.get("quality", "unknown")
             )
             result = compare(
                 e["action"],
@@ -415,6 +446,8 @@ def execute(a, project, paths, now, respond):
             result["quality_required"] = (
                 now >= start + WEEK and quality == "unknown" and not result["reasons"]
             )
+            result["baseline_start"] = start - WEEK
+            result["observed_end"] = end
             result["rule_verified"] = True if not e["manual"] else None
             e.update(checked=now, after=after, observed_profile=current_profile)
             if now >= start + WEEK:

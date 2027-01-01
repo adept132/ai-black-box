@@ -2273,6 +2273,18 @@ function setupCalendar() {
         continue;
       }
       setupTrends(card, x);
+      if (x.samples) {
+        const weeks = element(card,"div","","experimentFields personalWeeks");
+        x.samples.forEach((sample,i) => {
+          const cell = element(weeks,"div","");
+          element(cell,"strong",i ? tr("Неделя наблюдения") : tr("Исходная неделя"));
+          const end = i ? (x.state === "active" ? x.checked : x.due) : x.start;
+          element(cell,"small",df.format(i ? x.start : x.start-604800000)+" → "+(end ? df.format(end) : "—"));
+          element(cell,"p",tr("Прочитано файлов, %")+" · "+(sample.coverage == null ? "—" : n(100*sample.coverage)));
+          element(cell,"p",tr("Медиана U на задачу")+" · "+(sample.median_u == null ? "—" : n(sample.median_u)));
+          if (sample.partial) element(cell,"small",tr("Неполное покрытие"));
+        });
+      }
       if (x.state === "active" || x.due > D.generated_ms || x.status === "observing") {
         element(card, "p", (x.due > D.generated_ms ? tr("Проверить после") : tr("Пора проверить")) +
           " " + df.format(x.due));
@@ -2303,9 +2315,25 @@ function setupCalendar() {
         intensity:tr("Число задач различается более чем вдвое"),
         profile_missing:tr("Для сравнения нужна новая база"),
         quality_worse:tr("Качество хуже"),
+        quality_unknown:tr("Качество не оценено"),
+        usage_missing:tr("Нет данных о расходе на задачу"),
+        incomplete_coverage:tr("Прочитаны не все файлы или данные неполны"),
       };
-      if (x.reasons?.length)
-        element(card,"p",x.reasons.map(k => reasons[k]).join(" · "),"checkWarning");
+      const quality = {better:tr("Лучше"), same:tr("Без изменений"), worse:tr("Качество хуже"), unknown:tr("Нет оценки")};
+      element(card, "p", tr("Качество") + " · " + quality[x.quality]);
+      const blockers = x.personal?.blockers ?? x.reasons ?? [];
+      if (blockers.length)
+        element(card,"p",blockers.map(k => reasons[k]).filter(Boolean).join(" · "),"checkWarning");
+      const change = x.personal?.median_u_delta;
+      const verdict = element(card,"div","","personalResult");
+      if (change == null) {
+        element(verdict,"b",tr("Для оценки расхода не хватает данных."));
+      } else {
+        element(verdict,"b",tr("Условия сравнения выполнены"));
+        const relative = before.median_u ? " ("+n(100*change/before.median_u)+"%)" : "";
+        element(verdict,"p",tr("Изменение медианы U на задачу")+" · "+(change>0?"+":"")+n(change)+relative);
+      }
+      element(verdict,"p",tr("Сравнение недель не подтверждает экономию."));
       if (x.models_pp != null || x.sizes_pp != null) {
         const checks=element(card,"details","","comparability");
         element(checks,"summary",tr("Сопоставимость и контрольные показатели"));
@@ -2324,27 +2352,16 @@ function setupCalendar() {
         element(card, "b", tr("Недостаточно сопоставимых данных"));
         continue;
       }
-      const metric = trim ? tr("Доля крупных выводов, %") : x.action === "checkpoints"
-        ? tr("Сжатий на 100 задач") : tr("Медиана U на задачу");
-      element(card, "b", metric);
-      const pair = element(card, "div", "", "experimentFields");
-      for (const [title,from,to,value] of [
-        [tr("До"), x.start - 604800000, x.start, x.baseline],
-        [tr("После"), x.start, x.due, x.observed],
-      ]) {
-        const cell = element(pair, "div", "");
-        element(cell, "strong", title + " · " + n(value));
-        element(cell, "small", df.format(from) + " → " + df.format(to));
-      }
-      const quality = {better:tr("Лучше"), same:tr("Без изменений"), worse:tr("Качество хуже"), unknown:tr("Нет оценки")};
-      element(card, "p", tr("Качество") + " · " + quality[x.quality]);
+      if (x.quality === "unknown")
+        element(card, "p", tr("Оцените качество при повторной проверке. Изменение метрики не доказывает пользу."));
+      if (!trim && x.action !== "checkpoints") continue;
+      const metric = trim ? tr("Доля крупных выводов, %") : tr("Сжатий на 100 задач");
+      element(card, "b", metric+" · "+n(x.baseline)+" → "+n(x.observed));
       if (x.delta != null && x.status !== "quality_warning")
         element(card, "p", tr("Изменение") + " · " + (x.delta > 0 ? "+" : "") + n(x.delta) +
           (trim ? tr(" п. п.") : "") + (x.relative_pct == null ? "" : " (" + n(x.relative_pct) + "%)"));
       if (x.delta < 0 && before.median_u != null && after.median_u > before.median_u)
         element(card, "p", tr("Основная метрика снизилась, но медиана U выросла. Проверьте задачи перед решением."), "checkWarning");
-      if (x.quality === "unknown")
-        element(card, "p", tr("Оцените качество при повторной проверке. Изменение метрики не доказывает пользу."));
     }
   }
   project.onchange = state.onchange = display;

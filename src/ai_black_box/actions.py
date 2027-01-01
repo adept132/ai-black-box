@@ -482,7 +482,7 @@ def register(commands):
             p.add_argument(
                 "--quality",
                 choices=["unknown", "same", "better", "worse"],
-                default="unknown",
+                default=None,
             )
     for p in (prev, *ops):
         if p.prog.split()[-1] not in ("list", "revert"):

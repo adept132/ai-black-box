@@ -260,7 +260,15 @@ def _sample_size(metrics):
         v = metrics.get(k)
         return v if type(v) is int and 0 <= v <= 2**53 - 1 else None
 
+    coverage = metrics.get("coverage")
+    usage = metrics.get("median_u")
     return dict(
+        coverage=coverage
+        if type(coverage) in (int, float) and 0 <= coverage <= 1
+        else None,
+        median_u=usage
+        if type(usage) in (int, float) and 0 <= usage <= 2**53 - 1
+        else None,
         tasks=count("tasks"),
         eligible=count("eligible"),
         partial=metrics.get("partial") is True,
@@ -283,10 +291,12 @@ def _calendar_entry(item, alias, now):
         return row
     series = [public_summary(item.get("before")), None]
     if state == "active":
+        row["samples"] = [_sample_size(item.get("before", {})), _sample_size({})]
         checked = item.get("checked")
         if type(checked) is int and start <= checked < due and checked <= now:
             row["checked"] = checked
             row["progress"] = _sample_size(item.get("after", {}))
+            row["samples"][1] = row["progress"]
             series[1] = public_summary(item.get("after"))
         if any(series):
             row["series"] = series
@@ -339,6 +349,7 @@ def _calendar_entry(item, alias, now):
         action, *samples, now - start, quality, profiles=None if legacy else profiles
     )
     row["legacy"] = legacy
+    row["personal"] = result["personal"]
     row["reasons"] = result["reasons"]
     for k in ("models_pp", "sizes_pp"):
         if k in result:

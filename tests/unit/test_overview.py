@@ -962,8 +962,18 @@ def test_calendar_and_scenarios(page, folder, lang, width):
     page.select_option("#calendarState", "finished")
     assert page.locator("#timeline li").count() == 1
     assert "12" in page.inner_text("#timeline") and "-4" in page.inner_text("#timeline")
+    assert page.locator("#timeline .personalWeeks strong").count() == 2
+    assert (
+        "Comparison checks passed" if lang == "en" else "Условия сравнения выполнены"
+    ) in page.inner_text("#timeline .personalResult")
     page.select_option("#calendarProject", "P02")
     assert "-10" in page.inner_text("#timeline")
+    assert (
+        "Quality has not been assessed" if lang == "en" else "Качество не оценено"
+    ) in page.inner_text("#timeline")
+    assert (
+        "does not establish savings" if lang == "en" else "не подтверждает экономию"
+    ) in page.inner_text("#timeline .personalResult")
     page.select_option("#calendarState", "cancelled")
     assert page.locator("#timeline .experimentFields").count() == 0
     page.click("#scenario summary")

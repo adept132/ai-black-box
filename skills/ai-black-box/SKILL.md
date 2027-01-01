@@ -11,7 +11,7 @@ Respond in the user's language. For English terminal previews append `--lang en`
 
 ## Scope and privacy
 
-Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.12.1 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
+Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.12.2 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
 
 ## Diagnose
 
@@ -34,7 +34,7 @@ Recheck the project and the action with `ai-black-box action preview <action_id>
 
 ## Check and revert
 
-Use `ai-black-box experiment list --project . --json` to resolve IDs. When ambiguous, ask which experiment. Run `ai-black-box experiment check <id> --project . --json` on request. Report sample sizes, primary metric, guardrails, time left, missing evidence and quality feedback. Never infer causality from before/after changes. Do not declare success on an incomplete window.
+Use `ai-black-box experiment list --project . --json` to resolve IDs. When ambiguous, ask which experiment. Run `ai-black-box experiment check <id> --project . --json` on request. Read personal.blockers before interpreting changes. The status describes the primary metric only. Report both weeks, coverage, median uncached input per completed task, sample sizes, primary metric, guardrails, time left, missing evidence and quality feedback. Never infer causality from before/after changes. Do not declare success on an incomplete window.
 
 When the window is complete, ask about task quality. Record a supplied assessment with the check option --quality same, better or worse. Never claim savings when coverage, quality or cohort size is inadequate.
 
