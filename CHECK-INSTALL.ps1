@@ -3,7 +3,7 @@
 param()
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$expectedVersion = '1.0.0rc2'
+$expectedVersion = '1.0.0rc3'
 foreach ($name in 'CHECK-RUNTIME.ps1','ai-black-box.exe','_internal/python313.dll','demo.html','demo-en.html') {
     if (!(Test-Path -LiteralPath (Join-Path $root $name) -PathType Leaf)) {
         throw "Incomplete package ($name). Extract the entire ZIP into a new folder."

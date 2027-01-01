@@ -31,6 +31,9 @@ jobs:
           if ($result -notin 0,3) { throw 'Acceptance evidence incomplete' }
           Get-Content build/acceptance.json | Add-Content $env:GITHUB_STEP_SUMMARY
           exit 0
+      - name: Verify publication decision
+        if: inputs.publish && github.ref_type == 'tag'
+        run: uv run --locked python tools/release_gate.py "$env:GITHUB_REF_NAME" build/acceptance.json docs/release-review.json
       - uses: actions/checkout@v4
         with:
           ref: d49cb1bf8b806a4ad1e2351b73aeae5c511196b5 # v0.16.10
@@ -56,6 +59,7 @@ jobs:
             if ($env:GITHUB_REF -cne "refs/tags/$tag") { throw 'Select the matching version tag' }
             if (Select-String -Quiet -SimpleMatch 'REVIEW REQUIRED' build/verified/ai-black-box/THIRD-PARTY.md) { throw 'Review bundled libraries' }
           }
+      - run: uv run --locked python tools/check_candidate_ui.py build/verified/ai-black-box
       - uses: actions/upload-artifact@v4
         with:
           name: verified-release

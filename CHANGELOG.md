@@ -1,5 +1,11 @@
 # История изменений
 
+## 1.0.0-rc.3 · Итоговая приёмка
+
+[RC3](docs/versions/v1.0.0-rc.3.md) separates candidate checks from the stable release decision. Stable publishing requires evidence for outstanding scenarios, accessibility and known risks.
+
+Публикация стабильной версии блокируется при незакрытых дефектах или отсутствии решения по открытым проверкам. Правила анализа и форматы отчётов сохранены.
+
 ## 1.0.0-rc.2 · Проверка переходов между версиями
 
 [RC2](docs/versions/v1.0.0-rc.2.md) tests fresh installs, repeat scans, interrupted state recovery and rollback against four 0.x baselines and RC1.

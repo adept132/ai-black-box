@@ -84,6 +84,8 @@ def filters(report, cycles):
         browser = play.chromium.launch(channel="msedge")
         page = browser.new_page(viewport={"width": 1366, "height": 768})
         page.goto(report.resolve().as_uri())
+        # Large reports install the filter hooks after asynchronous decompression.
+        page.locator("html:not(.opening) #cards").wait_for(timeout=120000)
         print(
             "Edge",
             browser.version,

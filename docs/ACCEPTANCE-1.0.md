@@ -1,6 +1,6 @@
 # 1.0 · Матрица приёмки / Acceptance matrix
 
-База — [0.16.10](https://github.com/adept132/ai-black-box/tree/d49cb1bf8b806a4ad1e2351b73aeae5c511196b5). Проверяемая сборка — 1.0.0-rc.2 (Python 1.0.0rc2). Матрица задаёт требования. Фактические результаты формируются заново для каждой сборки.
+База — [0.16.10](https://github.com/adept132/ai-black-box/tree/d49cb1bf8b806a4ad1e2351b73aeae5c511196b5). Проверяемая сборка — 1.0.0-rc.3 (Python 1.0.0rc3). Матрица задаёт требования. Фактические результаты формируются заново для каждой сборки.
 
 The matrix defines checks, not a claim of completion. Each build needs its own report. auto requires every mapped test variant to pass. mixed requires separate manual evidence too. snapshot requires the original unchanged dataset. live requires a separately approved isolated model session.
 
