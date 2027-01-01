@@ -87,12 +87,36 @@ def validate(row):
     return status
 
 
+def edit_syntax_error(control, candidate):
+    """Only attribute a failed syntax check to an edit with a working control."""
+    return (
+        validate(control) in ("pass", "fail")
+        and candidate.get("status") == "fail"
+        and candidate.get("code") in (1, 2)
+        and candidate.get("cases") == control["cases"]
+        and candidate.get("skipped") == 0
+        and candidate.get("diagnostic") == ["SyntaxError"]
+        and validate(candidate) == "infra"
+        and candidate["passed"] + len(candidate["failed"])
+        == control["passed"] + len(control["failed"])
+    )
+
+
 def evaluate(rows):
     require(set(rows) == PHASES)
     statuses = {k: validate(v) for k, v in rows.items()}
+    defects = [
+        "fixed_" + kind
+        for kind in ("open", "hidden")
+        if edit_syntax_error(rows["base_" + kind], rows["fixed_" + kind])
+    ]
+    for key in defects:
+        statuses[key] = "edit_defect"
     for problem in ("infra", "timeout", "missing", "skipped"):
         if problem in statuses.values():
             return problem
+    if defects:
+        return "edit_defect"
     for kind in ("open", "hidden"):
         a, b = [rows[p + "_" + kind] for p in ("base", "fixed")]
         if a["cases"] != b["cases"] or a["passed"] + len(a["failed"]) != b[

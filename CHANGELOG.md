@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.12.3 · Сохранность диагностики
+
+[Diagnostic integrity](docs/versions/v0.12.3.md) preserves distinct paths and replays missing lines locally. Повторные запросы учитываются отдельно. Синтаксические дефекты правки при рабочем контроле остаются в сравнении.
+
 ## 0.12.2 · Персональная проверка
 
 [Personal evaluation](docs/versions/v0.12.2.md) separates weekly usage from the action metric and checks quality and comparability. В календаре и CLI показаны покрытие обеих недель и ограничения вывода об экономии.

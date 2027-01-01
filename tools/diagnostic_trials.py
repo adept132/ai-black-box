@@ -7,13 +7,13 @@ from pathlib import Path
 from statistics import median
 
 from contract_trials import measure
-from history_quality import require, validate
+from history_quality import edit_syntax_error, require, validate
 from lab_acceptance import unique
 
 
 def diagnostic_loss(raw, messages, text):
     """Count missing message occurrences and console locations in sanitized output."""
-    from diagnostic_replay import LOCATION
+    from diagnostic_replay import locations
 
     # Raw is the control even when structured output uses different formatting.
     if text == raw:
@@ -22,7 +22,7 @@ def diagnostic_loss(raw, messages, text):
         messages=sum(
             max(0, count - text.count(msg)) for msg, count in Counter(messages).items()
         ),
-        locations=len(set(LOCATION.findall(raw)) - set(LOCATION.findall(text))),
+        locations=(locations(raw) - locations(text)).total(),
     )
 
 
@@ -54,8 +54,14 @@ def observe(t, r):
         require(not delivered and (not calls or status == "infra"))
     require(r["sizes"] == t["sizes"][:n] and all(count(x) > 0 for x in r["sizes"]))
     require(r["view"] == (t["view"] if filtering else t["log"]))
+    defect = (
+        status == "graded"
+        and isinstance(r.get("result"), dict)
+        and edit_syntax_error(t["base"], r["result"])
+    )
+    scored = dict(r, status="invalid_edit", result=None) if defect else r
     stats = measure(
-        dict(r, status="invalid_edit" if status == "empty" else status),
+        dict(scored, status="invalid_edit") if status == "empty" else scored,
         t["base"],
         t["reference"],
     )
@@ -64,6 +70,7 @@ def observe(t, r):
     opened = delivered if filtering else 0
     initial = t["short"] if filtering else t["raw"]
     stats.update(
+        edit_defect=int(defect),
         empty=int(status == "empty"),
         requests=calls,
         errors=errors,

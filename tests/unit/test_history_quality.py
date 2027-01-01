@@ -26,6 +26,29 @@ def evidence():
     return dict(base_open=good, fixed_open=good, base_hidden=bad, fixed_hidden=good)
 
 
+def test_controlled_syntax_failure(quality):
+    rows = evidence()
+    failure = dict(rows["base_hidden"], diagnostic=["SyntaxError"])
+    assert quality.evaluate(dict(rows, fixed_hidden=failure)) == "edit_defect"
+    assert (
+        quality.evaluate(dict(rows, base_hidden=failure, fixed_hidden=failure))
+        == "infra"
+    )
+    assert (
+        quality.evaluate(dict(rows, fixed_hidden=dict(failure, cases="d" * 24)))
+        == "infra"
+    )
+    assert (
+        quality.evaluate(
+            dict(
+                rows,
+                fixed_hidden=dict(failure, diagnostic=["SyntaxError", "ImportError"]),
+            )
+        )
+        == "infra"
+    )
+
+
 def test_quality(quality):
     rows = evidence()
     assert quality.report(

@@ -88,6 +88,16 @@ def test_cost_and_quality(scorer):
     assert b["remaining_locations"] == 2
 
 
+def test_edit_defect_keeps_pair_and_cost(scorer):
+    data = example()
+    data[0]["runs"][1]["result"] = dict(grade(False), diagnostic=["SyntaxError"])
+    result = scorer.score(data)
+    assert result["filter"]["outcomes"]["excluded"] == 0
+    assert result["filter"]["outcomes"]["both_fail"] == 1
+    assert result["filter"]["variant"]["edit_defect"] == 1
+    assert result["filter"]["variant"]["input"] == 405
+
+
 def test_incomplete_delivery_only_excludes_affected_pair(scorer):
     data = example()
     rows = data[0]["runs"]
