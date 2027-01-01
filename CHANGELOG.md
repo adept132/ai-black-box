@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.12.6 · Независимая приёмка серии
+
+[Series acceptance](docs/versions/v0.12.6.md) documents the diagnostic search pilot and shows replication limits in CLI and HTML. Согласованы ограничения рекомендаций в навыке и интерфейсе. Подтверждения на другом проекте пока нет.
+
 ## 0.12.5 · Поиск по диагностике
 
 [Diagnostic search](docs/versions/v0.12.5.md) compares log coordinates and function boundaries under a shared context budget. Локальная проверка учитывает промахи и объём выдачи. Режим по умолчанию сохранён.

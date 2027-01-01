@@ -1111,11 +1111,12 @@ function showPlan(box, action) {
   element(note,"span",action === "issue-draft" ? tr("Только диагностика") : tr("Экономия не подтверждена"));
   element(note,"p",tr("Риск")+" · "+tr(info.risk));
   const detail = element(box,"details","","trialPlan");
-  element(detail,"summary",tr("Проверка и откат"));
+  const toggle = element(detail,"summary",tr("Проверка и откат"));
+  toggle.setAttribute("aria-label",toggle.textContent+" · "+actionNames[action]);
   const scope = info.study
     ? tr("Проектов в пилоте")+" "+n(info.projects)+" · "+tr("Проверено задач")+" "+n(info.tasks)+" · "+tr("Пар запусков")+" "+n(info.pairs)
     : tr("Для этого действия нет отдельного пилота.");
-  element(detail,"p",scope,"adviceScope");
+  element(detail,"p",scope+" · "+tr(info.scope_limit),"adviceScope");
   const facts = element(detail,"dl","","adviceFacts");
   for (const [field,label] of [
     ["applies",tr("Где применимо")],["text",tr("Объём текста")],

@@ -4,10 +4,15 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-FIELDS = ("applies", "text", "quality", "tokens", "risk", "check")
+FIELDS = ("applies", "text", "quality", "tokens", "risk", "check", "scope_limit")
 
 
 def _card(projects, tasks, pairs, study, *labels):
+    scope = (
+        "Результат пилота пока не подтверждён на другом проекте."
+        if study
+        else "Эффективность этого действия пока не проверена."
+    )
     return dict(
         level="pilot" if study else "observation",
         projects=projects,
@@ -15,7 +20,8 @@ def _card(projects, tasks, pairs, study, *labels):
         pairs=pairs,
         study=study,
         savings_confirmed=False,
-        **dict(zip(FIELDS, labels, strict=True)),
+        external_replication=False,
+        **dict(zip(FIELDS, (*labels, scope), strict=True)),
     )
 
 

@@ -1,5 +1,6 @@
 import json
 import re
+from pathlib import Path
 
 import pytest
 from test_actions import sandbox as sandbox
@@ -19,6 +20,12 @@ def test_evidence_is_offline(action, lang, monkeypatch, capsys):
     data = json.loads(out)["data"]["evidence"]
     assert data == advice.card(action, lang)
     assert not data["savings_confirmed"]
+    assert data["external_replication"] is False
+    assert data["projects"] <= 1
+    if data["study"]:
+        assert ("другом проекте" if lang == "ru" else "another project") in data[
+            "scope_limit"
+        ]
     for k in advice.FIELDS:
         assert data[k] and bool(re.search("[А-Яа-я]", data[k])) == (lang == "ru")
     assert bool(data["study"]) == bool(data["projects"]) == (data["level"] == "pilot")
@@ -54,7 +61,15 @@ def test_report_card(page, tmp_path, lang):
     page.goto(file.as_uri())
     page.click("#priorities > summary")
     card = page.locator(".priorityCard").first
-    card.locator(".trialPlan summary").click()
+    toggle = card.locator(".trialPlan summary")
+    label = toggle.get_attribute("aria-label")
+    assert label.startswith(toggle.inner_text() + " · ")
+    toggle.focus()
+    page.keyboard.press("Enter")
+    assert card.locator(".adviceScope").is_visible()
+    page.keyboard.press("Space")
+    assert not card.locator(".adviceScope").is_visible()
+    page.keyboard.press("Enter")
     assert card.locator(".adviceFacts dd").count() == 5
     assert card.locator(".adviceNote").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
@@ -67,6 +82,43 @@ def test_report_card(page, tmp_path, lang):
             assert advice.card(key, lang)[field] in text
         if lang == "en":
             assert not re.search("[А-Яа-я]", text)
+
+
+def test_skill_and_compact_scope():
+    skill = (
+        Path(__file__).resolve().parents[2] / "skills/ai-black-box/SKILL.md"
+    ).read_text("utf8")
+    for term in (
+        "external_replication",
+        "scope_limit",
+        "savings are unconfirmed",
+        "another project",
+        "experiment revert",
+    ):
+        assert term in skill
+    for key in actions.RULES:
+        compact = advice.card(key, compact=True)
+        assert compact["external_replication"] is False
+        assert compact["savings_confirmed"] is False
+        for lang in ("en", "ru"):
+            full = advice.card(key, lang)
+            assert all(full[k] == v for k, v in compact.items())
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+def test_preview_privacy_and_rollback(sandbox, lang):
+    project, cli = sandbox
+    path = project / "AGENTS.md"
+    original = b"PRIVATE_ORIGINAL\r\n"
+    path.write_bytes(original)
+    data = cli("action", "preview", "trim-output", "--lang", lang)["data"]
+    assert path.read_bytes() == original and data["evidence"] == advice.card(
+        "trim-output", lang
+    )
+    eid = cli("action", "apply", data["preview_id"])["data"]["experiment_id"]
+    assert eid.encode() in path.read_bytes()
+    assert cli("experiment", "revert", eid)["data"]["rollback_verified"]
+    assert path.read_bytes() == original
 
 
 def test_group_before_limiting():

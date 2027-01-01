@@ -11,13 +11,17 @@ Respond in the user's language. For English terminal previews append `--lang en`
 
 ## Scope and privacy
 
-Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.12.5 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
+Before invoking the CLI, explain that the compact result becomes visible to Codex. Verify ai-black-box --version (0.12.6 or later in this release series). If missing, point to the bundled executable or the project's README. A scope_unknown result requires an explicit project choice. Exit code 3 means incomplete coverage. Use the sanitized numbers with a warning.
 
 ## Diagnose
 
 Run `ai-black-box diagnose --current --json` for the current thread or `ai-black-box diagnose --project . --json` when the user asks about this project. Never silently expand scope. Findings group matching calls by project and action. Compare summed uncached input and call counts, inspect the largest example and distinguish group totals from avoidable usage. Show one finding, its denominator, limitations and a practical next action. Read the action’s evidence with `ai-black-box action evidence <action_id> --json` before suggesting a change. This command reads only the built-in catalogue. Distinguish local frequency and hypothetical savings from pilot results. Report the project count, quality, token use, risk and check. Unknown or unconfirmed savings must stay unconfirmed. A request to diagnose or preview does not authorize edits or tracking. Explain that local analysis stays offline while the compact result is visible to Codex.
 
 Project aliases P01, P02 and group aliases G01, G02 belong to one report. Never pass them as preview or experiment keys. When showing a project recommendation, mention the observed signal and recheck applicability in the user-selected project. Treat profiles as estimates. An incomparable result from a previous scope version cannot support an effect claim.
+
+## Evidence limits
+
+Use `external_replication` and `scope_limit` from action evidence. A pilot on one project has no independent replication on another project. An observation without a pilot cannot establish effectiveness. Say when savings are unconfirmed. Do not promote a recommendation from a repeated calibration, a simulated percentage, a retrieval hit or a before/after difference. The diagnostic search pilot evaluated source selection, separately from log filtering. Do not enable either automatically.
 
 ## Apply
 

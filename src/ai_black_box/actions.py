@@ -398,6 +398,7 @@ def run(a, version):
                 info["projects"],
                 label("· экономия не подтверждена", "· savings unconfirmed"),
             )
+            print(info["scope_limit"])
             for field in ("applies", "text", "quality", "tokens", "risk", "check"):
                 print(info[field])
             print(

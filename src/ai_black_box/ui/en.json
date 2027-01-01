@@ -652,6 +652,8 @@
   "В кеш из остатка": "Cache from remaining U",
   "Приоритеты рекомендаций": "Recommendation priorities",
   "Проверка и откат": "Test and rollback",
+  "Результат пилота пока не подтверждён на другом проекте.": "The pilot result has not been replicated on another project.",
+  "Эффективность этого действия пока не проверена.": "The effectiveness of this action has not been tested.",
   "Сравните две сопоставимые недели до и после одного изменения. Нужны хотя бы 10 завершённых задач в каждой, полное покрытие и подтверждение, что качество не ухудшилось.": "Compare similar weeks before and after one change. Require at least 10 completed tasks in each week, full coverage and confirmation that quality held up.",
   "Критерий успеха": "Success criterion",
   "Как отменить": "How to undo",
