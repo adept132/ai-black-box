@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.13.5 · Слепое сравнение поиска
+
+[Blind retrieval](docs/versions/v0.13.5.md) freezes three strategies before scoring. All three reached the same six of sixteen new tasks. A single 6,000-character budget covered the most historical edit regions. No live model calls were used.
+
+Локальный инструмент разделяет выбор кода и проверку по эталону. На 16 новых задачах все режимы нашли участки исправления в одних и тех же шести задачах. Экономия токенов не установлена.
+
 ## 0.13.4 · Один дополнительный шаг
 
 [One follow-up](docs/versions/v0.13.4.md) lets local trials add up to two verified excerpts within a shared 2,000-character allowance. Both steps count toward usage and latency. The CLI replays receipts offline.

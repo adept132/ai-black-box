@@ -26,9 +26,8 @@ def initial_code(view, spans):
     return text
 
 
-def additions(view, row, requests):
-    chunks = []
-    decisions = []
+def plan_additions(view, row, requests):
+    parts = []
     reserved = {}
     remaining = LIMIT
     for index, item in enumerate(requests):
@@ -36,13 +35,17 @@ def additions(view, row, requests):
         proposal = dict(row, context_request=item)
         proposal.pop("context_requests", None)
         part = view.supplement(proposal, cap, reserved=reserved)
-        decisions.append(part.summary())
+        parts.append(part)
         if part.span:
             path, a, b = part.span
             reserved.setdefault(path, set()).update(range(a, b))
             remaining -= len(part.text)
-            chunks.append(part.text)
-    return "".join(chunks), decisions
+    return parts
+
+
+def additions(view, row, requests):
+    parts = plan_additions(view, row, requests)
+    return "".join(part.text for part in parts), [part.summary() for part in parts]
 
 
 def observe(row, base, reference, index):
