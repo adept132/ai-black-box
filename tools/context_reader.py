@@ -54,7 +54,9 @@ def words(text):
 
 
 class Context:
-    def __init__(self, documents, terms, budget=8000):
+    def __init__(self, documents, terms, budget=8000, *, depth=4):
+        require(type(depth) is int and 2 <= depth <= 4)
+        self.depth = depth
         require(type(budget) is int and 0 < budget <= 8000)
         require(
             isinstance(documents, dict)
@@ -290,7 +292,7 @@ class Context:
             return self._stop("no_new_lines", need)
         remaining = self.limit - self.used
         for pos, reason in candidates:
-            cap = remaining // (5 - self.attempts)
+            cap = remaining // (self.depth + 1 - self.attempts)
             step = self._window(pos, cap, reason == "continue") or self._window(
                 pos, remaining, reason == "continue"
             )
@@ -302,7 +304,7 @@ class Context:
                 self.steps.append(step)
                 if self.used == self.limit:
                     self._stop("budget_limit", "context_unconfirmed")
-                elif self.attempts == 4:
+                elif self.attempts == self.depth:
                     self._stop("request_limit", "context_unconfirmed")
                 return dict(step)
         self._stop("budget_limit", need)
@@ -345,7 +347,7 @@ if __name__ == "__main__":
         payload = json.loads(args.snapshot.read_bytes(), object_pairs_hook=unique)
         require(
             isinstance(payload, dict)
-            and set(payload) <= {"documents", "terms", "budget"}
+            and set(payload) <= {"documents", "terms", "budget", "depth"}
         )
         session = Context(**payload)
         session.run()

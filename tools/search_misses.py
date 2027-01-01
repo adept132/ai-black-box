@@ -4,6 +4,7 @@ import argparse
 import json
 from collections import Counter
 from pathlib import Path
+from time import perf_counter
 
 from lab_acceptance import unique
 from review_pairs import windows
@@ -14,7 +15,9 @@ def require(ok):
         raise ValueError("Invalid retrieval evidence")
 
 
-def replay(documents, terms):
+def replay(documents, terms, *, budget=8000, counts=(1, 5), timings=None):
+    require(type(budget) is int and 0 < budget <= 8000)
+    require(counts in ((1,), (5,), (1, 5)))
     require(
         isinstance(documents, dict) and documents and isinstance(terms, list) and terms
     )
@@ -37,10 +40,11 @@ def replay(documents, terms):
     ranks = {p: i for i, (p, _, _) in enumerate(ranked, 1)}
     ranks.update({p: None for p in documents if p not in ranks})
     result = {}
-    for count in (1, 5):
+    for count in counts:
         excerpts = []
         size = 0
         for path, a, b in ranked[:count]:
+            start = perf_counter()
             lines = documents[path]
             peak = max(
                 range(a, b), key=lambda i: sum(w in lines[i].lower() for w in terms)
@@ -50,11 +54,13 @@ def replay(documents, terms):
                 x, y = min(left, i), max(right, i + 1)
                 text = "\n".join(lines[x:y])
                 cost = len(f"{path} L{x + 1}\n{text}\n")
-                if cost > 8000 // count:
+                if cost > budget // count:
                     break
                 left, right = x, y
                 used = cost
             if right > left:
+                if timings is not None:
+                    timings.append((perf_counter() - start) * 1000)
                 size += used
                 excerpts.append(
                     dict(

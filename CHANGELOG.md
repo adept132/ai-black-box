@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.12 · Сравнение стратегий и бюджета
+
+[Search budgets](docs/versions/v0.11.12.md) compare fixed and adaptive retrieval under four limits. Учтены стоимость шагов, задержки, новые и потерянные попадания.
+
 ## 0.11.11 · Адаптивное получение контекста
 
 [Adaptive context](docs/versions/v0.11.11.md) follows definitions, callers, types and error handlers in a supplied snapshot. Пошаговое чтение учитывает заголовки, исключает повторы строк и показывает причину остановки.

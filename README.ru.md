@@ -1,10 +1,10 @@
 # <img src="assets/brand/logo.svg" width="40" height="40" alt=""> AI Black Box
 
-[English](README.md) · **Русский** · 0.11.11
+[English](README.md) · **Русский** · 0.11.12
 
 [![Apache 2.0](assets/brand/license.svg)](LICENSE) ![Python 3.12–3.13](assets/brand/python.svg) ![Windows x64](assets/brand/platform.svg)
 
-[Установка, обновление и удаление по платформам](docs/versions/v0.9.0.md) · [Сверка метрик](docs/versions/v0.9.1.md) · [12 задач](docs/versions/v0.9.2.md) · [Парные проверки](docs/versions/v0.9.3.md) · [Проверка SpannerCG](docs/versions/v0.9.4.md) · [Качество эксперимента](docs/versions/v0.9.5.md) · [Недельное наблюдение](docs/versions/v0.9.6.md) · [Отчёт о результатах](docs/versions/v0.9.7.md) · [Эксперимент ParcelTown](docs/versions/v0.9.8.md) · [Аудит готовности](docs/versions/v0.9.9.md) · [Скорость фильтров](docs/versions/v0.10.0.md) · [Ресурсы анализа](docs/versions/v0.10.1.md) · [Автономные отчёты](docs/versions/v0.10.2.md) · [Проверка быстродействия](docs/versions/v0.10.3.md) · [Проверка рекомендаций](docs/versions/v0.10.4.md) · [Изолированный стенд](docs/versions/v0.11.0.md) · [Ретроспектива проекта](docs/versions/v0.11.1.md) · [Исторические задачи](docs/versions/v0.11.2.md) · [Проверка качества](docs/versions/v0.11.3.md) · [Сравнение ревью](docs/versions/v0.11.4.md) · [Тесты и диагностика](docs/versions/v0.11.5.md) · [Субагенты](docs/versions/v0.11.6.md) · [Индексы кода](docs/versions/v0.11.7.md) · [Инструкции и контекст](docs/versions/v0.11.8.md) · [Частичный прогресс](docs/versions/v0.11.8.1.md) · [Контракты данных](docs/versions/v0.11.8.2.md) · [Независимая перепроверка](docs/versions/v0.11.9.md) · [Диагностика промахов поиска](docs/versions/v0.11.10.md) · [Адаптивное получение контекста](docs/versions/v0.11.11.md)
+[Установка, обновление и удаление по платформам](docs/versions/v0.9.0.md) · [Сверка метрик](docs/versions/v0.9.1.md) · [12 задач](docs/versions/v0.9.2.md) · [Парные проверки](docs/versions/v0.9.3.md) · [Проверка SpannerCG](docs/versions/v0.9.4.md) · [Качество эксперимента](docs/versions/v0.9.5.md) · [Недельное наблюдение](docs/versions/v0.9.6.md) · [Отчёт о результатах](docs/versions/v0.9.7.md) · [Эксперимент ParcelTown](docs/versions/v0.9.8.md) · [Аудит готовности](docs/versions/v0.9.9.md) · [Скорость фильтров](docs/versions/v0.10.0.md) · [Ресурсы анализа](docs/versions/v0.10.1.md) · [Автономные отчёты](docs/versions/v0.10.2.md) · [Проверка быстродействия](docs/versions/v0.10.3.md) · [Проверка рекомендаций](docs/versions/v0.10.4.md) · [Изолированный стенд](docs/versions/v0.11.0.md) · [Ретроспектива проекта](docs/versions/v0.11.1.md) · [Исторические задачи](docs/versions/v0.11.2.md) · [Проверка качества](docs/versions/v0.11.3.md) · [Сравнение ревью](docs/versions/v0.11.4.md) · [Тесты и диагностика](docs/versions/v0.11.5.md) · [Субагенты](docs/versions/v0.11.6.md) · [Индексы кода](docs/versions/v0.11.7.md) · [Инструкции и контекст](docs/versions/v0.11.8.md) · [Частичный прогресс](docs/versions/v0.11.8.1.md) · [Контракты данных](docs/versions/v0.11.8.2.md) · [Независимая перепроверка](docs/versions/v0.11.9.md) · [Диагностика промахов поиска](docs/versions/v0.11.10.md) · [Адаптивное получение контекста](docs/versions/v0.11.11.md) · [Сравнение стратегий и бюджета](docs/versions/v0.11.12.md)
 
 **Узнайте, на что уходят токены Codex.** Откройте локальный отчёт, найдите пик входа вне кеша и сравните его с соседними вызовами. Демо работает без личной истории Codex.
 
@@ -16,7 +16,7 @@
 
 [Карточка эпизода](assets/screenshots/ru/episode.png) · [Проекты](assets/screenshots/ru/projects.png) · [Оформление](assets/brand/BRAND.md)
 
-[Первый запуск Windows x64](START-HERE.md) · [Apache 2.0](LICENSE) · [Компоненты](NOTICE.md) · [Протокол версии](docs/versions/v0.11.11.md)
+[Первый запуск Windows x64](START-HERE.md) · [Apache 2.0](LICENSE) · [Компоненты](NOTICE.md) · [Протокол версии](docs/versions/v0.11.12.md)
 
 [Как участвовать](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Правила сообщества](CODE_OF_CONDUCT.md) · [Проверка зависимостей](docs/DEPENDENCIES.md)
 
@@ -34,7 +34,7 @@
 
 ## Быстрый старт на Windows x64
 
-**Windows EXE без цифровой подписи.** Сверьте SHA-256 архива по доверенному списку, затем распакуйте его целиком. [Описание версии](docs/versions/v0.11.11.md).
+**Windows EXE без цифровой подписи.** Сверьте SHA-256 архива по доверенному списку, затем распакуйте его целиком. [Описание версии](docs/versions/v0.11.12.md).
 
 Отчёты и справка CLI открываются на русском. Для английской справки используйте `scan --lang en --help`. Локальный предпросмотр поддерживает `--lang en`, точный блок правки сохраняет исходный язык. Добавьте `--lang en` к `demo` или `scan` для английского. Переключатель языка открывает те же данные без сети и применяет набор фильтров, сохранённый для выбранного языка. [Сборка сайта](docs/PAGES.md).
 
