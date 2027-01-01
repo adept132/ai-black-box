@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.13.7 · Проверка одного вызова
+
+[Single-call diagnostic retrieval](docs/versions/v0.13.7.md) compares two 6,000-character strategies and scores the frozen reserve separately from the pilot.
+
+Добавили подбор фрагмента по координатам из диагностики до первого вызова. Локальный анализатор отдельно проверяет качество, регрессии, токены и время на каждой выборке. Поиск по умолчанию сохранён.
+
 ## 0.13.6 · Живое сравнение трёх стратегий
 
 [Live context pilot](docs/versions/v0.13.6.md) scores reversed three-arm runs with hidden tests, control tasks, follow-up costs and rejected edits. The source tool works offline.

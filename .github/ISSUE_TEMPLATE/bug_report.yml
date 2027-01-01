@@ -11,7 +11,7 @@ body:
     id: environment
     attributes:
       label: Version, OS, architecture, browser / Версия, ОС, архитектура, браузер
-      placeholder: 0.13.6, Windows x64, Edge
+      placeholder: 0.13.7, Windows x64, Edge
     validations:
       required: true
   - type: textarea

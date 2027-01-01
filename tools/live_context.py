@@ -20,13 +20,13 @@ def number(value):
     return value
 
 
-def observe(run, task, seen):
+def observe(run, task, seen, *, single_call=False):
     mode = run["mode"]
     steps = run["steps"]
     require(isinstance(steps, list) and 1 <= len(steps) <= 1 + int(mode == "C"))
     size = number(run["initial"])
     extra = number(run["extra"])
-    require(size <= (6000 if mode == "B" else 4000))
+    require(size <= (6000 if single_call or mode == "B" else 4000))
     require(extra <= 2000 and bool(extra) == (len(steps) == 2))
     require(number(run["fragments"]) <= 2 and bool(run["fragments"]) == bool(extra))
     stats = Counter(
@@ -67,7 +67,7 @@ def observe(run, task, seen):
     return stats
 
 
-def compare(pairs, totals):
+def compare(pairs, totals, *, expected_tasks=N):
     wins = Counter()
     orders = {
         name: dict(base=Counter(), variant=Counter()) for name in ("first", "last")
@@ -103,7 +103,7 @@ def compare(pairs, totals):
         a, b = group["base"], group["variant"]
         return b["uncached"] < a["uncached"] and b["output"] <= a["output"]
 
-    complete = not wins["excluded"] and len(pairs) == 2 * N
+    complete = not wins["excluded"] and len(pairs) == 2 * expected_tasks
     p = sign_flip(list(changes.values())) if complete else None
     clean = (
         complete
