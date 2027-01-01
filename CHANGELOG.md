@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.11.15 · Новая независимая проверка
+
+[Independent evaluation](docs/versions/v0.11.15.md) scores a frozen panel of previously unused tasks. Отдельные критерии для качества решений и экономии учитывают порядок запусков, регрессии, разброс и неопределённость.
+
 ## 0.11.14 · Фильтрация диагностики в работе агента
 
 [Diagnostic filtering](docs/versions/v0.11.14.md) compares full and compact test logs, including reveals, and measures sequential source delivery separately. Сравнение учитывает приёмку, пропуски диагностики, повторные чтения, время и токены.
