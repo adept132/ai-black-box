@@ -1,5 +1,11 @@
 # История изменений
 
+## 0.13.3 · Связи между файлами
+
+[Cross-file links](docs/versions/v0.13.3.md) follow one named import to a declaration or call site on explicit request. Replay on four familiar tasks found no additional historical edit regions. Default retrieval is unchanged.
+
+Локальный инструмент по запросу переходит через именованный импорт к объявлению или вызову. На четырёх знакомых задачах новых пересечений с историческими правками нет. Поиск по умолчанию сохранён.
+
 ## 0.13.2 · Точечное дополнение контекста
 
 [Targeted context](docs/versions/v0.13.2.md) retrieves one bounded excerpt from a supplied source snapshot after checking the request. The source tool reports skip reasons and excludes previously shown lines.

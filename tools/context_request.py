@@ -11,7 +11,16 @@ from context_reader import DECL, IDENT, SKIP, require
 from diagnostic_replay import FRAME, LOCATION
 from lab_acceptance import unique
 
-FACTS = ("location", "continuation", "definition", "caller", "writer", "contract")
+FACTS = (
+    "location",
+    "continuation",
+    "definition",
+    "caller",
+    "writer",
+    "reader",
+    "normalizer",
+    "contract",
+)
 
 
 def safe(path):

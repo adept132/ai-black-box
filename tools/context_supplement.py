@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from context_links import ROLES, Links
 from context_request import View, check_response, read, require
 
 LIMIT = 2000
@@ -19,9 +20,12 @@ class Supplement:
     span: tuple[str, int, int] | None = field(default=None, repr=False)
     text: str = field(default="", repr=False)
 
+    basis: str | None = None
+
     def summary(self):
         return dict(
             code=self.code,
+            basis=self.basis,
             fact=self.fact,
             chars=len(self.text),
             lines=self.span[2] - self.span[1] if self.span else 0,
@@ -77,6 +81,7 @@ class SourceView(View):
     def __init__(self, documents, spans, log):
         super().__init__(documents, spans, log)
         self.lines = {p: tuple(lines) for p, lines in documents.items()}
+        self.links = Links(self.lines)
         self.shown = {p: set() for p in documents}
         for p, a, b in spans:
             self.shown[p].update(range(a, b))
@@ -94,10 +99,19 @@ class SourceView(View):
         if anchor.code != "verified":
             return Supplement(anchor.code)
         p, fact = anchor.path, anchor.fact
+        basis = fact
+        start = anchor.line - 1 if anchor.line else None
+        if fact in ROLES:
+            p, start, basis = self.links.resolve(anchor, self.shown)
+            if p is None:
+                return Supplement(basis, fact)
         seen, lines = self.shown[p], self.lines[p]
         stop = len(lines)
-        start = anchor.line - 1 if anchor.line else None
-        if fact == "location":
+        if basis == "imported_definition":
+            stop = function_end(p, lines, start) or stop
+        elif basis == "importing_call":
+            pass
+        elif fact == "location":
             if start is None:
                 frames = self.frames.get(p, ())
                 if not frames:
@@ -133,7 +147,7 @@ class SourceView(View):
                 used += len(lines[b]) + 1
                 b += 1
             if (
-                fact == "location"
+                basis in ("location", "importing_call")
                 and a > 0
                 and a - 1 not in seen
                 and fits(a - 1, b, used + len(lines[a - 1]) + 1)
@@ -145,7 +159,7 @@ class SourceView(View):
         if not any(s.strip() for s in lines[a:b]):
             return Supplement("blank", fact)
         text = f"{p} L{a + 1}-{b}\n" + "\n".join(lines[a:b]) + "\n"
-        return Supplement("added", fact, (p, a, b), text)
+        return Supplement("added", fact, (p, a, b), text, basis)
 
 
 if __name__ == "__main__":
