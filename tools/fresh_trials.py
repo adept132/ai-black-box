@@ -1,6 +1,7 @@
 """Evaluate a frozen panel of fresh tasks. Read local receipts, emit aggregates only."""
 
 import argparse
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -59,11 +60,10 @@ def observation(t, r):
     return stats
 
 
-def score(receipt):
+def selection(receipt):
     plan = receipt["plan"]
-    trials = receipt["trials"]
     prior = receipt["prior"]
-    require(isinstance(plan, list) and plan and isinstance(trials, list))
+    require(isinstance(plan, list) and plan)
     require(
         isinstance(prior, list)
         and prior
@@ -85,7 +85,13 @@ def score(receipt):
         screened[reason] += 1
         if reason == "eligible" and len(selected) < 20:
             selected.append(row)
-    require(len(selected) == len(trials))
+    return selected, screened
+
+
+def _measure(receipt):
+    selected, screened = selection(receipt)
+    trials = receipt["trials"]
+    require(isinstance(trials, list) and len(selected) == len(trials))
     all_runs, paired, matched = totals(), totals(), totals()
     orders = {k: totals() for k in ("AB", "BA")}
     wins = Counter(gained=0, lost=0, both_pass=0, both_fail=0, excluded=0)
@@ -183,16 +189,138 @@ def score(receipt):
     )
 
 
+def load(data):
+    return json.loads(data, object_pairs_hook=unique, parse_constant=reject_constant)
+
+
+def reject_constant(_):
+    raise ValueError("Invalid number")
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, allow_nan=False)
+
+
+def check_protocol(protocol, inputs, pin=None):
+    """Read the independent plan and its numbered inputs, never paths from a receipt."""
+    raw = protocol.read_bytes()
+    digest_protocol = hashlib.sha256(raw).hexdigest()
+    require(pin is None or pin == digest_protocol)
+    spec = load(raw)
+    require(
+        isinstance(spec, dict)
+        and set(spec) == {"stage", "prior", "limit", "plan", "controls"}
+    )
+    require(spec["stage"] in ("calibration", "independent"))
+    selected, _ = selection(spec)
+    require(
+        isinstance(spec["controls"], list) and len(spec["controls"]) == len(selected)
+    )
+    root = inputs.resolve(strict=True)
+    require(root.is_dir())
+    for i, (row, control) in enumerate(zip(selected, spec["controls"], strict=True), 1):
+        require(set(control) == {"base", "reference"})
+        base, ref = control["base"], control["reference"]
+        require(validate(base) == "fail" and validate(ref) == "pass")
+        require(
+            base["cases"] == ref["cases"]
+            and base["passed"] + len(base["failed"]) == ref["passed"]
+        )
+        for key in ("model", "settings"):
+            require(
+                isinstance(row[key], str)
+                and row[key].strip()
+                and row[key] == selected[0][key]
+            )
+        for name in ("snapshot", "brief", "query", "log", "A", "B"):
+            path = root / f"{i:03d}" / name
+            require(path.resolve(strict=True) == path and path.is_file())
+            with path.open("rb") as stream:
+                if name in ("A", "B"):
+                    data = stream.read(16001)
+                    chars = row["chars"][name]
+                    require(
+                        type(chars) is int
+                        and len(data) <= 16000
+                        and len(data.decode("utf8")) == chars
+                        and 0 <= chars <= 4000
+                    )
+                    digest = hashlib.sha256(data).hexdigest()
+                    expected = row["sources"][name]
+                else:
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                    expected = row[name]
+            require(digest == expected)
+    return spec, digest_protocol
+
+
+def score(receipt, *, protocol=None, inputs=None, pin=None):
+    stage = "unverified"
+    if any(x is not None for x in (protocol, inputs, pin)):
+        require(protocol is not None and inputs is not None and pin is not None)
+        spec, _ = check_protocol(protocol, inputs, pin)
+        stage = spec["stage"]
+        require(receipt.get("stage", stage) == stage)
+        for key in ("prior", "limit", "plan"):
+            require(canonical(receipt[key]) == canonical(spec[key]))
+        controls = [{k: t[k] for k in ("base", "reference")} for t in receipt["trials"]]
+        require(canonical(controls) == canonical(spec["controls"]))
+    result = _measure(receipt)
+    complete = result["complete_tasks"] == 20
+    eligible = stage == "independent" and complete
+    a, b = result["paired"]["A"], result["paired"]["B"]
+    negative = []
+    if b["accepted"] < a["accepted"] or b["regressions"] > a["regressions"]:
+        negative.append("quality")
+    if b["uncached"] > a["uncached"] or b["output"] > a["output"]:
+        negative.append("usage")
+    result["provenance"] = dict(
+        stage=stage,
+        inputs_matched=stage != "unverified",
+        incomplete=not complete,
+        negative=negative,
+    )
+    result["criteria"] = {
+        key: result[key + "_signal"] for key in ("quality", "savings")
+    }
+    for key in ("quality", "savings"):
+        result[key + "_signal"] = eligible and result["criteria"][key]
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("receipt", type=Path)
+    parser.add_argument("receipt", type=Path, nargs="?")
+    parser.add_argument("--protocol", type=Path)
+    parser.add_argument("--inputs", type=Path)
+    parser.add_argument("--pin")
+    parser.add_argument("--freeze", action="store_true")
     args = parser.parse_args()
     try:
-        print(
-            json.dumps(
-                score(json.loads(args.receipt.read_bytes(), object_pairs_hook=unique)),
-                sort_keys=True,
+        if args.freeze:
+            require(
+                args.receipt is None
+                and args.pin is None
+                and args.protocol
+                and args.inputs
             )
-        )
-    except (OSError, TypeError, ValueError, KeyError, RecursionError):
+            print(check_protocol(args.protocol, args.inputs)[1])
+        else:
+            require(args.receipt is not None)
+            result = score(
+                load(args.receipt.read_bytes()),
+                protocol=args.protocol,
+                inputs=args.inputs,
+                pin=args.pin,
+            )
+            print(json.dumps(result, sort_keys=True))
+    except (
+        OSError,
+        TypeError,
+        ValueError,
+        KeyError,
+        RuntimeError,
+        AttributeError,
+        OverflowError,
+    ):
         parser.error("Invalid independent comparison")

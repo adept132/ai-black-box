@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.12.4 · Происхождение результатов
+
+[Result provenance](docs/versions/v0.12.4.md) checks the separately pinned protocol, controls and input files before accepting a signal. Калибровка, неполная выборка и ухудшения отмечены отдельно. Старые отчёты сохраняют метрики без повышения уровня.
+
 ## 0.12.3 · Сохранность диагностики
 
 [Diagnostic integrity](docs/versions/v0.12.3.md) preserves distinct paths and replays missing lines locally. Повторные запросы учитываются отдельно. Синтаксические дефекты правки при рабочем контроле остаются в сравнении.
