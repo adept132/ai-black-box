@@ -21,10 +21,19 @@ jobs:
       - run: uv sync --locked --managed-python --python 3.13.18
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
-      - run: uv run --locked pytest -q
+      - run: uv run --locked python tools/check_freeze.py
+      - run: uv run --locked pytest -q --junitxml=build/acceptance.xml
+      - name: Summarize automated acceptance without raw test logs
+        shell: pwsh
+        run: |
+          uv run --locked python tools/acceptance.py build/acceptance.xml > build/acceptance.json
+          $result = $LASTEXITCODE
+          if ($result -notin 0,3) { throw 'Acceptance evidence incomplete' }
+          Get-Content build/acceptance.json | Add-Content $env:GITHUB_STEP_SUMMARY
+          exit 0
       - uses: actions/checkout@v4
         with:
-          ref: dccfe490bb2990e87629299f709715bd8428ce65 # v0.15.9
+          ref: d49cb1bf8b806a4ad1e2351b73aeae5c511196b5 # v0.16.10
           path: build/benchmark-base
           persist-credentials: false
       - run: uv run --locked python tools/regression_guard.py build/benchmark-base

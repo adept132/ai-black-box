@@ -179,3 +179,6 @@ docs/versions/v0.15.0.md
 docs/versions/v0.15.9.md
 docs/versions/v0.16.10.md
 docs/COMPATIBILITY.md
+docs/ACCEPTANCE-1.0.md
+docs/contracts-1.0.json
+docs/versions/v1.0.0-rc.1.md

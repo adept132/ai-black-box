@@ -1,5 +1,11 @@
 # История изменений
 
+## 1.0.0-rc.1 · Заморозка функциональности
+
+[RC1](docs/versions/v1.0.0-rc.1.md) freezes the 0.16.10 interfaces. The acceptance matrix separates automated checks from live sessions and manual review.
+
+Добавлены контроль контрактов, матрица T01–T22 и реестр ограничений. Форматы данных и поведение анализатора сохранены.
+
 ## 0.16.10 · Надёжность и совместимость
 
 [0.16.0–0.16.10](docs/versions/v0.16.10.md) adds compatibility checks against 0.15.9, safer recovery after failed writes and release checks for numeric and performance regressions.

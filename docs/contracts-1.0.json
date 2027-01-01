@@ -1,0 +1,1599 @@
+{
+  "actions": [
+    "checkpoints",
+    "handoff",
+    "issue-draft",
+    "split-work",
+    "trim-output"
+  ],
+  "baseline": "0.16.10",
+  "cli": {
+    "ai-black-box": {
+      "arguments": {
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--verbose": [
+          "_StoreTrueAction",
+          "verbose",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--version": [
+          "_VersionAction",
+          "version",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "command": [
+          "subcommands",
+          true
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box action": {
+      "arguments": {
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "operation": [
+          "subcommands",
+          true
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box action apply": {
+      "arguments": {
+        "--home": [
+          "_StoreAction",
+          "home",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--input": [
+          "_StoreAction",
+          "input",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--json": [
+          "_StoreTrueAction",
+          "json",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--project": [
+          "_StoreAction",
+          "project",
+          true,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--project-sessions": [
+          "_StoreTrueAction",
+          "project_sessions",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "key": [
+          "_StoreAction",
+          "key",
+          true,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box action evidence": {
+      "arguments": {
+        "--json": [
+          "_StoreTrueAction",
+          "json",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "key": [
+          "_StoreAction",
+          "key",
+          true,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box action preview": {
+      "arguments": {
+        "--confirm-overlap": [
+          "_StoreTrueAction",
+          "confirm_overlap",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--home": [
+          "_StoreAction",
+          "home",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--input": [
+          "_StoreAction",
+          "input",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--json": [
+          "_StoreTrueAction",
+          "json",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--local-preview": [
+          "_StoreTrueAction",
+          "local_preview",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--manual": [
+          "_StoreTrueAction",
+          "manual",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--project": [
+          "_StoreAction",
+          "project",
+          true,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--project-sessions": [
+          "_StoreTrueAction",
+          "project_sessions",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "key": [
+          "_StoreAction",
+          "key",
+          true,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box audit-metrics": {
+      "arguments": {
+        "--input": [
+          "_StoreAction",
+          "input",
+          true,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box demo": {
+      "arguments": {
+        "--episodes": [
+          "_StoreTrueAction",
+          "episodes",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--force": [
+          "_StoreTrueAction",
+          "force",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--include-experiments": [
+          "_StoreTrueAction",
+          "include_experiments",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--open": [
+          "_StoreTrueAction",
+          "open",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--out": [
+          "_StoreAction",
+          "out",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--similarity": [
+          "_StoreTrueAction",
+          "similarity",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box diagnose": {
+      "arguments": {
+        "--current": [
+          "_StoreTrueAction",
+          "current",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--home": [
+          "_StoreAction",
+          "home",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--input": [
+          "_StoreAction",
+          "input",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--json": [
+          "_StoreTrueAction",
+          "json",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--project": [
+          "_StoreAction",
+          "project",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ]
+      },
+      "exclusive": [
+        [
+          true,
+          [
+            "current",
+            "project"
+          ]
+        ]
+      ]
+    },
+    "ai-black-box doctor": {
+      "arguments": {
+        "--json": [
+          "_StoreTrueAction",
+          "json",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box experiment": {
+      "arguments": {
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "operation": [
+          "subcommands",
+          true
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box experiment check": {
+      "arguments": {
+        "--home": [
+          "_StoreAction",
+          "home",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--input": [
+          "_StoreAction",
+          "input",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--json": [
+          "_StoreTrueAction",
+          "json",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--project": [
+          "_StoreAction",
+          "project",
+          true,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--project-sessions": [
+          "_StoreTrueAction",
+          "project_sessions",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--quality": [
+          "_StoreAction",
+          "quality",
+          false,
+          null,
+          null,
+          null,
+          [
+            "unknown",
+            "same",
+            "better",
+            "worse"
+          ]
+        ],
+        "--read-only": [
+          "_StoreTrueAction",
+          "read_only",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "key": [
+          "_StoreAction",
+          "key",
+          true,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "exclusive": [
+        [
+          false,
+          [
+            "quality",
+            "read_only"
+          ]
+        ]
+      ]
+    },
+    "ai-black-box experiment list": {
+      "arguments": {
+        "--home": [
+          "_StoreAction",
+          "home",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--input": [
+          "_StoreAction",
+          "input",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--json": [
+          "_StoreTrueAction",
+          "json",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--project": [
+          "_StoreAction",
+          "project",
+          true,
+          null,
+          null,
+          null,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box experiment plan": {
+      "arguments": {
+        "--home": [
+          "_StoreAction",
+          "home",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--input": [
+          "_StoreAction",
+          "input",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--json": [
+          "_StoreTrueAction",
+          "json",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--project": [
+          "_StoreAction",
+          "project",
+          true,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--project-sessions": [
+          "_StoreTrueAction",
+          "project_sessions",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "key": [
+          "_StoreAction",
+          "key",
+          true,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box experiment revert": {
+      "arguments": {
+        "--home": [
+          "_StoreAction",
+          "home",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--input": [
+          "_StoreAction",
+          "input",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--json": [
+          "_StoreTrueAction",
+          "json",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--project": [
+          "_StoreAction",
+          "project",
+          true,
+          null,
+          null,
+          null,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "key": [
+          "_StoreAction",
+          "key",
+          true,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box experiment start": {
+      "arguments": {
+        "--home": [
+          "_StoreAction",
+          "home",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--input": [
+          "_StoreAction",
+          "input",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--json": [
+          "_StoreTrueAction",
+          "json",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--project": [
+          "_StoreAction",
+          "project",
+          true,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--project-sessions": [
+          "_StoreTrueAction",
+          "project_sessions",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ],
+        "key": [
+          "_StoreAction",
+          "key",
+          true,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box field-study": {
+      "arguments": {
+        "--input": [
+          "_StoreAction",
+          "input",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--project": [
+          "_AppendAction",
+          "project",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--review": [
+          "_StoreAction",
+          "review",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ]
+      },
+      "exclusive": [
+        [
+          true,
+          [
+            "project",
+            "review"
+          ]
+        ]
+      ]
+    },
+    "ai-black-box import-profiles": {
+      "arguments": {
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--source": [
+          "_StoreAction",
+          "source",
+          false,
+          null,
+          null,
+          null,
+          [
+            "claude-code",
+            "gemini-cli",
+            "opencode",
+            "copilot",
+            "copilot-metrics",
+            "pi",
+            "openclaw",
+            "kilo",
+            "langchain",
+            "litellm",
+            "qwen-status",
+            "cline",
+            "roo",
+            "cursor",
+            "openai",
+            "openrouter",
+            "deepseek",
+            "mistral",
+            "anthropic",
+            "gemini",
+            "bedrock",
+            "ollama",
+            "cohere",
+            "otel"
+          ]
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box import-usage": {
+      "arguments": {
+        "--input": [
+          "_AppendAction",
+          "input",
+          true,
+          null,
+          "Path",
+          null,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--out": [
+          "_StoreAction",
+          "out",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--source": [
+          "_StoreAction",
+          "source",
+          true,
+          null,
+          null,
+          null,
+          [
+            "claude-code",
+            "gemini-cli",
+            "opencode",
+            "copilot",
+            "copilot-metrics",
+            "pi",
+            "openclaw",
+            "kilo",
+            "langchain",
+            "litellm",
+            "qwen-status",
+            "cline",
+            "roo",
+            "cursor",
+            "openai",
+            "openrouter",
+            "deepseek",
+            "mistral",
+            "anthropic",
+            "gemini",
+            "bedrock",
+            "ollama",
+            "cohere",
+            "otel"
+          ]
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box replay-growth": {
+      "arguments": {
+        "--input": [
+          "_StoreAction",
+          "input",
+          true,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ]
+      },
+      "exclusive": []
+    },
+    "ai-black-box scan": {
+      "arguments": {
+        "--days": [
+          "_StoreAction",
+          "days",
+          false,
+          null,
+          "int",
+          null,
+          null
+        ],
+        "--episodes": [
+          "_StoreTrueAction",
+          "episodes",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--force": [
+          "_StoreTrueAction",
+          "force",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--from": [
+          "_StoreAction",
+          "start",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--home": [
+          "_StoreAction",
+          "home",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--include-experiments": [
+          "_StoreTrueAction",
+          "include_experiments",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--input": [
+          "_StoreAction",
+          "input",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--json": [
+          "_StoreAction",
+          "json",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--lang": [
+          "_StoreAction",
+          "lang",
+          false,
+          null,
+          null,
+          "ru",
+          [
+            "ru",
+            "en"
+          ]
+        ],
+        "--local-map": [
+          "_StoreAction",
+          "local_map",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--local-names": [
+          "_StoreTrueAction",
+          "local_names",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--open": [
+          "_StoreTrueAction",
+          "open",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--out": [
+          "_StoreAction",
+          "out",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--project-config": [
+          "_StoreAction",
+          "project_config",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--similarity": [
+          "_StoreTrueAction",
+          "similarity",
+          false,
+          0,
+          null,
+          false,
+          null
+        ],
+        "--to": [
+          "_StoreAction",
+          "to",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "--tz": [
+          "_StoreAction",
+          "tz",
+          false,
+          null,
+          null,
+          null,
+          null
+        ],
+        "-h --help": [
+          "_HelpAction",
+          "help",
+          false,
+          0,
+          null,
+          "==SUPPRESS==",
+          null
+        ]
+      },
+      "exclusive": [
+        [
+          false,
+          [
+            "home",
+            "input"
+          ]
+        ]
+      ]
+    }
+  },
+  "csv": [
+    "project_alias",
+    "project_source",
+    "log_alias",
+    "group_alias",
+    "call_index",
+    "task_alias",
+    "timestamp_iso",
+    "model",
+    "input",
+    "cached",
+    "uncached",
+    "output",
+    "reasoning",
+    "gap_ms",
+    "new_turn",
+    "compacted",
+    "tool_chars",
+    "has_image",
+    "child",
+    "class",
+    "flags",
+    "pause_bin",
+    "low"
+  ],
+  "imports": {
+    "schema": "import-profiles-v1",
+    "sources": [
+      "anthropic",
+      "bedrock",
+      "claude-code",
+      "cline",
+      "cohere",
+      "copilot",
+      "copilot-metrics",
+      "cursor",
+      "deepseek",
+      "gemini",
+      "gemini-cli",
+      "kilo",
+      "langchain",
+      "litellm",
+      "mistral",
+      "ollama",
+      "openai",
+      "openclaw",
+      "opencode",
+      "openrouter",
+      "otel",
+      "pi",
+      "qwen-status",
+      "roo"
+    ]
+  },
+  "scan": {
+    "calls": [
+      "project_alias",
+      "project_source",
+      "log_alias",
+      "group_alias",
+      "call_index",
+      "task_alias",
+      "timestamp_ms",
+      "model",
+      "input",
+      "cached",
+      "uncached",
+      "output",
+      "reasoning",
+      "gap_ms",
+      "new_turn",
+      "compacted",
+      "tool_chars",
+      "has_image",
+      "child",
+      "growth",
+      "class",
+      "flags",
+      "pause_bin",
+      "low"
+    ],
+    "coverage": [
+      "active_threads",
+      "broken_archive",
+      "compressed",
+      "conflicts",
+      "cwd_overrides",
+      "duplicate",
+      "empty_threads",
+      "files_read",
+      "files_seen",
+      "incomplete_tail",
+      "inherited",
+      "invalid_lines",
+      "invalid_usage",
+      "missing_fields",
+      "mixed_threads",
+      "mixed_without_detail",
+      "oversize",
+      "project_unknown",
+      "records",
+      "rejected_inside",
+      "rejected_outside",
+      "rejected_unknown",
+      "unknown_events",
+      "unknown_owner",
+      "unreadable",
+      "unsupported",
+      "unsupported_inside",
+      "unsupported_outside",
+      "unsupported_unknown"
+    ],
+    "fields": [
+      "archive_only",
+      "calls",
+      "comparisons",
+      "context_growth",
+      "coverage",
+      "delegation",
+      "groups",
+      "growth_version",
+      "period",
+      "projects",
+      "rules_version",
+      "schema_version",
+      "timezone",
+      "tool_version",
+      "totals",
+      "warnings"
+    ],
+    "groups": [
+      "children",
+      "group_alias",
+      "link_issue",
+      "log_alias",
+      "orphan",
+      "own",
+      "parent"
+    ],
+    "totals": {
+      "cached": 277999,
+      "calls": 7,
+      "child_uncached": 1000,
+      "input": 594000,
+      "output": 650,
+      "reasoning": 70,
+      "root_turns": 2,
+      "uncached": 316001
+    },
+    "versions": {
+      "growth_version": 1,
+      "rules_version": 1,
+      "schema_version": 2,
+      "tool_version": 1
+    }
+  },
+  "scope_version": 2,
+  "study": {
+    "actions": [
+      "trim-output",
+      "split-work",
+      "handoff"
+    ],
+    "inputs": [
+      "brief",
+      "checks",
+      "children",
+      "corrections",
+      "decisions",
+      "duplicates",
+      "missed",
+      "recover",
+      "regressions",
+      "reopen",
+      "reread",
+      "result",
+      "root",
+      "unclassified"
+    ],
+    "outputs": [
+      "accepted",
+      "brief",
+      "checks",
+      "children",
+      "corrections",
+      "decisions",
+      "duplicates",
+      "failed",
+      "missed",
+      "recover",
+      "refusal_rate",
+      "refused",
+      "regressions",
+      "reopen",
+      "reread",
+      "root",
+      "tasks",
+      "tokens",
+      "tokens_per_success",
+      "unclassified"
+    ],
+    "schema": 1
+  }
+}
